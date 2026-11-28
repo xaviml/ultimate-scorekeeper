@@ -303,7 +303,27 @@ export default function TeamsScreen({ onBack }: { onBack: () => void }) {
         </SectionCard>
       ) : (
         <section className="space-y-2">
-          <div className="flex items-center gap-2">
+          <textarea
+            ref={textarea}
+            data-teams-yaml
+            aria-label={t('teamsYamlLabel')}
+            aria-invalid={error !== null}
+            placeholder={t('teamsYamlPlaceholder')}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            wrap="off"
+            disabled={!yamlMod}
+            className="w-full min-h-[55dvh] rounded-md bg-panel border border-line px-3 py-2 font-mono text-[13px] leading-relaxed text-chalk focus:outline-none focus:border-accent aria-[invalid=true]:border-signal"
+            value={draft.text}
+            onChange={(e) => {
+              const text = e.target.value;
+              setDraft((d) => ({ ...d, text }));
+            }}
+          />
+          {/* Under the box, on the right: the text starts as high on the screen as it can. */}
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               className="flex items-center gap-1.5 h-8 rounded-md px-2.5 text-xs border border-line bg-panel font-board font-semibold active:scale-[0.99]"
@@ -325,25 +345,6 @@ export default function TeamsScreen({ onBack }: { onBack: () => void }) {
                   : t('copyReport')}
             </button>
           </div>
-          <textarea
-            ref={textarea}
-            data-teams-yaml
-            aria-label={t('teamsYamlLabel')}
-            aria-invalid={error !== null}
-            placeholder={t('teamsYamlPlaceholder')}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            wrap="off"
-            disabled={!yamlMod}
-            className="w-full min-h-[55dvh] rounded-md bg-panel border border-line px-3 py-2 font-mono text-[13px] leading-relaxed text-chalk focus:outline-none focus:border-accent aria-[invalid=true]:border-signal"
-            value={draft.text}
-            onChange={(e) => {
-              const text = e.target.value;
-              setDraft((d) => ({ ...d, text }));
-            }}
-          />
           {error && (
             <div role="alert" data-yaml-error={error.key} className="space-y-1">
               <p className={errorText}>

@@ -1053,7 +1053,7 @@ export const ca: typeof en = {
 
   statsGuideTeamsTitle: 'Equips en aquest telèfon',
   statsGuideTeamsBody:
-    'Tots els equips desats en aquest telèfon, amb el seu roster i les línies predefinides, són a la pàgina Equips del menú. Obre un equip per canviar-ne el nom, el color, el roster o les línies, o passa la pàgina a YAML per veure tots els equips com a text. No es desa res fins que toques Desar, i en desar tots els equips del telèfon se substitueixen pel que mostra la pàgina.',
+    'Tots els equips desats en aquest telèfon, amb el seu roster i les línies predefinides, són a la pàgina Equips del menú. Obre un equip per canviar-ne el nom, el color, el roster o les línies, o passa la pàgina a Codi per veure tots els equips com a text, en YAML. No es desa res fins que toques Desar, i en desar tots els equips del telèfon se substitueixen pel que mostra la pàgina.',
   statsGuideTeamsRequired: 'Nom i color',
   statsGuideTeamsRequiredBody:
     "Cada equip és el seu nom seguit de dos punts. L'únic que necessita és color, entre cometes.",
@@ -1065,7 +1065,7 @@ export const ca: typeof en = {
     "Opcional. Un nom, dos punts i els jugadors entre claudàtors. N'hi ha prou amb el número o el nom sol quan només un jugador el té.",
   statsGuideTeamsShare: 'Compartir',
   statsGuideTeamsShareBody:
-    "Copia el YAML i envia'l als altres anotadors. Al seu telèfon: Equips, YAML, Buida, enganxa, Desar. Si alguna cosa no es pot llegir, la pàgina diu quina línia, i no canvia res fins que es corregeix.",
+    "Copia el YAML i envia'l als altres anotadors. Al seu telèfon: Equips, Codi, Esborrar, enganxa, Desar. Si alguna cosa no es pot llegir, la pàgina diu quina línia, i no canvia res fins que es corregeix.",
   statsGuideStep3Title: 'Registrar amb el disc en joc',
   statsGuideStep3Body:
     "El que has activat decideix què hi ha en aquesta pantalla. Res d'això toca el marcador, el rellotge ni l'objectiu: escriu al registre i, des d'allà, a l'informe.",
@@ -1256,7 +1256,7 @@ export const ca: typeof en = {
   teamsTitle: 'Equips',
   teamsViewLabel: 'Vista',
   teamsViewVisual: 'Visual',
-  teamsViewYaml: 'YAML',
+  teamsViewYaml: 'Codi',
   teamsSavedTitle: 'Equips desats',
   teamsNewTeam: 'Nou equip',
   teamsAddTeam: 'Afegeix equip',
@@ -1278,13 +1278,13 @@ export const ca: typeof en = {
   teamsConfirmLeaveTitle: 'Sortir sense desar?',
   teamsConfirmLeave: "Els canvis als equips no s'han desat.",
   teamsYamlLabel: 'Equips en YAML',
-  teamsYamlClear: 'Buida',
+  teamsYamlClear: 'Esborrar',
   teamsYamlPlaceholder:
     'RAVENS:\n  color: "#1f6feb"\n  players:\n    - 7 Ada FMP\n    - 12 Marc MMP',
   teamsYamlHelp:
-    "Tots els equips d'aquest telèfon. Només el nom i color són obligatoris. Els jugadors van un per línia, amb el número primer (- 12 Marc MMP); les línies anomenen els seus jugadors igual. Copia-ho per compartir els equips, o buida-ho i enganxa els que t'hagin enviat, i desa.",
+    "Tots els equips d'aquest telèfon, en YAML. Només el nom i color són obligatoris. Els jugadors van un per línia, amb el número primer (- 12 Marc MMP); les línies anomenen els seus jugadors igual. Copia-ho per compartir els equips, o esborra-ho i enganxa els que t'hagin enviat, i desa.",
   teamsYamlLoadFailed:
-    "No s'ha pogut carregar l'editor YAML. Connecta't a internet un cop i torna-ho a provar.",
+    "No s'ha pogut carregar l'editor de codi. Connecta't a internet un cop i torna-ho a provar.",
   teamsYamlFixToSwitch: 'Corregeix això, o descarta els canvis, per tornar a la llista.',
   teamsYamlLine: 'Línia {n}:',
   teamsYamlErrSyntax: 'No es pot llegir com a YAML. Revisa el sagnat i els dos punts.',

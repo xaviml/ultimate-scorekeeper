@@ -1055,7 +1055,7 @@ export const es: typeof en = {
 
   statsGuideTeamsTitle: 'Equipos en este teléfono',
   statsGuideTeamsBody:
-    'Todos los equipos guardados en este teléfono, con su roster y sus líneas predefinidas, están en la página Equipos del menú. Abre un equipo para cambiar su nombre, color, roster o líneas, o pasa la página a YAML para ver todos los equipos como texto. No se guarda nada hasta que tocas Guardar, y al guardar todos los equipos del teléfono se sustituyen por lo que muestra la página.',
+    'Todos los equipos guardados en este teléfono, con su roster y sus líneas predefinidas, están en la página Equipos del menú. Abre un equipo para cambiar su nombre, color, roster o líneas, o pasa la página a Código para ver todos los equipos como texto, en YAML. No se guarda nada hasta que tocas Guardar, y al guardar todos los equipos del teléfono se sustituyen por lo que muestra la página.',
   statsGuideTeamsRequired: 'Nombre y color',
   statsGuideTeamsRequiredBody:
     'Cada equipo es su nombre seguido de dos puntos. Lo único que necesita es color, entre comillas.',
@@ -1067,7 +1067,7 @@ export const es: typeof en = {
     'Opcional. Un nombre, dos puntos y los jugadores entre corchetes. Basta con el número o el nombre solo cuando únicamente un jugador lo tiene.',
   statsGuideTeamsShare: 'Compartir',
   statsGuideTeamsShareBody:
-    'Copia el YAML y envíalo a los demás anotadores. En su teléfono: Equipos, YAML, Vaciar, pegar, Guardar. Si algo no se puede leer, la página dice en qué línea y no cambia nada hasta corregirlo.',
+    'Copia el YAML y envíalo a los demás anotadores. En su teléfono: Equipos, Código, Borrar, pegar, Guardar. Si algo no se puede leer, la página dice en qué línea y no cambia nada hasta corregirlo.',
   statsGuideStep3Title: 'Registrar con el disco en juego',
   statsGuideStep3Body:
     'Lo que activaste decide qué hay en esta pantalla. Nada de esto toca el marcador, el reloj ni el objetivo: escribe en el registro y, desde ahí, en el informe.',
@@ -1256,7 +1256,7 @@ export const es: typeof en = {
   teamsTitle: 'Equipos',
   teamsViewLabel: 'Vista',
   teamsViewVisual: 'Visual',
-  teamsViewYaml: 'YAML',
+  teamsViewYaml: 'Código',
   teamsSavedTitle: 'Equipos guardados',
   teamsNewTeam: 'Nuevo equipo',
   teamsAddTeam: 'Añadir equipo',
@@ -1278,13 +1278,13 @@ export const es: typeof en = {
   teamsConfirmLeaveTitle: '¿Salir sin guardar?',
   teamsConfirmLeave: 'Los cambios en los equipos no se han guardado.',
   teamsYamlLabel: 'Equipos en YAML',
-  teamsYamlClear: 'Vaciar',
+  teamsYamlClear: 'Borrar',
   teamsYamlPlaceholder:
     'RAVENS:\n  color: "#1f6feb"\n  players:\n    - 7 Ada FMP\n    - 12 Marc MMP',
   teamsYamlHelp:
-    'Todos los equipos de este teléfono. Solo el nombre y color son obligatorios. Los jugadores van uno por línea, con el número primero (- 12 Marc MMP); las líneas nombran a sus jugadores igual. Cópialo para compartir los equipos, o vacíalo y pega los que te hayan enviado, y guarda.',
+    'Todos los equipos de este teléfono, en YAML. Solo el nombre y color son obligatorios. Los jugadores van uno por línea, con el número primero (- 12 Marc MMP); las líneas nombran a sus jugadores igual. Cópialo para compartir los equipos, o bórralo y pega los que te hayan enviado, y guarda.',
   teamsYamlLoadFailed:
-    'No se ha podido cargar el editor YAML. Conéctate a internet una vez y vuelve a probar.',
+    'No se ha podido cargar el editor de código. Conéctate a internet una vez y vuelve a probar.',
   teamsYamlFixToSwitch: 'Corrige esto, o descarta los cambios, para volver a la lista.',
   teamsYamlLine: 'Línea {n}:',
   teamsYamlErrSyntax: 'No se puede leer como YAML. Revisa la sangría y los dos puntos.',

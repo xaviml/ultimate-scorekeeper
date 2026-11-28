@@ -32,14 +32,14 @@ async function pressBack() {
   });
 }
 
-const view = (name: 'Visual' | 'YAML') => screen.getByRole('radio', { name });
+const view = (name: 'Visual' | 'Code') => screen.getByRole('radio', { name });
 const yamlBox = () => screen.getByRole('textbox', { name: 'Teams as YAML' }) as HTMLTextAreaElement;
 const saveButton = () => screen.queryByRole('button', { name: 'Save' });
 const teamRows = (container: HTMLElement) =>
   [...container.querySelectorAll('[data-team-row]')].map((r) => r.getAttribute('data-team-row'));
 
 async function openYaml() {
-  fireEvent.click(view('YAML'));
+  fireEvent.click(view('Code'));
   await waitFor(() => expect(yamlBox()).not.toBeDisabled());
 }
 
@@ -131,7 +131,7 @@ describe('the Teams page', () => {
     expect(saveButton()).toBeDisabled();
 
     fireEvent.click(view('Visual'));
-    expect(view('YAML')).toHaveAttribute('aria-checked', 'true');
+    expect(view('Code')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent('discard your changes');
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));

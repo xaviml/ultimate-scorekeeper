@@ -1124,7 +1124,7 @@ export const en = {
 
   statsGuideTeamsTitle: 'Teams on this phone',
   statsGuideTeamsBody:
-    'Every team this phone has saved, with its roster and predefined lines, is on the Teams page in the menu. Open a team to change its name, colour, roster or lines, or switch the page to YAML to see every team as text. Nothing is kept until you tap Save, and saving replaces all the teams on the phone with what the page shows.',
+    'Every team this phone has saved, with its roster and predefined lines, is on the Teams page in the menu. Open a team to change its name, colour, roster or lines, or switch the page to Code to see every team as text, in YAML. Nothing is kept until you tap Save, and saving replaces all the teams on the phone with what the page shows.',
   statsGuideTeamsRequired: 'Name and color',
   statsGuideTeamsRequiredBody:
     'Each team is its name followed by a colon. The color is the only thing it needs, in quotes.',
@@ -1136,7 +1136,7 @@ export const en = {
     'Optional. A name, a colon and the players in square brackets. A number or a name on its own is enough when only one player has it.',
   statsGuideTeamsShare: 'Sharing',
   statsGuideTeamsShareBody:
-    'Copy the YAML and send it to the other scorekeepers. On their phone: Teams, YAML, Clear, paste, Save. If something cannot be read, the page says which line, and nothing changes until it is fixed.',
+    'Copy the YAML and send it to the other scorekeepers. On their phone: Teams, Code, Clear, paste, Save. If something cannot be read, the page says which line, and nothing changes until it is fixed.',
   statsGuideStep3Title: 'Recording while the disc is live',
   statsGuideStep3Body:
     'What you switched on decides what is on this screen. None of it touches the score, the clock or the target — it writes to the log, and from there to the report.',
@@ -1319,7 +1319,7 @@ export const en = {
   teamsTitle: 'Teams',
   teamsViewLabel: 'View',
   teamsViewVisual: 'Visual',
-  teamsViewYaml: 'YAML',
+  teamsViewYaml: 'Code',
   teamsSavedTitle: 'Saved teams',
   teamsNewTeam: 'New team',
   teamsAddTeam: 'Add team',
@@ -1344,8 +1344,8 @@ export const en = {
   teamsYamlPlaceholder:
     'RAVENS:\n  color: "#1f6feb"\n  players:\n    - 7 Ada FMP\n    - 12 Marc MMP',
   teamsYamlHelp:
-    'Every team on this phone. Only the name and color are required. Players are one per line, number first (- 12 Marc MMP); lines list their players the same way. Copy it to share the teams, or clear it and paste teams someone sent you, then save.',
-  teamsYamlLoadFailed: "The YAML editor couldn't load. Connect to the internet once and try again.",
+    'Every team on this phone, in YAML. Only the name and color are required. Players are one per line, number first (- 12 Marc MMP); lines list their players the same way. Copy it to share the teams, or clear it and paste teams someone sent you, then save.',
+  teamsYamlLoadFailed: "The code editor couldn't load. Connect to the internet once and try again.",
   teamsYamlFixToSwitch: 'Fix this, or discard your changes, to go back to the list.',
   teamsYamlLine: 'Line {n}:',
   teamsYamlErrSyntax: "This can't be read as YAML. Check the indentation and the colons.",
