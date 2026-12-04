@@ -40,6 +40,7 @@ export const es: typeof en = {
   sumBreak: 'descanso {d}',
   sumNoBreak: 'sin descanso',
   sumOff: 'Desactivado',
+  sumNoLimit: 'Sin límite',
   sumAutoOff: 'Automáticas desactivadas',
   setupTitle: 'Configuración del partido',
   division: 'División',
@@ -77,6 +78,7 @@ export const es: typeof en = {
   startingTimeInPast: 'La hora de inicio debe ser posterior a la hora actual',
   startsIn: 'Empieza en {d}',
   winConditions: 'Condiciones de victoria',
+  winConditionsEnabled: 'Jugar con límite de puntos o tiempo',
   targetScore: 'Puntuación',
   halfScore: 'Puntuación',
   timeLimit: 'Tiempo (minutos)',
@@ -426,6 +428,7 @@ export const es: typeof en = {
   setupNoCap: 'Sin CAP',
   setupNoTimeouts: 'No hay tiempos muertos en este partido.',
   setupNoHalf: 'No hay descanso en este partido.',
+  setupNoWin: 'Sin límite de puntos ni de tiempo: termina el partido desde el menú cuando acabéis.',
   setupSidesNote: 'Los equipos cambian de lado después de cada punto, y otra vez en el descanso.',
   setupCapInForce: 'Ya se ha aplicado un CAP: el partido es ahora a {n}.',
   confirmEndGame: '¿Terminar el partido ahora y abrir el informe?',
@@ -823,7 +826,7 @@ export const es: typeof en = {
     'Un partido acaba cuando un equipo llega al marcador objetivo o cuando se acaba el tiempo, lo que pase antes. Si no lo tienes claro, léeles estos campos a los capitanes: ellos lo sabrán.',
   guideStep3Score: 'Puntos y tiempo',
   guideStep3ScoreBody:
-    'El marcador objetivo y cuántos minutos dura el partido. El reloj corre desde el primer pull hasta el final y no se para ni en los tiempos muertos ni en el half.',
+    'El marcador objetivo y cuántos minutos dura el partido. El reloj corre desde el primer pull hasta el final y no se para ni en los tiempos muertos ni en el half. Para un entrenamiento, desactiva la sección: el partido no tiene marcador objetivo ni límite de tiempo, y lo terminas desde el menú.',
   guideStep3Cap: 'CAP',
   guideStep3CapBody:
     'Qué pasa cuando se acaba el tiempo, y nunca pasa a mitad de un punto. Supón que el marcador va 9–7 cuando se llega al límite de tiempo: el punto que se está jugando se termina primero, exactamente como si no hubiera CAP. Solo cuando ese punto acaba se aplica el CAP, sobre el marcador que haya en ese momento. Si acaba 10–7, "CAP +1" fija el objetivo en el marcador nuevo del que va ganando más uno: un partido a 11, no a 10. "Sin CAP" simplemente termina el partido ahí, en 10–7. El CAP condicional solo añade ese punto extra si los dos marcadores siguen lo bastante cerca una vez terminado el punto. Nunca tienes que calcularlo tú: la aplicación pita cuando se acaba el tiempo, espera a que termine el punto y entonces te muestra el objetivo nuevo y te da las palabras que cantar.',

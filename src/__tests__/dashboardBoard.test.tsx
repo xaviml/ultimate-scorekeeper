@@ -74,6 +74,20 @@ describe('the score board', () => {
     expect(panel.lastElementChild?.className).toContain('opacity-75');
   });
 
+  // The panels pad their top by the chip stack's height, so the pull chip coming and
+  // going with every point moved the name and number at each goal and each pull. It
+  // keeps its place while the disc is live, hidden, so the stack never changes height.
+  it.each([
+    ['awaitingPull', 'shown'],
+    ['live', 'reserved'],
+    ['timeout', 'reserved'],
+  ] as const)('keeps the pull chip in the stack while %s (%s)', (status, expected) => {
+    mount(game({ status, possessionTeam: status === 'awaitingPull' ? null : 'B' }));
+    const chip = document.querySelector('[data-pull-chip]') as HTMLElement;
+    expect(chip).toHaveAttribute('data-pull-chip', expected);
+    expect(chip.classList.contains('invisible')).toBe(expected === 'reserved');
+  });
+
   // Messages run from one line to five depending on the moment and the language, and
   // the bar sits under the score panels: a bar that grew with them pushed the whole
   // board up mid-game. It is one height, and long messages shrink to fit instead.

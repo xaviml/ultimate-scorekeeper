@@ -113,6 +113,22 @@ describe('the game setup dialog', () => {
     expect(within(panel).queryByText('TIME (Minutes)')).toBeNull();
   });
 
+  it('says there is no limit, rather than listing the unused ones', () => {
+    const panel = openSetup(
+      game((s) => {
+        s.config.winConditionsEnabled = false;
+        // So the half's own Score row can't stand in for the game's.
+        s.config.halfTimeEnabled = false;
+      }),
+    );
+    expect(
+      within(panel).getByText(
+        'No score limit or time cap — end the game from the menu when you are done.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText('Score')).toBeNull();
+  });
+
   it('spells out the timeout budget when there is one', () => {
     const panel = openSetup(
       game(

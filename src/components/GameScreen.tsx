@@ -1513,19 +1513,33 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
                 gap and hands the teams straight back to it. And shown before the
                 game even opens ('notStarted'/'awaitingStart'): pullingTeam is
                 fixed by the coin toss in config, so it's exactly as settled as
-                the ratio chip above, which shows through the same statuses. */}
-            {(state.status === 'notStarted' ||
-              state.status === 'awaitingStart' ||
-              state.status === 'awaitingPull' ||
-              state.status === 'halftime' ||
-              state.status === 'waterBreak') && (
-              <div
-                aria-live="polite"
-                className="rounded-md px-2.5 py-1 text-xs sm:text-sm font-board bg-panel border border-line text-chalk"
-              >
-                {pullLabel(state, t as never)}
-              </div>
-            )}
+                the ratio chip above, which shows through the same statuses.
+
+                Hidden rather than unmounted the rest of the time, like the invisible
+                twin beside a team's name: the panels pad their top by the stack's
+                height (--chip-room), so a chip that came and went with every point
+                dropped the name and number 15 px at each goal and lifted them back
+                at each pull. */}
+            {(() => {
+              const pullChipShown =
+                state.status === 'notStarted' ||
+                state.status === 'awaitingStart' ||
+                state.status === 'awaitingPull' ||
+                state.status === 'halftime' ||
+                state.status === 'waterBreak';
+              return (
+                <div
+                  data-pull-chip={pullChipShown ? 'shown' : 'reserved'}
+                  aria-live="polite"
+                  aria-hidden={pullChipShown ? undefined : true}
+                  className={`rounded-md px-2.5 py-1 text-xs sm:text-sm font-board bg-panel border border-line text-chalk ${
+                    pullChipShown ? '' : 'invisible'
+                  }`}
+                >
+                  {pullLabel(state, t as never)}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

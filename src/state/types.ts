@@ -150,6 +150,14 @@ export interface GameConfig {
   startingOffense: TeamId; // team receiving the first pull
   startingSide: TeamId; // team that starts on the "left" side of the scoreboard
   startingRatio: Gender; // starting gender ratio (mixed only)
+  /**
+   * Whether the game is decided at all. On by default; off is a training session or
+   * a pickup game that plays until someone calls it — no target score, no time cap,
+   * no universe point — and the only way out is the menu's End game. The score, time
+   * and cap settings below are kept but ignored, so turning it back on restores them.
+   * Half-time is independent of it. Ask `winConditionsApply` rather than reading it.
+   */
+  winConditionsEnabled: boolean;
   targetScore: number; // game target
   /**
    * Whether the game has a half-time at all. On by default; a pickup game or a

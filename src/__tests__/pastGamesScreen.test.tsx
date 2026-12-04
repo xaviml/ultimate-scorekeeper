@@ -101,6 +101,16 @@ describe('the past-games screen', () => {
     expect(finishedRow.querySelector('[data-unfinished]')).toBeNull();
   });
 
+  it('does not mark a game with no win conditions as unfinished — the menu is its end', () => {
+    const training = finishedGame(['OWLS', 'HAWKS'], [21, 17], AUG_18);
+    training.status = 'paused';
+    training.config.winConditionsEnabled = false;
+    saveGameToHistory(training);
+    const { container } = renderScreen();
+
+    expect(container.querySelector('[data-unfinished]')).toBeNull();
+  });
+
   it('deletes a game only once the confirmation is answered', () => {
     saveGameToHistory(finishedGame(['RAVENS', 'FOXES'], [15, 12], AUG_18));
     saveGameToHistory(finishedGame(['KITES', 'Gulls'], [11, 13], AUG_17));

@@ -6,6 +6,7 @@
 import type { TFunc } from '../i18n/useT';
 import { formatDateTime } from './dateFormat';
 import {
+  gameHasEnded,
   passAverageFor,
   passesFor,
   passesTracked,
@@ -183,11 +184,12 @@ export function shareMessage(state: GameState, t: TFunc, url: string): string {
 }
 
 /**
- * The team that lost, or null while there is nothing to point at: only a game the
- * scoreline finished has a winner — one left early, or read mid-game, may yet be
- * played on.
+ * The team that lost, or null while there is nothing to point at: only a game that
+ * ended has a winner (`gameHasEnded` — the scoreline finished it, or a game with no
+ * win conditions was ended from the menu) — one left early, or read mid-game, may yet
+ * be played on.
  */
 export function gameLoser(state: GameState): TeamId | null {
-  if (state.status !== 'finished' || state.scores.A === state.scores.B) return null;
+  if (!gameHasEnded(state) || state.scores.A === state.scores.B) return null;
   return state.scores.A < state.scores.B ? 'A' : 'B';
 }

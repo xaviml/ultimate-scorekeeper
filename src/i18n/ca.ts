@@ -40,6 +40,7 @@ export const ca: typeof en = {
   sumBreak: 'descans {d}',
   sumNoBreak: 'sense descans',
   sumOff: 'Desactivat',
+  sumNoLimit: 'Sense límit',
   sumAutoOff: 'Automàtiques desactivades',
   setupTitle: 'Configuració del partit',
   division: 'Divisió',
@@ -77,6 +78,7 @@ export const ca: typeof en = {
   startingTimeInPast: "L'hora d'inici ha de ser posterior a l'hora actual",
   startsIn: 'Comença en {d}',
   winConditions: 'Condicions de victòria',
+  winConditionsEnabled: 'Jugar amb límit de punts o temps',
   targetScore: 'Puntuació',
   halfScore: 'Puntuació',
   timeLimit: 'Temps (minuts)',
@@ -425,6 +427,7 @@ export const ca: typeof en = {
   setupNoCap: 'Sense CAP',
   setupNoTimeouts: 'No hi ha temps morts en aquest partit.',
   setupNoHalf: 'No hi ha descans en aquest partit.',
+  setupNoWin: 'Sense límit de punts ni de temps: acaba el partit des del menú quan acabeu.',
   setupSidesNote: 'Els equips canvien de costat després de cada punt, i un altre cop al descans.',
   setupCapInForce: "Ja s'ha aplicat un CAP: el partit és ara a {n}.",
   confirmEndGame: "Vols acabar el partit ara i obrir l'informe?",
@@ -821,7 +824,7 @@ export const ca: typeof en = {
     "Un partit acaba quan un equip arriba al marcador objectiu o quan s'acaba el temps, el que passi abans. Si no ho tens clar, llegeix aquests camps als capitans: ells ho sabran.",
   guideStep3Score: 'Punts i temps',
   guideStep3ScoreBody:
-    "El marcador objectiu i quants minuts dura el partit. El rellotge corre des del primer pull fins al final i no s'atura ni als temps morts ni al half.",
+    "El marcador objectiu i quants minuts dura el partit. El rellotge corre des del primer pull fins al final i no s'atura ni als temps morts ni al half. Per a un entrenament, desactiva la secció: el partit no té marcador objectiu ni límit de temps, i l'acabes des del menú.",
   guideStep3Cap: 'CAP',
   guideStep3CapBody:
     "Què passa quan s'acaba el temps, i mai passa a mig punt. Suposem que el marcador va 9–7 quan s'arriba al límit de temps: el punt que s'està jugant s'acaba primer, exactament com si no hi hagués CAP. Només quan aquell punt acaba s'aplica el CAP, sobre el marcador que hi hagi en aquell moment. Si acaba 10–7, \"CAP +1\" fixa l'objectiu en el marcador nou del que va guanyant més un: un partit a 11, no a 10. \"Sense CAP\" simplement acaba el partit allà, en 10–7. El CAP condicional només afegeix aquest punt extra si els dos marcadors segueixen prou a prop un cop acabat el punt. No ho has de calcular mai tu: l'aplicació xiula quan s'acaba el temps, espera que acabi el punt i llavors et mostra l'objectiu nou i et dóna les paraules que has de cantar.",

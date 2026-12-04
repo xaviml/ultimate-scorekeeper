@@ -33,6 +33,7 @@ beforeEach(() => {
  * section heading. Off folds the section down to that heading.
  */
 describe.each([
+  ['Win conditions', 'Play to a score or time limit', 'CAP'],
   ['Half-time', 'Play a half-time', 'Break'],
   ['Timeouts', 'Allow timeouts', 'Per team'],
 ])('the %s section toggle', (title, toggleName, fieldText) => {
@@ -74,6 +75,38 @@ describe('timeouts in the last 5 minutes', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(loadSavedTemplates()[0].settings.timeouts.disallowLastFiveMinutes).toBe(true);
+  });
+});
+
+describe('win conditions switched off', () => {
+  it('no longer blocks the start on a half score above the target', () => {
+    renderConfigScreen();
+    fireEvent.change(screen.getByLabelText('Team 1'), { target: { value: 'Ravens' } });
+    fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'Foxes' } });
+    const half = within(section('Half-time'))
+      .getByText('Score')
+      .parentElement!.querySelector('input') as HTMLInputElement;
+    fireEvent.change(half, { target: { value: '20' } });
+    fireEvent.blur(half);
+    expect(screen.getByText('Half-time score must be lower than the target score')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Play to a score or time limit' }));
+    expect(screen.queryByText('Half-time score must be lower than the target score')).toBeNull();
+    expect(within(section('Win conditions')).getByText('No limit')).toBeInTheDocument();
+  });
+
+  it('is remembered by a saved template', () => {
+    renderConfigScreen();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Play to a score or time limit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+    fireEvent.change(screen.getByPlaceholderText('e.g. Summer League'), {
+      target: { value: 'Training' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(loadSavedTemplates()[0].settings.winConditionsEnabled).toBe(false);
+
+    choose('Template', 'predefined:grass');
+    expect(screen.getByRole('checkbox', { name: 'Play to a score or time limit' })).toBeChecked();
   });
 });
 

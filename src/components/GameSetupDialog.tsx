@@ -109,16 +109,20 @@ export function GameSetupDialog({ onClose }: { onClose: () => void }) {
           title={t('winConditions')}
           icon={<FlagIcon size="w-4 h-4" />}
           note={
-            state.cappedTarget !== null
-              ? t('setupCapInForce', { n: state.cappedTarget })
-              : undefined
+            !cfg.winConditionsEnabled
+              ? t('setupNoWin')
+              : state.cappedTarget !== null
+                ? t('setupCapInForce', { n: state.cappedTarget })
+                : undefined
           }
         >
-          <Rows>
-            <Row label={t('targetScore')} value={cfg.targetScore} />
-            <Row label={t('fieldTime')} value={minutes(cfg.timeLimitMinutes)} />
-            <Row label={t('endCapLabel')} value={endCapText(cfg.endCap, t)} />
-          </Rows>
+          {cfg.winConditionsEnabled && (
+            <Rows>
+              <Row label={t('targetScore')} value={cfg.targetScore} />
+              <Row label={t('fieldTime')} value={minutes(cfg.timeLimitMinutes)} />
+              <Row label={t('endCapLabel')} value={endCapText(cfg.endCap, t)} />
+            </Rows>
+          )}
         </Block>
 
         <Block

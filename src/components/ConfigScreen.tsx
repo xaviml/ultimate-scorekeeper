@@ -576,8 +576,10 @@ export default function ConfigScreen() {
   const teamsReady = cfg.teams.A.name.trim() !== '' && cfg.teams.B.name.trim() !== '';
   const duplicateTeamNames =
     teamsReady && normalizeTeamName(cfg.teams.A.name) === normalizeTeamName(cfg.teams.B.name);
-  // A half that is switched off has no score to be out of range.
-  const halfScoreValid = !cfg.halfTimeEnabled || cfg.halfScore < cfg.targetScore;
+  // A half that is switched off has no score to be out of range, and nor does one in a
+  // game with no target to stay under.
+  const halfScoreValid =
+    !cfg.halfTimeEnabled || !cfg.winConditionsEnabled || cfg.halfScore < cfg.targetScore;
   const startingTimeReady =
     !cfg.startingTime.enabled || startingTimeIsFuture(cfg.startingTime.time);
   const canStart = teamsReady && !duplicateTeamNames && halfScoreValid && startingTimeReady;
@@ -602,11 +604,13 @@ export default function ConfigScreen() {
       : cap.kind === 'cap'
         ? t('endCapPlus', { n: cap.plus })
         : t('sumCapCond', { n: cap.plus, x: cap.minDiff });
-  const winSummary = [
-    t('sumPoints', { n: cfg.targetScore }),
-    minutes(cfg.timeLimitMinutes),
-    capText(cfg.endCap),
-  ].join(' · ');
+  const winSummary = !cfg.winConditionsEnabled
+    ? t('sumNoLimit')
+    : [
+        t('sumPoints', { n: cfg.targetScore }),
+        minutes(cfg.timeLimitMinutes),
+        capText(cfg.endCap),
+      ].join(' · ');
   const halfSummary = !cfg.halfTimeEnabled ? (
     t('sumOff')
   ) : !halfScoreValid ? (
@@ -641,8 +645,9 @@ export default function ConfigScreen() {
   // way to it. The full wording of each problem sits at its field; the bar names it.
   const startSummary = [
     t(DIVISION_LABEL[cfg.division]),
-    t('sumPoints', { n: cfg.targetScore }),
-    minutes(cfg.timeLimitMinutes),
+    ...(cfg.winConditionsEnabled
+      ? [t('sumPoints', { n: cfg.targetScore }), minutes(cfg.timeLimitMinutes)]
+      : [t('sumNoLimit')]),
   ].join(' · ');
   const goTo = (id: string) =>
     requestAnimationFrame(() =>
@@ -959,6 +964,20 @@ export default function ConfigScreen() {
         icon={<FlagIcon size="w-4 h-4" />}
         fold={foldFor('win', t('winConditions'))}
         summary={winSummary}
+        enabled={{
+          checked: cfg.winConditionsEnabled,
+          // Coming back on, the half's time limit is held under the game's again: with
+          // no game limit it could be set past it (see the half's time field).
+          onChange: (v) =>
+            setCfg((c) => ({
+              ...c,
+              winConditionsEnabled: v,
+              halfTimeLimitMinutes: v
+                ? Math.min(c.halfTimeLimitMinutes, c.timeLimitMinutes)
+                : c.halfTimeLimitMinutes,
+            })),
+          label: t('winConditionsEnabled'),
+        }}
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -1077,7 +1096,8 @@ export default function ConfigScreen() {
               t('fieldTime'),
               cfg.halfTimeLimitMinutes,
               1,
-              cfg.timeLimitMinutes,
+              // Without a game limit there is nothing for the half to outlast.
+              cfg.winConditionsEnabled ? cfg.timeLimitMinutes : 180,
               (halfTimeLimitMinutes) => set('halfTimeLimitMinutes', halfTimeLimitMinutes),
               { step: 5, unit: t('unitMin') },
             )}

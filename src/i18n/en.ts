@@ -39,6 +39,7 @@ export const en = {
   sumBreak: '{d} break',
   sumNoBreak: 'no break',
   sumOff: 'Off',
+  sumNoLimit: 'No limit',
   sumAutoOff: 'Automatic off',
   setupTitle: 'Game setup',
   division: 'Division',
@@ -76,6 +77,7 @@ export const en = {
   startingTimeInPast: 'Starting time must be later than the current time',
   startsIn: 'Starts in {d}',
   winConditions: 'Win conditions',
+  winConditionsEnabled: 'Play to a score or time limit',
   targetScore: 'Score',
   halfScore: 'Score',
   timeLimit: 'Time (minutes)',
@@ -455,6 +457,7 @@ export const en = {
   setupNoCap: 'No CAP',
   setupNoTimeouts: 'No timeouts in this game.',
   setupNoHalf: 'No half-time in this game.',
+  setupNoWin: 'No score limit or time cap — end the game from the menu when you are done.',
   setupSidesNote: 'The teams swap ends after every point, and again at half-time.',
   setupCapInForce: 'A cap has already been applied — the game is now to {n}.',
   confirmEndGame: 'End the game now and open the report?',
@@ -887,7 +890,7 @@ export const en = {
     'A game ends when a team reaches the target score, or when the time runs out — whichever comes first. Read these fields back to the captains if you are not sure; they will know.',
   guideStep3Score: 'Score and time',
   guideStep3ScoreBody:
-    'The target score, and how many minutes the game lasts. The clock runs from the first pull to the end of the game and does not stop for timeouts or half-time.',
+    'The target score, and how many minutes the game lasts. The clock runs from the first pull to the end of the game and does not stop for timeouts or half-time. For a training session, switch the section off: the game then has no target and no time limit, and you end it from the menu.',
   guideStep3Cap: 'CAP',
   guideStep3CapBody:
     'What happens when time runs out — and it never happens mid-point. Say the score is 9–7 when the time limit is reached: the point already in progress is played to its finish first, exactly as if there were no cap. Only once that point ends does the cap apply, to whatever the score is by then. If it finishes 10–7, "CAP +1" sets the target to the leader\'s new score plus one — a game to 11, not 10. "No CAP" just ends the game there, at 10–7. The conditional CAP only adds that extra point if the two scores are still close enough once the point is over. You never have to work this out yourself — the app whistles when time is up, waits for the point to finish, then shows the new target and gives you the words to shout.',

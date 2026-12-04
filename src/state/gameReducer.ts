@@ -29,6 +29,7 @@ export const defaultConfig: GameConfig = {
   startingOffense: 'A',
   startingSide: 'A',
   startingRatio: 'female',
+  winConditionsEnabled: true,
   targetScore: 15,
   halfTimeEnabled: true,
   halfScore: 8,
@@ -935,6 +936,7 @@ export function timeoutAvailability(
   if (state.pendingStoppage !== null) return { ok: false, reason: 'stoppageInProgress' };
   if (
     timeouts.disallowLastFiveMinutes &&
+    winConditionsApply(state.config) &&
     state.config.timeLimitMinutes * 60 - state.gameSeconds <= 5 * 60
   )
     return { ok: false, reason: 'timeoutLastFive' };
@@ -984,7 +986,35 @@ function snapshot(state: GameState): GoalSnapshot {
   };
 }
 
+/**
+ * Whether this game is decided by a score and a clock at all. Off (training, a pickup
+ * game played until someone calls it) means no target, no time cap, no universe point
+ * and no "last five minutes" for the timeouts — the game is ended from the menu. It is
+ * the one gate: `effectiveTarget` reads it, so everything asking for the target (GOAL,
+ * the call-outs, the cap chip) is retired with it.
+ */
+export function winConditionsApply(config: GameConfig): boolean {
+  return config.winConditionsEnabled;
+}
+
+/**
+ * Whether the game has reached its end, as the report and match history tell it: the
+ * scoreline finished it, or — without win conditions, where nothing else can — the
+ * volunteer ended it from the menu. Such a game is still resumable like any other left
+ * game; it just isn't called unfinished, since that tap is the only end it has.
+ */
+export function gameHasEnded(state: GameState): boolean {
+  if (state.status === 'finished') return true;
+  return !winConditionsApply(state.config) && state.phase === 'report';
+}
+
+/**
+ * The score that wins the game: the configured one, or what a time cap moved it to.
+ * Infinite without win conditions, so no score ever reaches it, is ever one short of
+ * it, or ties one below it — never stored, so it never has to survive JSON.
+ */
 export function effectiveTarget(state: GameState): number {
+  if (!winConditionsApply(state.config)) return Infinity;
   return state.cappedTarget ?? state.config.targetScore;
 }
 /**
@@ -1292,7 +1322,11 @@ function tickOnce(state: GameState): GameState {
         s = applyHalfCap(s);
       }
       // End-game time cap
-      if (!s.timeCapReached && s.gameSeconds >= s.config.timeLimitMinutes * 60) {
+      if (
+        !s.timeCapReached &&
+        winConditionsApply(s.config) &&
+        s.gameSeconds >= s.config.timeLimitMinutes * 60
+      ) {
         s = applyEndCap(s);
       }
     }

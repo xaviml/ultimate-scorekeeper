@@ -4,6 +4,7 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { PageHeader } from './PageHeader';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
+import { gameHasEnded } from '../state/gameReducer';
 import {
   deleteGameFromHistory,
   gameStartedAtMs,
@@ -104,8 +105,9 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
                 // A game the volunteer left from the menu rather than one the
                 // scoreline (or a cap) ended: said with a small tag beside the time,
                 // in grey rather than amber, since an archived game has nothing left
-                // for anyone to act on.
-                const unfinished = game.status !== 'finished';
+                // for anyone to act on. A game with no win conditions only ever ends
+                // from the menu, so it is never tagged (gameHasEnded).
+                const unfinished = !gameHasEnded(game);
                 return (
                   <li
                     key={game.id}

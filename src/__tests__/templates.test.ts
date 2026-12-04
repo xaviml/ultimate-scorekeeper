@@ -79,6 +79,7 @@ describe('extractTemplateSettings', () => {
       fieldNumber: '3',
       mixedRule: cfg.mixedRule,
       lineSize: 5,
+      winConditionsEnabled: cfg.winConditionsEnabled,
       targetScore: cfg.targetScore,
       halfTimeEnabled: cfg.halfTimeEnabled,
       halfScore: cfg.halfScore,
@@ -163,6 +164,17 @@ describe('applyTemplate', () => {
     );
 
     expect(next.halfTimeEnabled).toBe(true);
+  });
+
+  it('gives a template saved before the win conditions could be switched off its limits', () => {
+    const { winConditionsEnabled: _omitted, ...old } = extractTemplateSettings(defaultConfig);
+    void _omitted;
+    const next = applyTemplate(
+      { ...defaultConfig, winConditionsEnabled: false },
+      old as Parameters<typeof applyTemplate>[1],
+    );
+
+    expect(next.winConditionsEnabled).toBe(true);
   });
 });
 

@@ -15,6 +15,7 @@ import {
   pendingCapOutcomes,
   createInitialState,
   defaultConfig,
+  gameHasEnded,
   gameReducer,
   halfTargetApplies,
   isUniversePoint,
@@ -1164,6 +1165,81 @@ describe('halves and pulls', () => {
         { type: 'GOAL', team: 'A' },
       );
       expect(s.status).toBe('finished');
+    });
+  });
+
+  describe('with the win conditions switched off', () => {
+    const noLimit = (patch: Partial<GameConfig> = {}) =>
+      cfg({
+        winConditionsEnabled: false,
+        targetScore: 2,
+        timeLimitMinutes: 1,
+        halfTimeEnabled: false,
+        startingOffense: 'A',
+        ...patch,
+      });
+
+    it('plays straight past the target score, with no game point and no universe point', () => {
+      let s = gameReducer(live(noLimit()), { type: 'GOAL', team: 'A' }); // 1-0, one short
+      expect(s.assist).toBe('goalScored');
+      expect(s.gameAnnounced).toBe(false);
+      s = run(
+        s,
+        { type: 'PULL_THROWN' },
+        { type: 'GOAL', team: 'B' }, // 1-1: would be universe point at a target of 2
+      );
+      expect(isUniversePoint(s)).toBe(false);
+      expect(s.assist).toBe('goalScored');
+      s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-1
+      s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 3-1
+      expect(s.status).toBe('awaitingPull');
+      expect(s.scores).toEqual({ A: 3, B: 1 });
+      expect(capTargetOptions(s, 'game')).toEqual([]);
+    });
+
+    it('never reaches the time cap', () => {
+      const s = ticks(live(noLimit()), 120);
+      expect(s.timeCapReached).toBe(false);
+      expect(s.log.some((e) => e.type === 'timeCap')).toBe(false);
+      expect(gameReducer(s, { type: 'GOAL', team: 'A' }).status).toBe('awaitingPull');
+    });
+
+    it('has no last five minutes to refuse a timeout in', () => {
+      const s = ticks(
+        live(
+          noLimit({
+            timeouts: { ...defaultConfig.timeouts, disallowLastFiveMinutes: true },
+          }),
+        ),
+        60,
+      );
+      expect(timeoutAvailability(s, 'A').ok).toBe(true);
+    });
+
+    it('keeps half-time, which is independent of them', () => {
+      const s = run(
+        live(noLimit({ halfTimeEnabled: true, halfScore: 3 })),
+        { type: 'GOAL', team: 'A' },
+        { type: 'PULL_THROWN' },
+        { type: 'GOAL', team: 'A' },
+        { type: 'PULL_THROWN' },
+        { type: 'GOAL', team: 'A' },
+      );
+      expect(s.status).toBe('halftime');
+    });
+
+    it('ends only from the menu, and counts as ended there', () => {
+      const s = gameReducer(gameReducer(live(noLimit()), { type: 'GOAL', team: 'A' }), {
+        type: 'END_GAME',
+      });
+      expect(s.phase).toBe('report');
+      expect(s.status).toBe('paused');
+      expect(gameHasEnded(s)).toBe(true);
+      // A game played to a target and left the same way may yet be played on.
+      const left = gameReducer(gameReducer(live(cfg()), { type: 'GOAL', team: 'A' }), {
+        type: 'END_GAME',
+      });
+      expect(gameHasEnded(left)).toBe(false);
     });
   });
 

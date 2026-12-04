@@ -12,6 +12,7 @@ export const GRASS_TEMPLATE: Omit<TemplateSettings, 'fieldNumber'> = {
   division: 'mixed',
   mixedRule: 'A',
   lineSize: 7,
+  winConditionsEnabled: true,
   targetScore: 15,
   halfTimeEnabled: true,
   halfScore: 8,
@@ -34,6 +35,7 @@ export const BEACH_TEMPLATE: Omit<TemplateSettings, 'fieldNumber'> = {
   division: 'mixed',
   mixedRule: 'A',
   lineSize: 5,
+  winConditionsEnabled: true,
   targetScore: 13,
   halfTimeEnabled: true,
   halfScore: 7,
@@ -63,6 +65,7 @@ export function extractTemplateSettings(cfg: GameConfig): TemplateSettings {
     fieldNumber: cfg.fieldNumber,
     mixedRule: cfg.mixedRule,
     lineSize: cfg.lineSize,
+    winConditionsEnabled: cfg.winConditionsEnabled,
     targetScore: cfg.targetScore,
     halfTimeEnabled: cfg.halfTimeEnabled,
     halfScore: cfg.halfScore,
@@ -102,6 +105,9 @@ export function applyTemplate(
     // A template saved before half-time could be switched off never carries the
     // field, and every one of those games had a half.
     halfTimeEnabled: rules.halfTimeEnabled ?? true,
+    // Likewise for the win conditions: every template saved before they could be
+    // switched off played to a target.
+    winConditionsEnabled: rules.winConditionsEnabled ?? true,
   };
   if (!stats) return next;
   return {

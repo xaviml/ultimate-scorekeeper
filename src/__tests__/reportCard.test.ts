@@ -180,6 +180,9 @@ describe('the report text', () => {
     expect(gameLoser(state)).toBe('B');
     state.status = 'paused';
     expect(gameLoser(state)).toBeNull();
+    // With no win conditions, ending it from the menu is how such a game ends.
+    state.config.winConditionsEnabled = false;
+    expect(gameLoser(state)).toBe('B');
   });
 
   it('puts the field, the date and start time, and the duration in the meta line', () => {
