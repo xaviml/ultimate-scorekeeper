@@ -12,6 +12,10 @@ import { ArrowBackIcon, MenuIcon } from './icons';
  *
  * It sits across the top of the page and stays there while the page scrolls, so the
  * way back is never a scroll away on a long report.
+ *
+ * A page that is not opened from anywhere — a game opened from a shared link — has no
+ * way back to name, and leaves the arrow out (`onBack` omitted): the menu is its door
+ * into the rest of the app.
  */
 export function PageHeader({
   title,
@@ -19,8 +23,8 @@ export function PageHeader({
   onBack,
 }: {
   title: string;
-  backLabel: string;
-  onBack: () => void;
+  backLabel?: string;
+  onBack?: () => void;
 }) {
   const { t } = useT();
   const [menu, setMenu] = useState(false);
@@ -28,18 +32,22 @@ export function PageHeader({
     <>
       <header
         data-page-header
-        className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 flex items-center gap-2 border-b border-line bg-panel px-2 py-1.5"
+        className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 flex min-h-[3.25rem] items-center gap-2 border-b border-line bg-panel px-2 py-1.5"
       >
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={backLabel}
-          title={backLabel}
-          className="shrink-0 flex items-center justify-center w-10 h-10 rounded-md text-chalk active:scale-95"
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={backLabel}
+            title={backLabel}
+            className="shrink-0 flex items-center justify-center w-10 h-10 rounded-md text-chalk active:scale-95"
+          >
+            <ArrowBackIcon size="w-5 h-5" />
+          </button>
+        )}
+        <h1
+          className={`flex-1 min-w-0 truncate font-board font-semibold uppercase tracking-wide text-sm ${onBack ? '' : 'pl-2'}`}
         >
-          <ArrowBackIcon size="w-5 h-5" />
-        </button>
-        <h1 className="flex-1 min-w-0 truncate font-board font-semibold uppercase tracking-wide text-sm">
           {title}
         </h1>
         <button

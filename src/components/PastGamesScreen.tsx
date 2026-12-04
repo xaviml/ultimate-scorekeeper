@@ -15,7 +15,7 @@ import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { CrossIcon, HistoryIcon } from './icons';
 import { SectionCard } from './SectionCard';
 import ReportScreen from './ReportScreen';
-import { LOCALES } from '../state/reportCard';
+import { formatDayHeading, formatTime } from '../state/dateFormat';
 import { contrastText, teamOutline } from './ui';
 
 /**
@@ -48,28 +48,6 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
     if (openId !== null && !open) navigate({ name: 'history' }, { replace: true });
   }, [openId, open]);
   usePreservedScroll(open !== null);
-
-  const dayFormat = useMemo(
-    () =>
-      new Intl.DateTimeFormat(LOCALES[lang], {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    [lang],
-  );
-  // The day is the card's heading, so a row only needs the time it started.
-  const timeFormat = useMemo(
-    () =>
-      new Intl.DateTimeFormat(LOCALES[lang], {
-        hour: '2-digit',
-        minute: '2-digit',
-        // 24-hour in every language: a tournament schedule is written that way.
-        hourCycle: 'h23',
-      }),
-    [lang],
-  );
 
   const matchLabel = (g: GameState) =>
     `${g.config.teams.A.name} ${g.scores.A} — ${g.scores.B} ${g.config.teams.B.name}`;
@@ -117,7 +95,7 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
         {groups.map((group) => (
           <SectionCard
             key={group.key}
-            title={dayFormat.format(new Date(group.atMs))}
+            title={formatDayHeading(group.atMs, lang)}
             icon={<HistoryIcon size="w-4 h-4" />}
             className="!space-y-0"
           >
@@ -144,7 +122,8 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
                     >
                       <div className="flex items-center gap-2 text-xs text-chalk/50">
                         <span className="font-clock text-sm">
-                          {timeFormat.format(new Date(gameStartedAtMs(game)))}
+                          {/* The day is the card's heading, so a row only needs the time it started. */}
+                          {formatTime(gameStartedAtMs(game))}
                         </span>
                         {unfinished && (
                           <span

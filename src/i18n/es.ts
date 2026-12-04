@@ -716,13 +716,26 @@ export const es: typeof en = {
   logLasted: 'ha durado {n}s',
   logPullTook: 'Tirado después de {n}s',
   logPointLasted: 'en {d}',
-  shareImage: 'Compartir',
-  shareImagePreparing: 'Preparando…',
-  shareImageSaved: 'Imagen guardada',
-  shareImageFailed: 'No se pudo crear la imagen',
   copyReport: 'Copiar',
   copied: '¡Copiado!',
   copyFailed: 'No se pudo copiar — inténtalo de nuevo',
+  copyReportText: 'Copiar texto',
+  sharedCannotShow:
+    'Este partido no se puede mostrar con esta versión de la app. Cierra y vuelve a abrir la app para actualizarla, y abre el enlace de nuevo.',
+  shareGame: 'Compartir',
+  shareCopyLink: 'Copiar enlace',
+  sharePreparing: 'Preparando…',
+  shareTapAgain: 'Listo — toca para compartir',
+  shareCopyTapAgain: 'Listo — toca para copiar',
+  shareFailed: 'No se pudo compartir — inténtalo de nuevo',
+  sharedLoading: 'Abriendo el partido…',
+  sharedNotFoundTitle: 'Partido no encontrado',
+  sharedNotFound:
+    'Este enlace no lleva a ningún partido. Puede que esté mal escrito, o que el partido se haya borrado o haya caducado.',
+  sharedUnreachable: 'No se pudo cargar el partido. Comprueba la conexión y vuelve a intentarlo.',
+  sharedNewerVersion:
+    'Este partido se compartió desde una versión más nueva de la app. Cierra y vuelve a abrir la app para actualizarla, y abre el enlace de nuevo.',
+  btnRetry: 'Reintentar',
   newGame: 'Nuevo partido',
   event_gameStart: 'Inicio del partido',
   event_goal: 'Gol',
@@ -962,7 +975,7 @@ export const es: typeof en = {
   guideStep10Body:
     'La aplicación termina el partido sola cuando un equipo llega al objetivo. Si tienes que pararlo antes, pulsa la ✕ de la esquina superior izquierda, al lado del número de campo, y confirma.',
   guideStep10Report:
-    'Entonces aparece el informe: el marcador final, unas cuantas estadísticas de cada equipo y el partido punto a punto. "Compartir" manda una foto del marcador, las estadísticas y cada punto directamente a un chat. "Copiar" lo convierte todo en texto plano que puedes pegar en un mensaje o en una hoja de cálculo; hazlo antes de salir de la pantalla. "Nuevo partido" te devuelve a la configuración para el siguiente.',
+    'Después ves el informe: el marcador, algunas estadísticas de cada equipo y el partido punto a punto. Cuando el partido ha terminado, «Compartir» envía a un chat un enlace a este informe, con el resultado, el campo y la hora de inicio; quien lo abre ve este mismo informe. «Copiar texto» lo convierte todo en texto que puedes pegar en un mensaje o una hoja de cálculo. Los dos necesitan conexión a internet. «Nuevo partido» te lleva de vuelta a la configuración para el siguiente.',
 
   guideCheatTitle: 'Resumen rápido',
   guideCheatTap: 'Tocar el panel de un equipo',
@@ -1191,10 +1204,10 @@ export const es: typeof en = {
   statsGuideStep7Title: 'Llevarte los números',
   statsGuideShare: 'Compartir',
   statsGuideShareBody:
-    'El marcador, las cifras de equipo, la tabla de jugadores y cada punto del partido, dibujados como imagen para un chat de equipo. La imagen muestra cada punto abierto, con toda su historia, y lleva las columnas de todas las vistas a la vez, agrupadas bajo Juego, Anotación y Posesión — una imagen no se puede tocar, que es por lo que la pantalla pliega los puntos y separa las columnas en vistas.',
-  statsGuideCopy: 'Copiar',
+    'Cuando el partido ha terminado, Compartir envía un enlace a este informe por cualquier app del teléfono, con el resultado, el campo y la hora de inicio. Quien lo abre ve el informe, sin poder modificarlo. Compartir el mismo partido otra vez envía el mismo enlace. Si corriges el partido después, el enlace se actualiza en cuanto vuelves al informe. Donde el dispositivo no tiene menú de compartir (un ordenador, por ejemplo), el botón es Copiar enlace: el mismo texto y enlace, copiados. Los dos necesitan conexión a internet.',
+  statsGuideCopy: 'Copiar texto',
   statsGuideCopyBody:
-    'El archivo: todo en texto plano para una hoja de cálculo o un correo, con las columnas de todas las vistas disponibles en una línea por jugador y las líneas predefinidas en las que apareció cada uno. Hazlo antes de salir de la pantalla.',
+    'El archivo: todo en texto plano para una hoja de cálculo o un correo, con las columnas de todas las vistas disponibles en una línea por jugador y las líneas predefinidas en las que apareció cada uno.',
   statsGuideFullLog: 'Logs',
   statsGuideFullLogBody:
     'Punto a punto cuenta cada punto en orden. Los logs son cada entrada tal como se anotó, correcciones incluidas, a un toque detrás de «Logs», con su propio botón de copiar.',

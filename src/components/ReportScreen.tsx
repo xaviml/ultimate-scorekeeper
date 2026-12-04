@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
-import { useReportImage } from '../hooks/useReportImage';
-import { useT } from '../i18n/useT';
+import { useShareGame, type ShareAction, type ShareStatus } from '../hooks/useShareGame';
+import { useT, type TFunc } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import { turnoverPlayersTracked } from '../state/gameReducer';
 import { lineTrackingEnabled } from '../state/lines';
@@ -9,22 +9,21 @@ import {
   APP_URL,
   gameLoser,
   playerStatsTeams,
-  reportCardModel,
   reportMeta,
   teamStatRows,
 } from '../state/reportCard';
 import { pointsModel, pointsTextLines } from '../state/pointStory';
 import { formatClock, playerStatLines, sortPlayerStatLines, teamStats } from '../state/stats';
+import { playerStatColumns, statCellText } from './playerStatColumns';
 import type { PlayerStatView } from '../state/stats';
 import type { TeamId } from '../state/types';
 import { FullLogDialog } from './FullLogDialog';
-import { CopyIcon, FoldIcon, LogIcon, PlayersIcon, StatsIcon, UnfoldIcon } from './icons';
+import { CopyIcon, FoldIcon, LinkIcon, LogIcon, PlayersIcon, StatsIcon, UnfoldIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { Segmented } from './Segmented';
 import { PlayerStatsTable } from './PlayerStatsTable';
 import { PointByPoint } from './PointByPoint';
-import { playerStatColumns, statCellText } from './playerStatColumns';
 import { contrastText, teamOutline, primaryButton, secondaryButtonOnPitch } from './ui';
 
 /** A control in a section heading's corner — the same 32px height as the nav buttons. */
@@ -37,19 +36,8 @@ const VIEW_KEY = {
   possession: 'viewPossession',
 } as const;
 
-/** Team names go into a filename, so anything a filesystem might object to comes out. */
-function slug(name: string): string {
-  const ascii = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase();
-  return ascii.slice(0, 24);
-}
-
 /**
- * The report on a game, in three modes.
+ * The report on a game, in four modes.
  *
  * - `phase` (the default): the report the reducer switched to — reached from the
  *   game screen once the scoreline finished it, or from the header menu on the way
@@ -64,22 +52,31 @@ function slug(name: string): string {
  *   out and nothing that discards anything — because it is read-only in a stronger
  *   sense still: the state it draws comes from storage through a context whose
  *   dispatch does nothing (see PastGamesScreen).
+ * - `shared`: a game opened from a shared link (SharedGameScreen). Read-only the same
+ *   way as `archived`, but a page on its own rather than over another, so it has no
+ *   way back at all — its header carries only the menu — and its share buttons send
+ *   on the link it was opened from (`linkId`).
  *
- * All three are the same screen with a way back, which is why there is no "Final
- * report" heading and no "Final score" label over the score boxes: nothing here
- * claims the game is over, because coming back is a door in every one of them.
+ * None of them carries a "Final report" heading or a "Final score" label over the
+ * score boxes: in three of them coming back to the game is a door, so nothing here
+ * claims the game is over.
+ *
+ * The bar at the foot shares the report as a link (see useShareGame), and only once
+ * the game has ended — never in `live` mode over a game still being played.
  */
 export default function ReportScreen({
   mode = 'phase',
   onBack,
+  linkId,
 }: {
-  mode?: 'phase' | 'live' | 'archived';
+  mode?: 'phase' | 'live' | 'archived' | 'shared';
   onBack?: () => void;
+  /** `shared` mode: the link the game was opened from, which its share buttons send on. */
+  linkId?: string;
 } = {}) {
   const state = useGame();
   const dispatch = useGameDispatch();
-  const { t, lang } = useT();
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const { t } = useT();
   const [teamFilter, setTeamFilter] = useState<TeamId | 'all'>('all');
   const [view, setView] = useState<PlayerStatView>('scoring');
   const [showFullLog, setShowFullLog] = useState(false);
@@ -94,11 +91,8 @@ export default function ReportScreen({
   const layered = mode !== 'phase';
   const backToGame = () => dispatch({ type: 'BACK_TO_GAME' });
 
-  const A = teamStats(state, 'A');
-  const B = teamStats(state, 'B');
   const nameOf = (id: TeamId) => state.config.teams[id].name;
 
-  // Shared with the image so the two can never drift — see state/reportCard.ts.
   const statRows = teamStatRows(state, t);
 
   const playerStatTeams = playerStatsTeams(state.config);
@@ -118,8 +112,7 @@ export default function ReportScreen({
   const availableViews = (['scoring', 'playing', 'possession'] as const).filter((v) =>
     v === 'playing' ? showPlayingView : v === 'possession' ? showPossessionView : true,
   );
-  // Point by point, as the screen, the copied text and the image all tell it — one
-  // model, so what you read is what you take away (see state/pointStory.ts).
+  // Point by point, one model for the screen (see state/pointStory.ts).
   const points = useMemo(() => pointsModel(state, t), [state, t]);
   // Possession drops the aggregate row: it has no figure to state there (see
   // `playerStatLines`), and a "not recorded" line of zeroes would read as a claim.
@@ -134,18 +127,21 @@ export default function ReportScreen({
   const pointNumbers = points.rows.flatMap((r) => (r.kind === 'point' ? [r.number] : []));
   const allPointsOpen = pointNumbers.length > 0 && pointNumbers.every((n) => openPoints.has(n));
 
-  // The line over the score and who lost, shared with the image (state/reportCard.ts)
-  // so the two can never tell the game differently.
-  const meta = reportMeta(state, t, lang);
+  // The line over the score and who lost (state/reportCard.ts).
+  const meta = reportMeta(state, t);
   const loser = gameLoser(state);
 
-  // Memoised because the hook renders the image off it the moment it changes,
-  // and a fresh object every render would redraw the canvas every render.
-  const cardModel = useMemo(() => reportCardModel(state, t, lang), [state, t, lang]);
-  const shareTitle = `${nameOf('A')} ${A.score} — ${B.score} ${nameOf('B')}`;
-  const imageName = `${slug(nameOf('A')) || 'a'}-${A.score}-${B.score}-${slug(nameOf('B')) || 'b'}.png`;
-  const { status: shareStatus, share } = useReportImage(cardModel, imageName, shareTitle);
+  const sharing = useShareGame(state, mode === 'shared' ? linkId : undefined);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
+  const A = teamStats(state, 'A');
+  const B = teamStats(state, 'B');
+
+  /**
+   * The whole report as plain text — the archive, for a spreadsheet or an email:
+   * every stat, every available player view's columns on one line per player, and
+   * every point opened up. Offered beside the link and on the same condition.
+   */
   const buildPlainText = () => {
     const lines: string[] = [];
     lines.push(`${t('appTitle')} — ${t('field', { n: state.config.fieldNumber })}`);
@@ -187,8 +183,8 @@ export default function ReportScreen({
       lines.push('');
     }
 
-    // Every point, opened up the way the image paints it. The full log, corrections
-    // and all, has its own copy button inside the dialog that shows it (FullLogDialog).
+    // Every point, opened up. The full log, corrections and all, has its own copy
+    // button inside the dialog that shows it (FullLogDialog).
     lines.push(points.title);
     lines.push(...pointsTextLines(state, points));
 
@@ -206,7 +202,9 @@ export default function ReportScreen({
   };
 
   return (
-    <div className="min-h-dvh bg-pitch text-chalk px-4 pt-4 max-w-2xl mx-auto space-y-4">
+    <div
+      className={`min-h-dvh bg-pitch text-chalk px-4 pt-4 max-w-2xl mx-auto space-y-4 ${sharing.available ? '' : 'pb-4'}`}
+    >
       {/* The way back, in every mode: the game for a report reached from it (live
           mode hands its own callback in, the dashboard being mounted underneath; the
           report of a left game goes back by dispatching), the list for an archived
@@ -215,7 +213,7 @@ export default function ReportScreen({
       <PageHeader
         title={t('reportPageTitle')}
         backLabel={mode === 'archived' ? t('btnBack') : t('btnBackToGame')}
-        onBack={layered ? onBack! : backToGame}
+        onBack={mode === 'shared' ? undefined : layered ? onBack! : backToGame}
       />
 
       <SectionCard data-score-card>
@@ -447,37 +445,64 @@ export default function ReportScreen({
           {t('newGame')}
         </button>
       )}
-      {/* Share and Copy, always within reach: sending the report to the team chat is
-          what this screen is mostly for, and with a whole game of points above them
-          they used to be a long scroll away. The setup screen's Start bar, the same
-          ground, hairline and safe-area padding, so the two read as one pattern. */}
-      <div
-        data-report-actions
-        className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-pitch/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur"
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <button className={primaryButton} onClick={share}>
-            {shareStatus === 'working'
-              ? t('shareImagePreparing')
-              : shareStatus === 'saved'
-                ? t('shareImageSaved')
-                : shareStatus === 'failed'
-                  ? t('shareImageFailed')
-                  : t('shareImage')}
-          </button>
-          <button
-            className={`${secondaryButtonOnPitch} inline-flex items-center justify-center gap-2`}
-            onClick={copy}
-          >
-            <CopyIcon size="w-5 h-5" />
-            {copyState === 'copied'
-              ? t('copied')
-              : copyState === 'failed'
-                ? t('copyFailed')
-                : t('copyReport')}
-          </button>
+      {/* Always within reach once the game has ended: sending the report on is what
+          this screen is mostly for, and with a whole game of points above them the
+          buttons would be a long scroll away. The setup screen's Start bar, the same
+          ground, hairline and safe-area padding, so the two read as one pattern. Both
+          buttons share one condition (`sharing.available`: an ended game and a share
+          server that answers), so the bar is either whole or absent.
+          - The link (useShareGame): Share through the phone's share sheet, or Copy
+            link where there is none (a computer, `yarn dev` over http).
+          - Copy: the whole report as plain text. */}
+      {sharing.available && (
+        <div
+          data-report-actions
+          className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-pitch/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            {sharing.canShareSheet ? (
+              <button
+                className={primaryButton}
+                disabled={sharing.status.kind === 'working'}
+                onClick={sharing.share}
+              >
+                {shareLabel(sharing.status, 'share', t)}
+              </button>
+            ) : (
+              <button
+                className={`${primaryButton} inline-flex items-center justify-center gap-2`}
+                disabled={sharing.status.kind === 'working'}
+                onClick={sharing.copy}
+              >
+                <LinkIcon size="w-5 h-5" />
+                {shareLabel(sharing.status, 'copy', t)}
+              </button>
+            )}
+            <button
+              className={`${secondaryButtonOnPitch} inline-flex items-center justify-center gap-2`}
+              onClick={copy}
+            >
+              <CopyIcon size="w-5 h-5" />
+              {copyState === 'copied'
+                ? t('copied')
+                : copyState === 'failed'
+                  ? t('copyFailed')
+                  : t('copyReportText')}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
+}
+
+/** What each button says, given what the last press is doing. */
+function shareLabel(status: ShareStatus, button: ShareAction, t: TFunc): string {
+  const mine = status.kind !== 'idle' && status.kind !== 'copied' && status.action === button;
+  if (mine && status.kind === 'working') return t('sharePreparing');
+  if (mine && status.kind === 'tapAgain')
+    return t(button === 'share' ? 'shareTapAgain' : 'shareCopyTapAgain');
+  if (mine && status.kind === 'failed') return t('shareFailed');
+  if (button === 'copy' && status.kind === 'copied') return t('copied');
+  return t(button === 'share' ? 'shareGame' : 'shareCopyLink');
 }

@@ -879,9 +879,9 @@ describe('the header menu', () => {
     expect(screen.queryByText('Final report')).toBeNull();
     expect(screen.queryByText('Final score')).toBeNull();
     expect(screen.queryByText('New game')).toBeNull();
-    // The working parts are all there.
-    expect(screen.getByText('Copy')).toBeInTheDocument();
+    // The working parts are all there, but nothing to send while the game is played.
     expect(screen.getByText('Point by point')).toBeInTheDocument();
+    expect(document.querySelector('[data-report-actions]')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to the game/ }));
     await waitFor(() => expect(location.hash).toBe('#/game'));

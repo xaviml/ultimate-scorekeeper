@@ -4,9 +4,8 @@
  * they held it in play, with its time above and its completed passes below. A gap
  * between two segments is a turnover; the disc at the end is the goal.
  *
- * Pure numbers, no drawing: the report screen renders it as SVG (`PointByPoint`) and
- * the shared image paints it on a canvas (`reportCardImage`), and both read their
- * coordinates from here so the two cannot draw a different track for the same point.
+ * Pure numbers, no drawing: the report screen renders it as SVG (`PointByPoint`),
+ * and the geometry stays here so it can be tested without a DOM.
  */
 import type { TrackSegment } from '../state/pointStory';
 import type { TeamId } from '../state/types';

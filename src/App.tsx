@@ -5,6 +5,7 @@ import GuideScreen from './components/GuideScreen';
 import { InstallBanner } from './components/InstallBanner';
 import PastGamesScreen from './components/PastGamesScreen';
 import ReportScreen from './components/ReportScreen';
+import SharedGameScreen from './components/SharedGameScreen';
 import StatsGuideScreen from './components/StatsGuideScreen';
 import TeamsScreen from './components/TeamsScreen';
 import { back, home, navigate, seedHistory, undoBack, useRoute } from './hooks/useRoute';
@@ -131,6 +132,8 @@ export default function App() {
       case 'history':
       case 'historyGame':
         return <PastGamesScreen openId={route.name === 'historyGame' ? route.id : null} />;
+      case 'shared':
+        return <SharedGameScreen linkId={route.linkId} />;
       case 'teams':
         return <TeamsScreen onBack={() => back(phaseRoute(phase))} />;
       case 'guide':
@@ -154,7 +157,9 @@ export default function App() {
 
   return (
     <>
-      {phase !== 'game' && <InstallBanner />}
+      {/* Not over a shared report: whoever opens a link is mostly reading a result,
+          not looking for a scorekeeping app to install. */}
+      {phase !== 'game' && route.name !== 'shared' && <InstallBanner />}
       <div hidden={overlay !== null}>{base}</div>
       {overlay}
     </>

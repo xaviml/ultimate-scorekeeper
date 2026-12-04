@@ -460,11 +460,24 @@ export function FoldIcon({ size }: { size?: string }) {
   );
 }
 
-/** Copy: the sheet being copied in front, its twin offset behind it. */
+/** Link: two links of a chain, joined by the bar between them. */
+export function LinkIcon({ size }: { size?: string }) {
+  return (
+    <Glyph size={size}>
+      <path d="M9.5 14.5l5-5M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2" />
+    </Glyph>
+  );
+}
+
+/**
+ * Copy: a clipboard with lines of text on it — every copy button copies text (the
+ * report, the log, the teams' YAML), and the board sets it apart from Copy link's
+ * chain beside it in the report's bar.
+ */
 export function CopyIcon({ size }: { size?: string }) {
   return (
     <Glyph size={size}>
-      <path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4" />
+      <path d="M8.5 4.5h-3v16h13v-16h-3M9 3h6v3H9zM9 11h6M9 14.5h6M9 18h3.5" />
     </Glyph>
   );
 }

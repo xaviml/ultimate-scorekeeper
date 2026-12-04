@@ -774,13 +774,26 @@ export const en = {
   // How long the point took, on the goal that ended it. {d} is already formatted
   // ("25s", "1m 30s") — see formatSeconds.
   logPointLasted: 'in {d}',
-  shareImage: 'Share',
-  shareImagePreparing: 'Preparing…',
-  shareImageSaved: 'Image saved',
-  shareImageFailed: "Couldn't create the image",
   copyReport: 'Copy',
   copied: 'Copied!',
   copyFailed: 'Copy failed — try again',
+  copyReportText: 'Copy text',
+  sharedCannotShow:
+    "This game can't be shown on this version of the app. Close and reopen the app to update it, then open the link again.",
+  shareGame: 'Share',
+  shareCopyLink: 'Copy link',
+  sharePreparing: 'Preparing…',
+  shareTapAgain: 'Ready — tap to share',
+  shareCopyTapAgain: 'Ready — tap to copy',
+  shareFailed: "Couldn't share — try again",
+  sharedLoading: 'Opening the game…',
+  sharedNotFoundTitle: 'Game not found',
+  sharedNotFound:
+    "This link doesn't lead to a game. It may be mistyped, or the game was deleted or has expired.",
+  sharedUnreachable: "Couldn't load the game. Check your connection and try again.",
+  sharedNewerVersion:
+    'This game was shared from a newer version of the app. Close and reopen the app to update it, then open the link again.',
+  btnRetry: 'Try again',
   newGame: 'New game',
   event_gameStart: 'Game start',
   event_goal: 'Goal',
@@ -1026,7 +1039,7 @@ export const en = {
   guideStep10Body:
     'The app ends the game on its own when a team reaches the target. If you have to stop earlier, press the ✕ in the top-left corner, next to the field number, and confirm.',
   guideStep10Report:
-    'You then get the report: the final score, a few statistics for each team and the game point by point. "Share" sends a picture of the score, the statistics and every point straight to a chat. "Copy" turns all of it into plain text you can paste into a message or a spreadsheet — do that before you leave the screen. "New game" takes you back to setup for the next match.',
+    'You then get the report: the score, a few statistics for each team and the game point by point. Once the game has ended, "Share" sends a link to this report to a chat, with the result, the field and when it started; whoever opens it sees this same report. "Copy text" turns all of it into plain text you can paste into a message or a spreadsheet. Both need an internet connection. "New game" takes you back to setup for the next match.',
 
   guideCheatTitle: 'Quick reference',
   guideCheatTap: 'Tap a team panel',
@@ -1259,10 +1272,10 @@ export const en = {
   statsGuideStep7Title: 'Taking the numbers away',
   statsGuideShare: 'Share',
   statsGuideShareBody:
-    'The score, the team figures, the player table and every point of the game, drawn as a picture for a team chat. The picture shows each point opened up, with its whole story, and carries every view\u2019s columns at once, grouped under Playing, Scoring and Possession headings — a picture cannot be tapped, which is why the screen folds the points and splits the columns into views.',
-  statsGuideCopy: 'Copy',
+    'Once the game has ended, Share sends a link to this report through any app on your phone, with the result, the field and when it started. Whoever opens it sees the report, read-only. Sharing the same game again sends the same link. If you correct the game afterwards, the link is updated as soon as you are back on the report. Where the device has no share sheet (a computer, say), the button is Copy link instead: the same text and link, copied. Both need an internet connection.',
+  statsGuideCopy: 'Copy text',
   statsGuideCopyBody:
-    'The archive: everything as plain text for a spreadsheet or an email, with every available view\u2019s columns on one line per player and the predefined lines each of them appeared in. Do it before you leave the screen.',
+    'The archive: everything as plain text for a spreadsheet or an email, with every available view\u2019s columns on one line per player and the predefined lines each of them appeared in.',
   statsGuideFullLog: 'Logs',
   statsGuideFullLogBody:
     'Point by point tells each point in order. The logs are every entry exactly as it was recorded, corrections included, one tap away behind "Logs", with a copy button of their own.',

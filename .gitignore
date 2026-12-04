@@ -8,3 +8,6 @@ coverage
 # Vite bundles vite.config.ts into this next to it while loading it; it would
 # otherwise mark every build dirty (see scripts/version.mjs).
 vite.config.*.timestamp-*
+
+# Wrangler's local state for the share server (worker/).
+worker/.wrangler

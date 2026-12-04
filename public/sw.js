@@ -25,6 +25,10 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // A request that asks not to be cached is left to the network: the shared games
+  // the app reads from its share server change, and a cached copy (or a cached
+  // "not found") would be served forever by the cache-first rule below.
+  if (e.request.cache === 'no-store') return;
 
   // Navigation requests (the app shell) go network-first: the HTML references
   // hashed asset filenames that change every build, so a stale cached shell

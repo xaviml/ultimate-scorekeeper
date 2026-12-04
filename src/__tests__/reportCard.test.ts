@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../i18n/en';
 import type { TFunc } from '../i18n/useT';
 import { createInitialState, defaultConfig } from '../state/gameReducer';
-import { APP_URL, reportCardModel, teamStatRows, type StatRow } from '../state/reportCard';
+import {
+  gameLoser,
+  reportMeta,
+  shareMessage,
+  teamStatRows,
+  type StatRow,
+} from '../state/reportCard';
 import type { GameState, LogEntry, PointRecord } from '../state/types';
 
 /** Same shape as the real translator, without standing up the provider. */
@@ -166,321 +172,64 @@ describe('teamStatRows', () => {
   });
 });
 
-describe('reportCardModel', () => {
-  it('carries the score, team names and colours the card paints', () => {
-    const state = baseState();
-    state.config.teams = {
-      A: { name: 'Foxes', color: '#ff0000' },
-      B: { name: 'Wolves', color: '#0000ff' },
-    };
-    state.scores = { A: 15, B: 12 };
-
-    const model = reportCardModel(state, t, 'en');
-    expect(model.teams.map(({ name, color, score }) => ({ name, color, score }))).toEqual([
-      { name: 'Foxes', color: '#ff0000', score: '15' },
-      { name: 'Wolves', color: '#0000ff', score: '12' },
-    ]);
-  });
-
-  it('marks the winner and loser only once the scoreline finished the game', () => {
+describe('the report text', () => {
+  it('names the loser only once the scoreline finished the game', () => {
     const state = baseState();
     state.scores = { A: 15, B: 12 };
     state.status = 'finished';
-    expect(reportCardModel(state, t, 'en').teams.map((x) => x.result)).toEqual(['win', 'loss']);
+    expect(gameLoser(state)).toBe('B');
     state.status = 'paused';
-    expect(reportCardModel(state, t, 'en').teams.map((x) => x.result)).toEqual([null, null]);
-  });
-
-  it('has no heading over the meta line — the score speaks for itself in a chat', () => {
-    const state = baseState();
-    state.config.fieldNumber = '3';
-    // "Final score" is still a string in the dictionary (the copied text uses it);
-    // it is the picture that labels nothing, the meta line being the whole header.
-    expect(JSON.stringify(reportCardModel(state, t, 'en'))).not.toContain('Final score');
-  });
-
-  // Same two lines the copied text ends on, so a shared image points back at the app.
-  it('ends on the credit line and the app link', () => {
-    const { footer } = reportCardModel(baseState(), t, 'en');
-    expect(footer).toEqual({ credit: en.reportFooterCredit, url: APP_URL });
-    expect(footer.url).toBe('https://xaviml.github.io/ultimate-scorekeeper/');
+    expect(gameLoser(state)).toBeNull();
   });
 
   it('puts the field, the date and start time, and the duration in the meta line', () => {
     const state = baseState();
     state.config.fieldNumber = '3';
-    const start = Date.UTC(2026, 6, 30, 9, 0, 0);
+    const start = new Date(2026, 6, 30, 9, 0).getTime();
     state.log = [
       entry({ type: 'gameStart', wallClock: '11:00:00', atMs: start }),
       entry({ type: 'gameEnd', wallClock: '12:07:30', atMs: start + 4050_000 }),
     ];
 
-    const meta = reportCardModel(state, t, 'en').meta;
+    const meta = reportMeta(state, t);
     expect(meta).toHaveLength(3);
     expect(meta[0]).toBe('Field 3');
-    // The year stays: an image opened weeks later still says when it was played.
-    expect(meta[1]).toMatch(/^30 Jul 2026, \d{2}:\d{2}$/);
+    // The year stays: a report opened weeks later still says when it was played.
+    expect(meta[1]).toBe('30/07/2026 09:00');
     expect(meta[2]).toBe('68 min');
   });
 
   it('leaves the field out when none was entered, rather than printing an empty one', () => {
     const state = baseState();
     state.config.fieldNumber = '  ';
-    expect(reportCardModel(state, t, 'en').meta).not.toContain('Field   ');
-    expect(reportCardModel(state, t, 'en').meta.some((m) => m.startsWith('Field'))).toBe(false);
+    expect(reportMeta(state, t).some((m) => m.startsWith('Field'))).toBe(false);
   });
 
-  it('gives every player row a team colour in Player mode, and none in Team mode', () => {
+  it('shares the result, then the field and when it started, then the link', () => {
     const state = baseState();
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
     state.config.teams = {
-      A: { name: 'Foxes', color: '#ff0000' },
-      B: { name: 'Wolves', color: '#0000ff' },
+      A: { name: 'RAVENS', color: '#ff0000' },
+      B: { name: 'FOXES', color: '#0000ff' },
     };
-    state.config.players = {
-      A: [{ id: 'a1', number: '7', name: 'Alex' }],
-      B: [{ id: 'b1', number: '', name: 'Jo' }],
-    };
-    state.log = [entry({ team: 'A', scorerId: 'a1' }), entry({ team: 'B', scorerId: 'b1' })];
+    state.scores = { A: 15, B: 12 };
+    state.config.fieldNumber = '3';
 
-    // Neither goal has an assist, so each team also gets its own aggregate row —
-    // which is coloured too, since it is per team and the filter has to place it.
-    const both = reportCardModel(state, t, 'en').playerRows;
-    expect(both.map((p) => p.label)).toEqual(['#7 Alex', 'Jo', 'Not recorded', 'Not recorded']);
-    expect(both.map((p) => p.color)).toEqual(['#ff0000', '#0000ff', '#ff0000', '#0000ff']);
+    state.log = [entry({ type: 'gameStart', atMs: new Date(2026, 10, 22, 9, 5).getTime() })];
 
-    // Team mode lists one roster, so a colour dot would distinguish nothing.
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
-    state.config.trackedTeam = 'A';
-    const tracked = reportCardModel(state, t, 'en').playerRows;
-    expect(tracked.map((p) => p.label)).toEqual(['#7 Alex', 'Not recorded']);
-    expect(tracked.every((p) => p.color === null)).toBe(true);
+    const text = shareMessage(state, t, 'https://example.org/#/s/k3J9xQ2aBc');
+    // Digits rather than a month name, whatever the app's language: the message
+    // is forwarded to people reading in any language. And a blank line before
+    // the link, so it stands apart.
+    expect(text).toBe(
+      'RAVENS 15 — 12 FOXES\nField 3 · 22/11/2026 09:05\n\nhttps://example.org/#/s/k3J9xQ2aBc',
+    );
   });
 
-  it('counts assists and goals separately and totals them', () => {
+  it('shares no empty details line for a game with no field and no start', () => {
     const state = baseState();
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
-    state.config.trackedTeam = 'A';
-    state.config.players = { A: [{ id: 'a1', number: '', name: 'Alex' }], B: [] };
-    state.log = [
-      entry({ team: 'A', scorerId: 'a1', callahan: true }),
-      entry({ team: 'A', scorerId: 'a1', callahan: true }),
-      entry({ team: 'A', assistId: 'a1', scorerId: 'a1' }),
-    ];
-
-    expect(reportCardModel(state, t, 'en').playerRows).toEqual([
-      {
-        label: 'Alex',
-        color: null,
-        unassigned: false,
-        // Assists, Goals, Total — the column set for a game with no line tracking.
-        values: ['1', '3', '4'],
-      },
-    ]);
-    // Three columns are one group, and a row of labels over them would only be
-    // repeating the section title.
-    expect(reportCardModel(state, t, 'en').playerGroups).toBeNull();
-    expect(reportCardModel(state, t, 'en').playerAccent).toBe(2);
-  });
-
-  // The columns have to add up to the score, so what nobody was named on is
-  // carried by one dimmed row per team rather than silently dropped.
-  it('adds a per-team row for the goals nobody was named on', () => {
-    const state = baseState();
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
-    state.config.trackedTeam = 'A';
-    state.config.players = { A: [{ id: 'a1', number: '', name: 'Alex' }], B: [] };
-    state.log = [
-      entry({ team: 'A', scorerId: 'a1', assistId: 'a1' }),
-      entry({ team: 'A' }), // nobody named
-      entry({ team: 'A', scorerId: 'a1', callahan: true }), // no assist by the rules
-    ];
-
-    expect(reportCardModel(state, t, 'en').playerRows[1]).toEqual({
-      label: 'Not recorded',
-      color: null,
-      unassigned: true,
-      values: ['1', '1', '2'],
-    });
-  });
-
-  it('has no player section at all when nobody was attributed', () => {
-    const state = baseState();
-    state.config.statsMode = 'teams';
-    state.config.trackTurnovers = true;
-    state.points = [point()];
-    state.log = [entry({ team: 'A' })];
-
-    expect(reportCardModel(state, t, 'en').playerRows).toEqual([]);
-  });
-
-  it('carries point by point with every point opened, and the markers between them', () => {
-    const state = baseState();
-    state.config.statsMode = 'teams';
-    state.config.trackTurnovers = true;
-    state.config.teams = {
-      A: { name: 'FOXES', color: '#ff0000' },
-      B: { name: 'WOLVES', color: '#0000ff' },
-    };
-    state.points = [
-      point({ scoredBy: 'A', offense: 'B', isBreak: true, turnovers: 1, durationSeconds: 50 }),
-    ];
-    state.log = [
-      entry({ type: 'gameStart' }),
-      entry({ type: 'turnover', team: 'B', gameSeconds: 30 }),
-      entry({
-        type: 'goal',
-        team: 'A',
-        gameSeconds: 60,
-        pointSeconds: 50,
-        score: { A: 1, B: 0 },
-        isBreak: true,
-      }),
-      entry({ type: 'gameEnd', gameSeconds: 61 }),
-    ];
-
-    const points = reportCardModel(state, t, 'en').points;
-    expect(points?.title).toBe('Point by point');
-    expect(points?.colors).toEqual({ A: '#ff0000', B: '#0000ff' });
-    expect(points?.rows.map((r) => r.kind)).toEqual(['marker', 'point', 'marker']);
-    const row = points?.rows[1];
-    expect(row?.kind === 'point' && row.timeline.map((l) => l.text)).toEqual([
-      'Pull to WOLVES',
-      'WOLVES · 20s — Turnover',
-      'FOXES · 30s — Goal (break)',
-    ]);
-  });
-
-  it('has no point-by-point section before anything was logged', () => {
-    expect(reportCardModel(baseState(), t, 'en').points).toBeNull();
-  });
-});
-
-describe('the card with line tracking on', () => {
-  function lineTrackedState() {
-    const state = baseState();
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
-    state.config.trackedTeam = 'A';
-    state.config.trackTurnoverPlayers = true;
-    state.config.lineSize = 2;
-    state.config.lines = { ...state.config.lines, enabled: true };
-    state.config.players = {
-      A: [
-        { id: 'a1', number: '', name: 'Alex' },
-        { id: 'a2', number: '', name: 'Sam' },
-      ],
-      B: [],
-    };
-    state.log = [entry({ team: 'A', scorerId: 'a1', assistId: 'a2' })];
-    state.points = [
-      {
-        scoredBy: 'A',
-        offense: 'A',
-        isBreak: false,
-        durationSeconds: 30,
-        half: 1,
-        turnovers: 0,
-        line: [{ playerId: 'a1' }, { playerId: 'a2' }],
-      },
-    ];
-    return state;
-  }
-
-  // Once lines and turnover players are tracked the card carries every column the
-  // report screen hides behind its pills: an image in a chat cannot be tapped through.
-  it('carries every player column, grouped by the report screen’s views', () => {
-    const model = reportCardModel(lineTrackedState(), t, 'en');
-    expect(model.playerHeader).toEqual([
-      'Player',
-      'Pts',
-      'O',
-      'D',
-      'Won',
-      'Lost',
-      'Assists',
-      'Goals',
-      'Turns',
-      'D',
-    ]);
-    expect(model.playerGroups).toEqual([
-      { label: 'Playing', span: 5 },
-      { label: 'Scoring', span: 2 },
-      { label: 'Possession', span: 2 },
-    ]);
-    expect(model.playerRows[0]).toMatchObject({
-      label: 'Alex',
-      values: ['1', '1', '0', '1', '0', '0', '1', '0', '0'],
-    });
-  });
-
-  // Total is the one column dropped: Goals and Assists are right next to it.
-  it('leaves Total off the grouped card', () => {
-    expect(reportCardModel(lineTrackedState(), t, 'en').playerHeader).not.toContain('Total');
-  });
-
-  // The spans place the group labels, so between them they have to cover the
-  // numeric columns exactly — one short and every label after it sits wrong.
-  it('gives the groups spans that add up to the numeric columns', () => {
-    const model = reportCardModel(lineTrackedState(), t, 'en');
-    const spans = (model.playerGroups ?? []).reduce((total, g) => total + g.span, 0);
-    expect(spans).toBe(model.playerHeader.length - 1);
-  });
-
-  // Amber marks the headline figure, and with the columns grouped the rightmost one
-  // is No D — where it would celebrate the worst number on the card.
-  it('accents points played rather than the last column', () => {
-    expect(reportCardModel(lineTrackedState(), t, 'en').playerAccent).toBe(0);
-  });
-
-  // The drawer measures columns off the header length, so the table has to stay the
-  // same width all the way through the model.
-  it('gives every row exactly one value per numeric heading', () => {
-    const model = reportCardModel(lineTrackedState(), t, 'en');
-    const numeric = model.playerHeader.length - 1;
-    expect(model.playerRows.every((r) => r.values.length === numeric)).toBe(true);
-  });
-});
-
-// Possession is read off the log, not off a line, so it groups onto the card on its
-// own — the same split as the report screen's pills.
-describe('the card with turnover players tracked but no line tracking', () => {
-  function turnoverTrackedState() {
-    const state = baseState();
-    state.config.statsMode = 'players';
-    state.config.trackTurnovers = true;
-    state.config.trackTurnoverPlayers = true;
-    state.config.players = { A: [{ id: 'a1', number: '', name: 'Alex' }], B: [] };
-    state.log = [
-      entry({ team: 'A', scorerId: 'a1' }),
-      entry({ type: 'turnover', team: 'B', defenseId: 'a1' }),
-    ];
-    return state;
-  }
-
-  it('groups Possession in with Scoring, and leaves Playing out', () => {
-    const model = reportCardModel(turnoverTrackedState(), t, 'en');
-    expect(model.playerHeader).toEqual(['Player', 'Assists', 'Goals', 'Turns', 'D']);
-    expect(model.playerGroups).toEqual([
-      { label: 'Scoring', span: 2 },
-      { label: 'Possession', span: 2 },
-    ]);
-    expect(model.playerRows[0]).toMatchObject({ label: 'Alex', values: ['0', '1', '0', '1'] });
-  });
-
-  // A correction made from LogEditDialog attributes a turnover regardless of the
-  // flag, so the card has to notice the data itself rather than trust the setting.
-  it('groups Possession in even with the flag off, once a turnover is attributed', () => {
-    const state = turnoverTrackedState();
-    state.config.trackTurnoverPlayers = false;
-    const model = reportCardModel(state, t, 'en');
-    expect(model.playerGroups).toEqual([
-      { label: 'Scoring', span: 2 },
-      { label: 'Possession', span: 2 },
-    ]);
+    state.config.fieldNumber = '';
+    expect(shareMessage(state, t, 'https://x/#/s/1')).toBe(
+      `${state.config.teams.A.name} 0 — 0 ${state.config.teams.B.name}\n\nhttps://x/#/s/1`,
+    );
   });
 });

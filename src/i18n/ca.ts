@@ -714,13 +714,26 @@ export const ca: typeof en = {
   logLasted: 'ha durat {n}s',
   logPullTook: 'Tirat després de {n}s',
   logPointLasted: 'en {d}',
-  shareImage: 'Compartir',
-  shareImagePreparing: 'Preparant…',
-  shareImageSaved: 'Imatge desada',
-  shareImageFailed: "No s'ha pogut crear la imatge",
   copyReport: 'Copiar',
   copied: 'Copiat!',
   copyFailed: "No s'ha pogut copiar — torna-ho a provar",
+  copyReportText: 'Copiar text',
+  sharedCannotShow:
+    "Aquest partit no es pot mostrar amb aquesta versió de l'app. Tanca i torna a obrir l'app per actualitzar-la, i obre l'enllaç de nou.",
+  shareGame: 'Compartir',
+  shareCopyLink: 'Copiar enllaç',
+  sharePreparing: 'Preparant…',
+  shareTapAgain: 'A punt — toca per compartir',
+  shareCopyTapAgain: 'A punt — toca per copiar',
+  shareFailed: "No s'ha pogut compartir — torna-ho a provar",
+  sharedLoading: 'Obrint el partit…',
+  sharedNotFoundTitle: 'Partit no trobat',
+  sharedNotFound:
+    "Aquest enllaç no porta a cap partit. Potser està mal escrit, o el partit s'ha esborrat o ha caducat.",
+  sharedUnreachable: "No s'ha pogut carregar el partit. Comprova la connexió i torna-ho a provar.",
+  sharedNewerVersion:
+    "Aquest partit es va compartir des d'una versió més nova de l'app. Tanca i torna a obrir l'app per actualitzar-la, i obre l'enllaç de nou.",
+  btnRetry: 'Torna-ho a provar',
   newGame: 'Nou partit',
   event_gameStart: 'Inici del partit',
   event_goal: 'Gol',
@@ -960,7 +973,7 @@ export const ca: typeof en = {
   guideStep10Body:
     "L'aplicació acaba el partit sola quan un equip arriba a l'objectiu. Si l'has d'aturar abans, prem la ✕ del cantó superior esquerre, al costat del número de camp, i confirma.",
   guideStep10Report:
-    'Llavors apareix l\'informe: el marcador final, unes quantes estadístiques de cada equip i el partit punt a punt. "Compartir" envia una foto del marcador, les estadístiques i cada punt directament a un xat. "Copiar" ho converteix tot en text pla que pots enganxar en un missatge o en un full de càlcul; fes-ho abans de sortir de la pantalla. "Nou partit" et torna a la configuració per al següent.',
+    "Després veus l'informe: el marcador, algunes estadístiques de cada equip i el partit punt a punt. Quan el partit ha acabat, «Compartir» envia a un xat un enllaç a aquest informe, amb el resultat, el camp i l'hora d'inici; qui l'obre veu aquest mateix informe. «Copiar text» ho converteix tot en text que pots enganxar en un missatge o un full de càlcul. Tots dos necessiten connexió a internet. «Nou partit» et torna a la configuració per al següent.",
 
   guideCheatTitle: 'Resum ràpid',
   guideCheatTap: "Tocar el panell d'un equip",
@@ -1189,10 +1202,10 @@ export const ca: typeof en = {
   statsGuideStep7Title: 'Endur-te els números',
   statsGuideShare: 'Compartir',
   statsGuideShareBody:
-    "El marcador, les xifres d'equip, la taula de jugadors i cada punt del partit, dibuixats com a imatge per a un xat d'equip. La imatge mostra cada punt obert, amb tota la seva història, i porta les columnes de totes les vistes alhora, agrupades sota Joc, Anotació i Possessió — una imatge no es pot tocar, que és el motiu que la pantalla plegui els punts i separi les columnes en vistes.",
-  statsGuideCopy: 'Copiar',
+    "Quan el partit ha acabat, Compartir envia un enllaç a aquest informe per qualsevol app del telèfon, amb el resultat, el camp i l'hora d'inici. Qui l'obre veu l'informe, sense poder-lo modificar. Compartir el mateix partit una altra vegada envia el mateix enllaç. Si corregeixes el partit després, l'enllaç s'actualitza tan bon punt tornes a l'informe. On el dispositiu no té menú de compartir (un ordinador, per exemple), el botó és Copiar enllaç: el mateix text i enllaç, copiats. Tots dos necessiten connexió a internet.",
+  statsGuideCopy: 'Copiar text',
   statsGuideCopyBody:
-    "L'arxiu: tot en text pla per a un full de càlcul o un correu, amb les columnes de totes les vistes disponibles en una línia per jugador i les línies predefinides en què va aparèixer cadascú. Fes-ho abans de sortir de la pantalla.",
+    "L'arxiu: tot en text pla per a un full de càlcul o un correu, amb les columnes de totes les vistes disponibles en una línia per jugador i les línies predefinides en què va aparèixer cadascú.",
   statsGuideFullLog: 'Logs',
   statsGuideFullLogBody:
     'Punt a punt explica cada punt en ordre. Els logs són cada entrada tal com es va anotar, correccions incloses, a un toc darrere de «Logs», amb el seu propi botó de copiar.',

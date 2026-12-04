@@ -13,6 +13,8 @@ export type Route =
   | { name: 'report' }
   | { name: 'history' }
   | { name: 'historyGame'; id: string }
+  /** A game opened from a shared link, fetched from the share server (state/shareApi.ts). */
+  | { name: 'shared'; linkId: string }
   | { name: 'teams' }
   | { name: 'guide' }
   | { name: 'statsGuide' };
@@ -25,6 +27,10 @@ export function parseRoute(hash: string): Route {
   if (path.startsWith('/history/')) {
     const id = decodeURIComponent(path.slice('/history/'.length));
     if (id) return { name: 'historyGame', id };
+  }
+  if (path.startsWith('/s/')) {
+    const linkId = decodeURIComponent(path.slice('/s/'.length));
+    if (linkId) return { name: 'shared', linkId };
   }
   if (path === '/teams') return { name: 'teams' };
   if (path === '/guide') return { name: 'guide' };
@@ -44,6 +50,8 @@ export function routeHash(route: Route): string {
       return '#/history';
     case 'historyGame':
       return `#/history/${encodeURIComponent(route.id)}`;
+    case 'shared':
+      return `#/s/${encodeURIComponent(route.linkId)}`;
     case 'teams':
       return '#/teams';
     case 'guide':

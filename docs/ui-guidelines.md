@@ -16,7 +16,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 - **Typefaces:** Chakra Petch (`font-board`) for words and Rajdhani (`font-clock`) for numbers. Never set a score, clock or figure in the word face.
 - **Colours only through role tokens:** `pitch` (ground), `panel` (surface), `line` (hairline), `chalk` (ink), `accent` (selection and primary), `signal` (act now, amber), `call` (say it aloud, green), `danger` (discards something for good, red) and `scrim` (dialog backdrop).
   - Never use a raw hex in a component.
-  - The exceptions are fixed by design: the white `SignalCard`, and the shared report image, which has its own palette in `reportCardImage.ts`.
+  - The exception is fixed by design: the white `SignalCard`.
 - **Two themes, and only `index.css` knows which is showing.**
   - A component never reads the theme.
   - A team colour that could melt into the ground goes through `teamEdge`/`teamOutline` (`ui.ts`).
@@ -37,7 +37,6 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 
 - **Use the app's own glyph set** (`components/icons.tsx`), for every mark — a close button is `CrossIcon`, never a typed `✕`: a 24 viewBox, a 1.75 stroke, square caps and mitred joins. A solid mark is a small square, never a round blob.
 - **No emoji and no third-party icon fonts.** A new icon is drawn in the same spec and added to `icons.tsx`.
-- **The share image draws on a canvas**, so any glyph it uses also needs its path data copied into `GLYPHS` in `reportCardImage.ts`.
 - **An icon-only button always has an `aria-label`/`title`**, and that name is what tests press.
 
 ## 4. Pages
@@ -69,7 +68,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
   - a heading with an accent glyph and an uppercase tracked title (`specTitle`);
   - an optional small control in the heading's right corner, such as "Save template", "Logs" or open/fold all.
 - **Inside a dialog, don't nest cards.** Dialogs are already a panel. Split sections with a hairline (`border-t border-line`) and use the same glyph and title heading.
-- **A page's main action sits in a sticky bottom bar** when the page is long: the setup Start bar, and the report's Share and Copy. Use the same style everywhere: `bg-pitch/95`, a top hairline, backdrop blur and safe-area padding.
+- **A page's main action sits in a sticky bottom bar** when the page is long: the setup Start bar, and the report's Share and Copy text. Use the same style everywhere: `bg-pitch/95`, a top hairline, backdrop blur and safe-area padding.
 - **Destructive or rarely used actions** stay in the page flow (for example "New game" at the foot of the report), not in the sticky bar.
 
 ### Menus
@@ -148,12 +147,12 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
 - **Every column of figures names its team** (a dot and the name) rather than relying on the order of something further up the page.
 - **Units go on values, and labels stay short:** "100 min", "1m 15s", "45 s" (never `45''` or a raw seconds count).
 - **Times use the 24-hour clock** (`hourCycle: 'h23'`) — every one, including the time of day in the game header and the log, which must not follow the phone's locale into AM/PM.
-- **Dates:** always through `LOCALES` (en-GB style, "26 Nov 2026, 10:30"), never the bare language code, which turns English into US order. Include the year on anything that may be read later, such as the shared image or history.
+- **Dates:** always through `state/dateFormat.ts`, and with the year on anything that may be read later. When a game started, on the report and in the shared message, is plain digits, `26/11/2026 10:30`, the same in every language, because a shared report is read by people in any language. Match history's day headings are words in the app's language, "Tuesday, 18 August 2026", with Spanish and Catalan dropping the connecting words of their long form ("martes, 18 agosto 2026") to fit a phone.
 - **Say things the way the sideline says them:**
   - "#3 Dani → #9 Eli", thrower first; with only one player named, fall back to "Goal: …" / "Assist: …";
   - the ratio in words: "Primero de chicos", "Men, first of two", never "(1)".
 - **Titles stay neutral** where the state may change: the report is "Report", never "Final report", because a game can be resumed.
-- **Nothing on the screen is missing from the shared image.** The image grows instead of cutting. It follows the screen's layout (meta line in the score card, team headers, section glyphs) and is always drawn light.
+- **A shared report is this screen.** Sharing sends a link that opens the same report, read-only, on the other phone — so there is no second layout of the report to keep in step.
 
 ## 9. Words
 

@@ -5,6 +5,7 @@ import { I18nProvider } from '../i18n';
 import { createInitialState, defaultConfig } from '../state/gameReducer';
 import { GameProvider } from '../state/GameContext';
 import type { GameState, LogEntry, PointRecord } from '../state/types';
+import { stubShareServer } from './shareServerStub';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-state';
 
@@ -384,10 +385,12 @@ describe('report screen — clipboard text', () => {
       point({ scoredBy: 'A', offense: 'B', isBreak: true, turnovers: 1 }),
     ];
     state.turnoversCommitted = { A: 0, B: 1 };
-    state.log = [goalEntry({ team: 'A', scorerId: 'a1' })];
+    // A game that kicked off and ended — the condition for the bar to be offered.
+    state.log = [goalEntry({ type: 'gameStart' }), goalEntry({ team: 'A', scorerId: 'a1' })];
+    stubShareServer();
     renderReport(state);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy text' }));
     await screen.findByText('Copied!');
 
     const text = writeText.mock.calls[0][0] as string;

@@ -64,14 +64,9 @@ describe('the past-games screen', () => {
     saveGameToHistory(finishedGame(['OWLS', 'HAWKS'], [9, 15], AUG_18_LATER));
     const { container } = renderScreen();
 
-    // The heading is formatted in the user's locale, so it is matched on the parts
-    // every locale carries rather than on one language's word order.
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '');
     expect(headings).toHaveLength(2);
-    // en-GB order: the day before the month, never "August 18".
-    expect(headings[0]).toMatch(/18 August 2026/);
-    expect(headings[0]).toMatch(/\b18\b/);
-    expect(headings[1]).toMatch(/\b17\b/);
+    expect(headings).toEqual(['Tuesday, 18 August 2026', 'Monday, 17 August 2026']);
 
     // Games inside the newest day are themselves newest first.
     const rows = [...container.querySelectorAll('[data-past-game]')];
@@ -133,7 +128,7 @@ describe('the past-games screen', () => {
     expect(location.hash).toMatch(/^#\/history\/.+/);
     // The report, with the archive's way out rather than the game's — and without
     // the one button that discards a game.
-    expect(screen.getByText('Copy')).toBeInTheDocument();
+    expect(screen.getByText('Point by point')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New game' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Back to the game/ })).not.toBeInTheDocument();
 

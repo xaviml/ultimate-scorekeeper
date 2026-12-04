@@ -3,8 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Navy & gold, light. Keep reportCardImage.ts's canvas copy in step — the shared
-     image is always drawn light, whatever theme the phone is in. */
+  /* Navy & gold, light. */
   --c-ground: 236 239 244; /* #ECEFF4 cool grey */
   --c-surface: 255 255 255; /* #FFFFFF */
   --c-hairline: 211 217 227; /* #D3D9E3 */

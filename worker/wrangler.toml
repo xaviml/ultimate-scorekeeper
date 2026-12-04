@@ -1,0 +1,19 @@
+# The share server — see README.md in this folder.
+name = "ultimate-scorekeeper-share"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# Shared games, one key per link. The id is this namespace's, made once with
+#   npx wrangler@4 kv namespace create GAMES
+# (a fork creates its own and puts that id here).
+[[kv_namespaces]]
+binding = "GAMES"
+id = "ebca94c173554bdfaf0331bb1e8fcf4c"
+
+# Writes (create, update, delete) per IP address. Generous on purpose: phones on
+# mobile data and on a venue's wifi often share one address. The period can only
+# be 10 or 60 seconds; namespace_id is any number unique in your account.
+[[ratelimits]]
+name = "WRITES"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }

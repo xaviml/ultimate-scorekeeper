@@ -5,6 +5,7 @@ import { I18nProvider } from '../i18n';
 import { createInitialState, defaultConfig } from '../state/gameReducer';
 import { GameProvider } from '../state/GameContext';
 import type { GameState, LogEntry, LogType, PointRecord } from '../state/types';
+import { stubShareServer } from './shareServerStub';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-state';
 
@@ -196,9 +197,10 @@ describe('report screen — point by point', () => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
+    stubShareServer();
     renderReport(twoPointGame());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy text' }));
     await screen.findByText('Copied!');
     const report = writeText.mock.calls[0][0] as string;
     expect(report).toContain('Point by point');
@@ -270,14 +272,16 @@ describe('report screen — layout', () => {
     expect(results()).toEqual([]);
   });
 
-  it('keeps Share and Copy in the sticky bar at the foot of the screen', () => {
+  it('keeps Copy text in the sticky bar at the foot of the screen, and New game out of it', async () => {
+    stubShareServer();
     renderReport(twoPointGame());
+    await screen.findByRole('button', { name: 'Copy text' });
     const bar = document.querySelector('[data-report-actions]') as HTMLElement;
     expect(bar.className).toContain('sticky');
-    expect(within(bar).getByRole('button', { name: 'Share' })).toBeInTheDocument();
-    expect(within(bar).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Copy text' })).toBeInTheDocument();
     // New game discards the game, so it stays in the page rather than in the bar.
     expect(within(bar).queryByRole('button', { name: 'New game' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument();
   });
 
   it('names each team stats column after its team', () => {
