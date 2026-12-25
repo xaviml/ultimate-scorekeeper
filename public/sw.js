@@ -38,8 +38,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          // Only successful responses are cached: a cached error page (404/500)
+          // would be served forever by the cache-first fallback below.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(e.request)),
@@ -52,8 +56,15 @@ self.addEventListener('fetch', (e) => {
       (hit) =>
         hit ||
         fetch(e.request).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          // Same rule as navigation: never cache a failed response, or the
+          // cache-first rule would keep serving it instead of retrying the network.
+          // An opaque response (the fonts' stylesheet, another site's file asked
+          // for without CORS) hides its status and always reads as not ok, so it is
+          // let through: refusing it would lose the fonts offline.
+          if (res.ok || res.type === 'opaque') {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          }
           return res;
         }),
     ),
