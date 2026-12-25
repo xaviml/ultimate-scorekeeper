@@ -502,10 +502,11 @@ function CallResolutionRow() {
  * button. Above the clocks is the one place that is free in every status a stoppage
  * can be open in.
  *
- * Hidden once the stoppage has run long enough to auto-stop the game clock
- * (`clockStopped`) — at that point the game is 'paused' exactly like an SOTG
- * stoppage, so the action row's own "Resume game" button is the one way out
- * instead (see the `actionRowStatus === 'paused'` button below).
+ * Hidden once the game clock is stopped over the stoppage, by the two-minute rule or
+ * by leaving the game for the report (`clockStopped`) — at that point the game is
+ * 'paused' exactly like an SOTG stoppage, so the action row's own "Resume game"
+ * button is the one way out instead (see the `actionRowStatus === 'paused'` button
+ * below).
  */
 function StoppageResolutionRow() {
   const state = useGame();

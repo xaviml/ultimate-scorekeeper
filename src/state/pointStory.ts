@@ -229,7 +229,18 @@ function haltedIntervals(
     }
     if (from !== null && openEnded) out.push([from, until]);
   }
-  return out;
+  // Two kinds of stoppage can overlap in game time — an injury stoppage opening
+  // inside a timeout, say. Time stopped is time stopped once, so the stretches are
+  // merged before anything measures them; otherwise `timePossessions` subtracts an
+  // overlap twice and reads a possession shorter than it actually was.
+  out.sort((p, q) => p[0] - q[0]);
+  const merged: [number, number][] = [];
+  for (const [x, y] of out) {
+    const last = merged[merged.length - 1];
+    if (last && x <= last[1]) last[1] = Math.max(last[1], y);
+    else merged.push([x, y]);
+  }
+  return merged;
 }
 
 /**
