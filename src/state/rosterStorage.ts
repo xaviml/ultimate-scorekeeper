@@ -41,11 +41,25 @@ function write(all: SavedTeam[], change: SavedTeamsChange = { renames: {} }): vo
 export function loadSavedTeams(): SavedTeam[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const stored: unknown = JSON.parse(raw);
+    if (!Array.isArray(stored)) return [];
     // Teams stored before names were cased come back cased; the store already
     // matches names case-insensitively, so this cannot split one team into two.
-    return raw
-      ? (JSON.parse(raw) as SavedTeam[]).map((team) => ({ ...team, name: teamNameCase(team.name) }))
-      : [];
+    // Cased one team at a time, and a team that cannot be read is dropped on its
+    // own: casing them all in a single `.map` would let one corrupt entry fail the
+    // whole load, and the next save (saveTeam, renameTeam, ...) would then write
+    // over an empty store and erase every good team with it.
+    const teams: SavedTeam[] = [];
+    for (const entry of stored) {
+      try {
+        const team = entry as SavedTeam;
+        teams.push({ ...team, name: teamNameCase(team.name) });
+      } catch {
+        /* one corrupt team is dropped; the rest of the store survives */
+      }
+    }
+    return teams;
   } catch {
     return [];
   }
