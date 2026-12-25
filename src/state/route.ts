@@ -19,17 +19,30 @@ export type Route =
   | { name: 'guide' }
   | { name: 'statsGuide' };
 
+/**
+ * decodeURIComponent throws URIError on a malformed escape (`#/s/%`), and the
+ * app has no global error boundary — an uncaught throw here leaves a white
+ * screen that survives reloads. A bad address lands on the setup page instead.
+ */
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '') || '/';
   if (path === '/game') return { name: 'game' };
   if (path === '/report') return { name: 'report' };
   if (path === '/history') return { name: 'history' };
   if (path.startsWith('/history/')) {
-    const id = decodeURIComponent(path.slice('/history/'.length));
+    const id = safeDecode(path.slice('/history/'.length));
     if (id) return { name: 'historyGame', id };
   }
   if (path.startsWith('/s/')) {
-    const linkId = decodeURIComponent(path.slice('/s/'.length));
+    const linkId = safeDecode(path.slice('/s/'.length));
     if (linkId) return { name: 'shared', linkId };
   }
   if (path === '/teams') return { name: 'teams' };
