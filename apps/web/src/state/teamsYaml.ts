@@ -1,11 +1,10 @@
 import { CORE_SCHEMA, YAMLException, dump, load } from 'js-yaml';
 import type { Dict } from '../i18n/useT';
 import { normalizeTeamName } from './rosterStorage';
-import { parsePlayerLine, playerKey } from './rosterImport';
+import { playerKey, teamNameCase, uid } from '@scorekeeper/core';
+import type { Gender, PlayerInfo, SavedLine, SavedTeam } from '@scorekeeper/core';
+import { parsePlayerLine } from './rosterImport';
 import { sortTeams } from './teamsDraft';
-import { teamNameCase } from './teamName';
-import type { Gender, PlayerInfo, SavedLine, SavedTeam } from './types';
-import { uid } from './uid';
 
 /**
  * Every saved team as YAML, and back — the Teams page's text view.

@@ -16,7 +16,7 @@
  * third of a tracked game's JSON, and a shared game is read, never played. The
  * reader puts an empty one back (`reviveGameState`).
  */
-import type { GameState } from './types';
+import type { GameState } from '@scorekeeper/core';
 
 export const SHARE_FORMAT_VERSION = 1;
 

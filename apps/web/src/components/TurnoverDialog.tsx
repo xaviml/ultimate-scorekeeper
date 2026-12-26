@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useT, type TFunc } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { playerTrackingFor } from '../state/gameReducer';
-import { playersOnField } from '../state/lines';
-import type { TeamId } from '../state/types';
+import { playersOnField, playerTrackingFor } from '@scorekeeper/core';
+import type { TeamId } from '@scorekeeper/core';
 import { PlayerSelectDialog, type PlayerSelectSection } from './PlayerSelectDialog';
 
 /**

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame } from '../state/gameHooks';
-import { canRecordEvent } from '../state/gameReducer';
+import { canRecordEvent } from '@scorekeeper/core';
 import { GameLogTable } from './GameLogTable';
 import { AddEventIcon } from './icons';
 import { Modal } from './Modal';

@@ -1,8 +1,6 @@
 import { useT } from '../i18n/useT';
-import { genderGroups, sortPlayers } from '../state/lines';
-import { sortByRest, type LineRotation, type StripMark } from '../state/rotation';
-import { playerLabel } from '../state/stats';
-import type { PlayerInfo } from '../state/types';
+import { genderGroups, playerLabel, sortByRest, sortPlayers } from '@scorekeeper/core';
+import type { LineRotation, PlayerInfo, StripMark } from '@scorekeeper/core';
 
 export type LineSheetOrder = 'number' | 'name' | 'rest';
 

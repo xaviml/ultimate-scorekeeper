@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createInitialState, defaultConfig, pointStories } from '@scorekeeper/core';
+import type { GameState, LogEntry, PointRecord } from '@scorekeeper/core';
 import { en } from '../i18n/en';
 import type { TFunc } from '../i18n/useT';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
-import {
-  lineResults,
-  pointStories,
-  pointsModel,
-  type PointRowModel,
-  type PointStory,
-} from '../state/pointStory';
-import type { GameState, LogEntry, PointRecord } from '../state/types';
+import { pointsModel, type PointRowModel } from '../state/pointsModel';
 
 const t: TFunc = (key, vars) => {
   const raw = en[key] as string;
@@ -43,8 +37,6 @@ function tracked(): GameState {
   return state;
 }
 
-const stories = (state: GameState): PointStory[] =>
-  pointStories(state).flatMap((i) => (i.kind === 'point' ? [i.story] : []));
 const rows = (state: GameState): PointRowModel[] =>
   pointsModel(state, t).rows.filter((r): r is PointRowModel => r.kind === 'point');
 
@@ -52,28 +44,7 @@ beforeEach(() => {
   nextLogId = 1;
 });
 
-describe('pointStories', () => {
-  // UNDO_GOAL leaves the goal row standing once something was logged after it, and
-  // appends an `undo`: the point resumed, so what was logged in between rejoins it.
-  it('reopens a point whose goal was undone after something else was logged', () => {
-    const state = tracked();
-    state.points = [point({ scoredBy: 'B', offense: 'A', isBreak: true, turnovers: 1 })];
-    state.log = [
-      entry('goal', { team: 'A', gameSeconds: 20, pointSeconds: 20 }),
-      entry('note', { detail: 'wrong team', gameSeconds: 21 }),
-      entry('undo', { team: 'A', gameSeconds: 22 }),
-      entry('turnover', { team: 'A', gameSeconds: 25 }),
-      entry('goal', { team: 'B', gameSeconds: 40, pointSeconds: 40 }),
-    ];
-    const [story] = stories(state);
-    expect(story.goal?.team).toBe('B');
-    expect(story.events.map((e) => e.type)).toEqual(['note']);
-    expect(story.possessions?.map((p) => [p.team, p.end, p.turnover?.gameSeconds])).toEqual([
-      ['A', 'turn', 25],
-      ['B', 'goal', undefined],
-    ]);
-  });
-
+describe('pointsModel', () => {
   // A Callahan (or a Turn nobody tapped) leaves the conceding team holding the last
   // recorded possession: the scorer's is added, marked as never recorded.
   it("adds the scorer's possession when a break has no turnover recorded", () => {
@@ -235,7 +206,7 @@ describe('pointStories', () => {
   });
 });
 
-describe('lineResults', () => {
+describe('the lines table', () => {
   it("counts each named line's O points held and D points broken, in name order", () => {
     const state = tracked();
     state.config.trackedTeam = 'A';
@@ -246,11 +217,6 @@ describe('lineResults', () => {
       point({ offense: 'B', scoredBy: 'B', lineName: 'D2' }),
       point({ offense: 'B', scoredBy: 'B' }),
     ];
-    expect(lineResults(state)).toEqual([
-      { name: 'D2', oPlayed: 0, oHeld: 0, dPlayed: 1, dBroken: 0 },
-      { name: 'D10', oPlayed: 0, oHeld: 0, dPlayed: 1, dBroken: 1 },
-      { name: 'O1', oPlayed: 2, oHeld: 1, dPlayed: 0, dBroken: 0 },
-    ]);
     expect(pointsModel(state, t).lines?.rows).toEqual([
       { name: 'D2', o: '—', d: '0/1' },
       { name: 'D10', o: '—', d: '1/1' },

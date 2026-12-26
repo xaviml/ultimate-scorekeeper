@@ -1,5 +1,5 @@
-import { teamNameCase } from './teamName';
-import type { SavedLine, SavedTeam } from './types';
+import { teamNameCase } from '@scorekeeper/core';
+import type { SavedLine, SavedTeam } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:saved-teams';
 

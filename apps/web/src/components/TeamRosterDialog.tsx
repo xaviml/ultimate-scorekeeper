@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
-import type { Gender, PlayerInfo } from '../state/types';
+import type { Gender, PlayerInfo } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerRosterEditor } from './PlayerRosterEditor';
 import { hintText } from './ui';

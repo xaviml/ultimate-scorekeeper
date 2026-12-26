@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { playerKey } from '../state/rosterImport';
+import { playerKey } from '@scorekeeper/core';
+import type { SavedTeam } from '@scorekeeper/core';
 import { draftFromParsed, draftFromStore, removedTeams, teamsSignature } from '../state/teamsDraft';
 import { parseTeamsYaml, teamsToYaml } from '../state/teamsYaml';
-import type { SavedTeam } from '../state/types';
 
 const ravens: SavedTeam = {
   name: 'RAVENS',

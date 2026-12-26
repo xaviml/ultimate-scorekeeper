@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState } from '../state/gameReducer';
+import { createInitialState } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
-import type { GameState } from '../state/types';
 
 /** A game with player tracking on, sitting where a goal has just been scored. */
 function midGameState(): GameState {

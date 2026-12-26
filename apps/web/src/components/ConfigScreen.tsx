@@ -1,8 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n/useT';
-import { defaultConfig, rosterTeams, statsTrackingEnabled } from '../state/gameReducer';
+import {
+  defaultConfig,
+  ratioGenderCheckAvailable,
+  rosterTeams,
+  statsTrackingEnabled,
+  uid,
+} from '@scorekeeper/core';
+import type {
+  GameConfig,
+  Gender,
+  LineGenderCheck,
+  PlayerInfo,
+  SavedLine,
+  SavedTeam,
+  SavedTemplate,
+  TeamId,
+} from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { ratioGenderCheckAvailable } from '../state/lines';
 import {
   deleteTeam,
   loadSavedTeams,
@@ -20,16 +35,6 @@ import {
   loadSavedTemplates,
   saveTemplate,
 } from '../state/templates';
-import type {
-  GameConfig,
-  Gender,
-  LineGenderCheck,
-  PlayerInfo,
-  SavedLine,
-  SavedTeam,
-  SavedTemplate,
-  TeamId,
-} from '../state/types';
 import { AppMenu } from './AppMenu';
 import { CheckField } from './CheckField';
 import { ConfirmDeleteTemplateDialog } from './ConfirmDeleteTemplateDialog';
@@ -53,7 +58,6 @@ import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { TeamColorPicker } from './TeamColorPicker';
 import { TeamNameCombobox } from './TeamNameCombobox';
 import { TeamRosterDialog } from './TeamRosterDialog';
-import { uid } from '../state/uid';
 import { AppLogo } from './AppLogo';
 import { Segmented, type SegmentOption } from './Segmented';
 import { Stepper } from './Stepper';

@@ -1,7 +1,6 @@
 import { normalizeTeamName } from './rosterStorage';
-import { playerKey } from './rosterImport';
-import type { GameConfig, PlayerInfo, SavedLine, SavedTeam, TeamId } from './types';
-import { uid } from './uid';
+import { playerKey, uid } from '@scorekeeper/core';
+import type { GameConfig, PlayerInfo, SavedLine, SavedTeam, TeamId } from '@scorekeeper/core';
 
 const sameRoster = (a: PlayerInfo[], b: PlayerInfo[]) =>
   a.length === b.length &&

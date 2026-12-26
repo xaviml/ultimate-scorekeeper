@@ -1,7 +1,7 @@
 import { useT } from '../i18n/useT';
-import { rosterTeams } from '../state/gameReducer';
+import { rosterTeams } from '@scorekeeper/core';
+import type { TeamId } from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import type { TeamId } from '../state/types';
 import { Modal } from './Modal';
 import { PlayerRosterEditor } from './PlayerRosterEditor';
 

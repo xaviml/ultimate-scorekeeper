@@ -13,7 +13,7 @@ import { usePreservedScroll } from './hooks/usePreservedScroll';
 import { useGame, useGameDispatch } from './state/gameHooks';
 import { parseRoute, phaseRoute, type Route } from './state/route';
 import { requestTeamsLeave, teamsDraftDirty } from './state/teamsDraft';
-import type { GameState } from './state/types';
+import type { GameState } from '@scorekeeper/core';
 
 /** Whether play has begun — leaving before that loses nothing, so it needs no asking. */
 const gameStarted = (state: GameState) =>

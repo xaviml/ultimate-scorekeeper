@@ -7,8 +7,8 @@
  * Pure numbers, no drawing: the report screen renders it as SVG (`PointByPoint`),
  * and the geometry stays here so it can be tested without a DOM.
  */
-import type { TrackSegment } from '../state/pointStory';
-import type { TeamId } from '../state/types';
+import type { TeamId } from '@scorekeeper/core';
+import type { TrackSegment } from '../state/pointsModel';
 
 export const TRACK_HEIGHT = 34;
 /** The line's centre, with a label row above (time) and one below (passes). */

@@ -1,84 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../i18n/en';
-import type { TFunc } from '../i18n/useT';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
-import {
-  formatSeconds,
-  goalPassLine,
-  goalPlayersDetail,
-  logRow,
-  logTextLines,
-  playerStatLines,
-  pointDurationDetail,
-  possessionTopShare,
-  sortPlayerStatLines,
-  stoppageDetail,
-  teamStats,
-} from '../state/stats';
-import type { PlayerStatLine } from '../state/stats';
-import type { Action, GameConfig, GameState, LogEntry, PointRecord } from '../state/types';
-
-const t: TFunc = (key, vars) => {
-  let s: string = en[key] ?? String(key);
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
-  return s;
-};
-
-const entry = (patch: Partial<LogEntry>): LogEntry => ({
-  id: 1,
-  wallClock: '10:00:00',
-  atMs: 0,
-  gameSeconds: 0,
-  type: 'stoppage',
-  ...patch,
-});
-
-describe('stoppageDetail', () => {
-  it('shows just the kind when no player is attached', () => {
-    const e = entry({ stoppageKind: 'technical' });
-    expect(stoppageDetail(e, t)).toBe('Technical');
-  });
-
-  // Regression: e.detail (the injured player) and the kind label used to be
-  // printed side by side with no separator by the callers, reading as
-  // "XaviInjury". stoppageDetail now composes the two itself.
-  it('puts a separator between the kind and the injured player, not "XaviInjury"', () => {
-    const e = entry({ stoppageKind: 'injury', detail: '#7 Xavi' });
-    expect(stoppageDetail(e, t)).toBe('Injury — #7 Xavi');
-  });
-
-  it('shows the resolution duration once resolved, with no player repeated', () => {
-    const e = entry({ type: 'stoppageResolved', stoppageKind: 'injury', resolutionSeconds: 42 });
-    expect(stoppageDetail(e, t)).toBe('Injury — resolved in 42s');
-  });
-
-  it('returns nothing for entries with no stoppage kind', () => {
-    expect(stoppageDetail(entry({ type: 'note', stoppageKind: undefined }), t)).toBe('');
-  });
-});
-
-describe('formatSeconds', () => {
-  it('drops the minutes below a minute and shows them from a minute up', () => {
-    expect(formatSeconds(0)).toBe('0s');
-    expect(formatSeconds(25)).toBe('25s');
-    expect(formatSeconds(59)).toBe('59s');
-    expect(formatSeconds(60)).toBe('1m 0s');
-    expect(formatSeconds(90)).toBe('1m 30s');
-    expect(formatSeconds(605)).toBe('10m 5s');
-  });
-});
-
-describe('pointDurationDetail', () => {
-  it('prints how long the point took on the goal that ended it', () => {
-    expect(pointDurationDetail(entry({ type: 'goal', pointSeconds: 90 }), t)).toBe(' — in 1m 30s');
-  });
-
-  // A point with no recorded start says nothing, rather than claiming it took no time.
-  it('says nothing without a recorded duration, or on a non-goal', () => {
-    expect(pointDurationDetail(entry({ type: 'goal' }), t)).toBe('');
-    expect(pointDurationDetail(entry({ type: 'turnover', pointSeconds: 30 }), t)).toBe('');
-  });
-});
+import { createInitialState, defaultConfig, gameReducer } from '../gameReducer';
+import { playerStatLines, possessionTopShare, sortPlayerStatLines, teamStats } from '../stats';
+import type { PlayerStatLine } from '../stats';
+import type { Action, GameConfig, GameState, PointRecord } from '../types';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 function run(state: GameState, ...actions: Action[]): GameState {
@@ -180,7 +104,7 @@ describe('playerStatLines', () => {
   }
 
   it('only lists players with at least one goal or assist, sorted by their total descending', () => {
-    const lines = playerStatLines(withRoster(), ['A'], t);
+    const lines = playerStatLines(withRoster(), ['A']);
     // toMatchObject rather than toEqual: it still pins the length and every value
     // this test is about, without also pinning the line-tracking columns (all zero
     // here — this game is in 'player' mode, where lines don't exist).
@@ -194,7 +118,7 @@ describe('playerStatLines', () => {
 
   it('combines both rosters when asked, keeping the same total-descending order', () => {
     // B's one goal has a scorer but no assist, so B also gets an aggregate line.
-    const lines = playerStatLines(withRoster(), ['A', 'B'], t);
+    const lines = playerStatLines(withRoster(), ['A', 'B']);
     expect(lines.map((l) => l.playerId)).toEqual(['a1', 'a2', 'b1', '']);
     expect(lines[2]).toMatchObject({ team: 'B', label: 'Jo', goals: 1, assists: 0, total: 1 });
   });
@@ -206,42 +130,8 @@ describe('playerStatLines', () => {
     const s = gameReducer(withRoster(), { type: 'REMOVE_PLAYER', team: 'A', id: 'a1' });
     expect(s.config.players.A.map((p) => p.id)).toEqual(['a2', 'a3']);
 
-    const lines = playerStatLines(s, ['A'], t);
+    const lines = playerStatLines(s, ['A']);
     expect(lines.find((l) => l.playerId === 'a1')).toMatchObject({ label: 'Alex', goals: 1 });
-
-    const goal = s.log.find((e) => e.type === 'goal' && e.team === 'A')!;
-    expect(goalPlayersDetail(s, goal, t)).toBe(' — Goal: Alex - Assist: Sam');
-  });
-
-  describe('goalPassLine', () => {
-    const goal = (patch: Partial<LogEntry>): LogEntry => ({
-      id: 99,
-      wallClock: '',
-      atMs: 0,
-      gameSeconds: 0,
-      type: 'goal',
-      team: 'A',
-      ...patch,
-    });
-
-    it('reads thrower to scorer', () => {
-      expect(goalPassLine(withRoster(), goal({ assistId: 'a2', scorerId: 'a1' }), t)).toBe(
-        'Sam → Alex',
-      );
-    });
-
-    it('names the one known half with its label instead of a one-ended arrow', () => {
-      const s = withRoster();
-      expect(goalPassLine(s, goal({ scorerId: 'a1' }), t)).toBe('Goal: Alex');
-      expect(goalPassLine(s, goal({ assistId: 'a2' }), t)).toBe('Assist: Sam');
-      expect(goalPassLine(s, goal({}), t)).toBe('');
-    });
-
-    it('names a Callahan after the scorer, with no thrower', () => {
-      expect(goalPassLine(withRoster(), goal({ scorerId: 'a1', callahan: true }), t)).toBe(
-        'Alex (Callahan)',
-      );
-    });
   });
 
   describe('the unassigned aggregate', () => {
@@ -260,7 +150,7 @@ describe('playerStatLines', () => {
     }
 
     it('counts the unnamed scorers and assists per team, pinned below the players', () => {
-      const lines = playerStatLines(withGaps(), ['A', 'B'], t);
+      const lines = playerStatLines(withGaps(), ['A', 'B'], 'Not recorded');
       expect(lines).toMatchObject([
         { team: 'A', playerId: 'a1', label: 'Alex', goals: 1, assists: 0, total: 1 },
         // One goal with no scorer, two goals with no assist.
@@ -287,7 +177,7 @@ describe('playerStatLines', () => {
         assistId: null,
         callahan: true,
       });
-      const aggregate = playerStatLines(s, ['A'], t).find((l) => l.unassigned);
+      const aggregate = playerStatLines(s, ['A']).find((l) => l.unassigned);
       // The second goal now has a scorer and no assist to record: only the first
       // goal's missing assist is left.
       expect(aggregate).toMatchObject({ goals: 0, assists: 1, total: 1 });
@@ -299,7 +189,7 @@ describe('playerStatLines', () => {
       const config = cfg({ statsMode: 'players', trackTurnovers: true, players: { A: [], B: [] } });
       let s = liveGame(config);
       s = gameReducer(s, { type: 'GOAL', team: 'A' });
-      expect(playerStatLines(s, ['A', 'B'], t)).toEqual([]);
+      expect(playerStatLines(s, ['A', 'B'])).toEqual([]);
     });
 
     it('leaves out a team that named everyone', () => {
@@ -316,7 +206,7 @@ describe('playerStatLines', () => {
         id: goals[1].id,
         edit: { kind: 'goalPlayers', scorerId: 'a1', callahan: true },
       });
-      expect(playerStatLines(s, ['A'], t).some((l) => l.unassigned)).toBe(false);
+      expect(playerStatLines(s, ['A']).some((l) => l.unassigned)).toBe(false);
     });
   });
 });
@@ -404,7 +294,7 @@ describe('per-player line stats', () => {
   }
 
   it('counts points played, split into O and D', () => {
-    const lines = playerStatLines(played(), ['A'], t);
+    const lines = playerStatLines(played(), ['A']);
     const byId = new Map(lines.map((l) => [l.playerId, l]));
     expect(byId.get('p1')).toMatchObject({ pointsPlayed: 3, oPoints: 1, dPoints: 2 });
     expect(byId.get('p2')).toMatchObject({ pointsPlayed: 2, oPoints: 1, dPoints: 1 });
@@ -412,7 +302,7 @@ describe('per-player line stats', () => {
   });
 
   it('splits the points played into holds, breaks and plus-minus', () => {
-    const byId = new Map(playerStatLines(played(), ['A'], t).map((l) => [l.playerId, l]));
+    const byId = new Map(playerStatLines(played(), ['A']).map((l) => [l.playerId, l]));
     // p1 was on for all three: one hold, one break, one loss.
     expect(byId.get('p1')).toMatchObject({ holds: 1, breaks: 1, plusMinus: 1 });
     // p2 won both of theirs.
@@ -422,7 +312,7 @@ describe('per-player line stats', () => {
   });
 
   it('counts break chances on the field', () => {
-    const byId = new Map(playerStatLines(played(), ['A'], t).map((l) => [l.playerId, l]));
+    const byId = new Map(playerStatLines(played(), ['A']).map((l) => [l.playerId, l]));
     // Point 2 was A on D with one turnover: one chance, for whoever was on.
     expect(byId.get('p1')).toMatchObject({ breakChances: 1 });
     expect(byId.get('p2')).toMatchObject({ breakChances: 1 });
@@ -431,7 +321,7 @@ describe('per-player line stats', () => {
   });
 
   it('lists the predefined lines a player appeared in', () => {
-    const byId = new Map(playerStatLines(played(), ['A'], t).map((l) => [l.playerId, l]));
+    const byId = new Map(playerStatLines(played(), ['A']).map((l) => [l.playerId, l]));
     expect(byId.get('p1')?.lines).toEqual([
       { name: 'D1', points: 2 },
       { name: 'O1', points: 1 },
@@ -442,7 +332,7 @@ describe('per-player line stats', () => {
   // Before line tracking a player only appeared once they had scored; someone who
   // played ten points without scoring is exactly who the coach is looking for.
   it('lists a player who took the field but never scored', () => {
-    const lines = playerStatLines(played(), ['A'], t);
+    const lines = playerStatLines(played(), ['A']);
     expect(lines.map((l) => l.playerId)).toContain('p3');
     expect(lines.find((l) => l.playerId === 'p3')).toMatchObject({ goals: 0, assists: 0 });
   });
@@ -458,7 +348,7 @@ describe('per-player line stats', () => {
       { type: 'TURNOVER', turnoverId: 'p1' },
       { type: 'GOAL', team: 'B' },
     );
-    const byId = new Map(playerStatLines(s, ['A'], t).map((l) => [l.playerId, l]));
+    const byId = new Map(playerStatLines(s, ['A']).map((l) => [l.playerId, l]));
     expect(byId.get('p1')?.turns).toBe(1);
   });
 
@@ -475,7 +365,7 @@ describe('per-player line stats', () => {
       { type: 'TURNOVER' },
       { type: 'GOAL', team: 'B' },
     );
-    const lines = playerStatLines(s, ['A'], t);
+    const lines = playerStatLines(s, ['A']);
     const players = lines.filter((l) => !l.unassigned);
     expect(players.length).toBeGreaterThan(0);
     expect(players.every((l) => l.turns === 0)).toBe(true);
@@ -492,7 +382,7 @@ describe('per-player line stats', () => {
     s = run(s, { type: 'PULL_THROWN' }, { type: 'TURNOVER' }, { type: 'GOAL', team: 'B' });
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' });
     s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
-    expect(playerStatLines(s, ['A'], t).find((l) => l.unassigned)).toMatchObject({
+    expect(playerStatLines(s, ['A']).find((l) => l.unassigned)).toMatchObject({
       assists: 1,
       turns: 0,
     });
@@ -511,7 +401,7 @@ describe('per-player line stats', () => {
       { type: 'SET_LINE', playerIds: ['p2', 'p3'] },
       { type: 'GOAL', team: 'A' },
     );
-    const byId = new Map(playerStatLines(s, ['A'], t).map((l) => [l.playerId, l]));
+    const byId = new Map(playerStatLines(s, ['A']).map((l) => [l.playerId, l]));
     expect(byId.get('p1')).toMatchObject({ pointsPlayed: 1, holds: 1, plusMinus: 1 });
     expect(byId.get('p3')).toMatchObject({ pointsPlayed: 1, holds: 1 });
   });
@@ -528,7 +418,7 @@ describe('per-player line stats', () => {
       { type: 'PULL_THROWN' },
       { type: 'GOAL', team: 'A' },
     );
-    const aggregate = playerStatLines(s, ['A'], t).find((l) => l.unassigned);
+    const aggregate = playerStatLines(s, ['A']).find((l) => l.unassigned);
     // Without this the points column would quietly under-report the game.
     expect(aggregate).toMatchObject({ pointsPlayed: 1 });
   });
@@ -550,7 +440,7 @@ describe('per-player line stats', () => {
       { type: 'GOAL', team: 'A' },
     );
     s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
-    const lines = playerStatLines(s, ['A'], t);
+    const lines = playerStatLines(s, ['A']);
     expect(lines.every((l) => l.pointsPlayed === 0 && l.plusMinus === 0)).toBe(true);
     // And the aggregate does not start counting unregistered points either.
     expect(lines.find((l) => l.unassigned)?.pointsPlayed).toBe(0);
@@ -615,87 +505,5 @@ describe('sortPlayerStatLines', () => {
     const lines = [line({ label: 'a', total: 1 }), line({ label: 'b', total: 9 })];
     sortPlayerStatLines(lines, 'scoring');
     expect(lines.map((l) => l.label)).toEqual(['a', 'b']);
-  });
-});
-
-describe('the log row of a goal', () => {
-  it('records the score and whether it was a break on the goal entry', () => {
-    // A receives the first pull and holds; B then receives, and A breaks.
-    const s = run(
-      liveGame(),
-      { type: 'GOAL', team: 'A' },
-      { type: 'PULL_THROWN' },
-      {
-        type: 'GOAL',
-        team: 'A',
-      },
-    );
-    const goals = s.log.filter((e) => e.type === 'goal');
-
-    expect(goals.map((g) => [g.score, g.isBreak])).toEqual([
-      [{ A: 1, B: 0 }, false],
-      [{ A: 2, B: 0 }, true],
-    ]);
-    // The score has a column of its own now; nothing is left for the detail.
-    expect(goals.every((g) => g.detail === undefined)).toBe(true);
-  });
-
-  it('puts the score in its own column and "(break)" in the event, leaving the duration', () => {
-    const state = createInitialState();
-    const goal = entry({
-      type: 'goal',
-      team: 'A',
-      score: { A: 2, B: 1 },
-      isBreak: true,
-      pointSeconds: 25,
-    });
-
-    expect(logRow(state, goal, t)).toEqual({
-      clock: '00:00',
-      score: '2-1',
-      event: 'Goal (break) — TEAM A',
-      detail: 'in 25s',
-    });
-    expect(logRow(state, { ...goal, isBreak: false }, t).event).toBe('Goal — TEAM A');
-  });
-
-  // TECH DEBT (see goalScore): drop with the legacy branch.
-  it('reads the score out of a goal logged before it was a field of its own', () => {
-    const state = createInitialState();
-    const legacy = entry({ type: 'goal', team: 'B', detail: '3-4 (break)', pointSeconds: 90 });
-
-    expect(logRow(state, legacy, t)).toEqual({
-      clock: '00:00',
-      score: '3-4',
-      event: 'Goal (break) — TEAM B',
-      detail: 'in 1m 30s',
-    });
-  });
-
-  it('leaves the score column empty for anything that is not a goal', () => {
-    const state = createInitialState();
-    expect(logRow(state, entry({ type: 'note', detail: 'windy' }), t)).toEqual({
-      clock: '00:00',
-      score: '',
-      event: 'Event',
-      detail: 'windy',
-    });
-  });
-
-  it('writes the same pieces into the copied text', () => {
-    const state = createInitialState();
-    const lines = logTextLines(
-      state,
-      [
-        entry({ type: 'goal', team: 'A', score: { A: 2, B: 1 }, isBreak: true, pointSeconds: 25 }),
-        entry({ type: 'note', detail: 'windy' }),
-      ],
-      t,
-    );
-
-    expect(lines).toEqual([
-      '  [00:00] Goal (break) — TEAM A (2-1) — in 25s',
-      '  [00:00] Event — windy',
-    ]);
   });
 });

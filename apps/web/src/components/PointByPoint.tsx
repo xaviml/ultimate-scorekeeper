@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { teamEdge, teamOutline } from './ui';
-import type { PointRowModel, PointsModel, TrackSegment } from '../state/pointStory';
-import type { TeamId } from '../state/types';
+import type { TeamId } from '@scorekeeper/core';
+import type { PointRowModel, PointsModel, TrackSegment } from '../state/pointsModel';
 import { ChevronRightIcon } from './icons';
 import { TRACK_HEIGHT, TRACK_STROKE, layoutTrack } from './possessionTrack';
 

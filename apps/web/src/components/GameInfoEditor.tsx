@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { GameInfoDraft } from '../hooks/useGameInfoDraft';
 import { useT } from '../i18n/useT';
 import { loadSavedTeams } from '../state/rosterStorage';
-import type { SavedTeam, TeamId } from '../state/types';
+import type { SavedTeam, TeamId } from '@scorekeeper/core';
 import { TeamColorPicker } from './TeamColorPicker';
 import { TeamNameCombobox } from './TeamNameCombobox';
 import { fieldLabel, inputClass, primaryButton } from './ui';

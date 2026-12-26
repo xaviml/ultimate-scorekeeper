@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n/useT';
 import { applyImport, isTextRosterFile, parseRoster } from '../state/rosterImport';
-import type { PlayerInfo } from '../state/types';
+import type { PlayerInfo } from '@scorekeeper/core';
 import { CheckField } from './CheckField';
 import { Modal } from './Modal';
 import { primaryButton, secondaryButton } from './ui';

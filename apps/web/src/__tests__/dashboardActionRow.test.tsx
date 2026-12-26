@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState, gameReducer, secondHalfPullSide } from '../state/gameReducer';
+import { createInitialState, gameReducer, secondHalfPullSide } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import App from '../App';
 import GameScreen from '../components/GameScreen';
-import type { GameState } from '../state/types';
 import { hold, tap } from './gestures';
 
 /**

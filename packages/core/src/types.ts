@@ -94,7 +94,7 @@ export interface PlayerInfo {
 /**
  * A line a team plays repeatedly, named once and reused all tournament.
  *
- * Players are stored as `playerKey` strings (number|name, see rosterImport.ts) and
+ * Players are stored as `playerKey` strings (number|name, see lines.ts) and
  * not as ids, because loading a saved team re-mints every player id
  * (ConfigScreen's `selectSavedTeam`) — ids only live as long as one game, so a
  * saved line resolves against the current roster instead (see `resolveSavedLine`).
@@ -105,7 +105,7 @@ export interface SavedLine {
   playerKeys: string[];
 }
 
-/** A team remembered in localStorage across games, keyed by name (see rosterStorage.ts). */
+/** A team remembered in localStorage across games, keyed by name (see the app's rosterStorage.ts). */
 export interface SavedTeam {
   name: string;
   color: string;
@@ -632,7 +632,7 @@ export interface GameState {
    * whole of it (an undo, a reload, a trip through the report all keep it). It is
    * what lets the archive of past games recognise the game it already stored and
    * overwrite that record rather than filing a second copy of the same afternoon —
-   * see `state/gameHistory.ts`. BACK_TO_CONFIG builds a fresh state, so the next
+   * see the app's `gameHistory.ts`. BACK_TO_CONFIG builds a fresh state, so the next
    * game is a different game by construction.
    */
   id: string;

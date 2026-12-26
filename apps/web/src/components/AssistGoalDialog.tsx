@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { onFieldIds, playersOnField } from '../state/lines';
-import { findGamePlayer, playerLabel } from '../state/stats';
-import type { PlayerInfo, TeamId } from '../state/types';
+import { findGamePlayer, onFieldIds, playerLabel, playersOnField } from '@scorekeeper/core';
+import type { PlayerInfo, TeamId } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerPicker, PlayerSortToggle } from './PlayerPicker';
 import { PlayerRosterEditor } from './PlayerRosterEditor';

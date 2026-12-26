@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import GameScreen from '../components/GameScreen';
-import { createInitialState } from '../state/gameReducer';
-import type { GameState, LogEntry, PlayerInfo, PointRecord } from '../state/types';
+import { createInitialState } from '@scorekeeper/core';
+import type { GameState, LogEntry, PlayerInfo, PointRecord } from '@scorekeeper/core';
 import { tap } from './gestures';
 
 /**

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { resolveSavedLine } from '../state/lines';
-import { playerLabel } from '../state/stats';
-import type { PlayerInfo, SavedLine } from '../state/types';
+import { playerLabel, resolveSavedLine } from '@scorekeeper/core';
+import type { PlayerInfo, SavedLine } from '@scorekeeper/core';
 import { SavedLineDialog } from './SavedLineDialog';
 import { fieldLabel, secondaryButton } from './ui';
 import { CrossIcon } from './icons';

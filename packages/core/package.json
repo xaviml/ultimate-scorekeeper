@@ -1,0 +1,19 @@
+{
+  "name": "@scorekeeper/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The rules of an Ultimate game and the calculation of its report",
+  "license": "AGPL-3.0-or-later",
+  "sideEffects": false,
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.2"
+  }
+}

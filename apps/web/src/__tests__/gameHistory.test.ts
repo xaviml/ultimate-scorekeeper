@@ -8,8 +8,8 @@ import {
   saveGameToHistory,
   shouldArchiveGame,
 } from '../state/gameHistory';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
-import type { GameState, LogEntry } from '../state/types';
+import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
+import type { GameState, LogEntry } from '@scorekeeper/core';
 
 const HISTORY_KEY = 'ultimate-scorekeeper:game-history';
 

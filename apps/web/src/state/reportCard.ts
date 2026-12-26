@@ -1,21 +1,20 @@
 /**
  * The report's shared text: the team figures (`teamStatRows`), the line over the
- * score (`reportMeta`), who lost (`gameLoser`) and the message a shared link is sent
- * with (`shareMessage`). Pure and unit-tested; the screen only lays these out.
+ * score (`reportMeta`) and the message a shared link is sent with (`shareMessage`). Pure and unit-tested; the screen only lays these out.
  */
 import type { TFunc } from '../i18n/useT';
 import { formatDateTime } from './dateFormat';
 import {
-  gameHasEnded,
   passAverageFor,
   passesFor,
   passesTracked,
+  pointStories,
+  possessionsScored,
   rosterTeams,
+  teamStats,
   turnoversTracked,
-} from './gameReducer';
-import { pointStories, possessionsScored } from './pointStory';
-import { teamStats } from './stats';
-import type { GameConfig, GameState, TeamId } from './types';
+} from '@scorekeeper/core';
+import type { GameConfig, GameState, TeamId } from '@scorekeeper/core';
 
 export interface StatRow {
   label: string;
@@ -181,15 +180,4 @@ export function shareMessage(state: GameState, t: TFunc, url: string): string {
   const score = `${A.name} ${state.scores.A} — ${state.scores.B} ${B.name}`;
   const details = [fieldLabel(state, t), startedAt(state)].filter(Boolean).join(' · ');
   return [[score, details].filter(Boolean).join('\n'), url].join('\n\n');
-}
-
-/**
- * The team that lost, or null while there is nothing to point at: only a game that
- * ended has a winner (`gameHasEnded` — the scoreline finished it, or a game with no
- * win conditions was ended from the menu) — one left early, or read mid-game, may yet
- * be played on.
- */
-export function gameLoser(state: GameState): TeamId | null {
-  if (!gameHasEnded(state) || state.scores.A === state.scores.B) return null;
-  return state.scores.A < state.scores.B ? 'A' : 'B';
 }

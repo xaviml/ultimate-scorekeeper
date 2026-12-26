@@ -2,9 +2,9 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState } from '../state/gameReducer';
+import { createInitialState } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
-import type { GameState } from '../state/types';
 
 const KEY = 'ultimate-scorekeeper:game-state';
 const T = new Date('2024-06-01T10:00:00').getTime();

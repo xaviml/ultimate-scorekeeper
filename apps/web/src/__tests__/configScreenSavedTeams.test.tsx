@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { loadSavedTeams } from '../state/rosterStorage';
-import type { SavedTeam } from '../state/types';
+import type { SavedTeam } from '@scorekeeper/core';
 import ConfigScreen from '../components/ConfigScreen';
 import { openRoster, track } from './configFields';
 

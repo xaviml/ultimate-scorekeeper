@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../i18n/en';
 import type { TFunc } from '../i18n/useT';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
-import {
-  gameLoser,
-  reportMeta,
-  shareMessage,
-  teamStatRows,
-  type StatRow,
-} from '../state/reportCard';
-import type { GameState, LogEntry, PointRecord } from '../state/types';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState, LogEntry, PointRecord } from '@scorekeeper/core';
+import { reportMeta, shareMessage, teamStatRows, type StatRow } from '../state/reportCard';
 
 /** Same shape as the real translator, without standing up the provider. */
 const t: TFunc = (key, vars) => {
@@ -173,18 +167,6 @@ describe('teamStatRows', () => {
 });
 
 describe('the report text', () => {
-  it('names the loser only once the scoreline finished the game', () => {
-    const state = baseState();
-    state.scores = { A: 15, B: 12 };
-    state.status = 'finished';
-    expect(gameLoser(state)).toBe('B');
-    state.status = 'paused';
-    expect(gameLoser(state)).toBeNull();
-    // With no win conditions, ending it from the menu is how such a game ends.
-    state.config.winConditionsEnabled = false;
-    expect(gameLoser(state)).toBe('B');
-  });
-
   it('puts the field, the date and start time, and the duration in the meta line', () => {
     const state = baseState();
     state.config.fieldNumber = '3';

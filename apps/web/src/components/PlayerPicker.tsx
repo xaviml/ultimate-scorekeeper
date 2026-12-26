@@ -1,8 +1,7 @@
 import { useT } from '../i18n/useT';
 import { usePlayerSort } from '../hooks/usePlayerSort';
-import { genderGroups, gridColumns, sortPlayers } from '../state/lines';
-import { playerLabel } from '../state/stats';
-import type { PlayerInfo } from '../state/types';
+import { genderGroups, gridColumns, playerLabel, sortPlayers } from '@scorekeeper/core';
+import type { PlayerInfo } from '@scorekeeper/core';
 import { savePlayerSort } from '../state/uiPreferences';
 
 function PlayerChip({

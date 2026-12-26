@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyImport, isTextRosterFile, parseRoster } from '../state/rosterImport';
-import type { PlayerInfo } from '../state/types';
+import type { PlayerInfo } from '@scorekeeper/core';
 
 const pairs = (text: string) => parseRoster(text).players.map((p) => `${p.number}|${p.name}`);
 

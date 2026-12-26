@@ -1,8 +1,6 @@
 import { normalizeTeamName } from './rosterStorage';
-import { playerKey } from './rosterImport';
-import { teamNameCase } from './teamName';
-import type { SavedTeam } from './types';
-import { uid } from './uid';
+import { playerKey, teamNameCase, uid } from '@scorekeeper/core';
+import type { SavedTeam } from '@scorekeeper/core';
 
 /**
  * The Teams page's unsaved copy of the saved-teams store.

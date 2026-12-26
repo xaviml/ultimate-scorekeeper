@@ -4,8 +4,8 @@ import App from '../App';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { saveGameToHistory } from '../state/gameHistory';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
-import type { GameState } from '../state/types';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 
 /**
  * Every page has an address (`#/`, `#/game`, `#/report`, `#/history`, `#/history/<id>`,

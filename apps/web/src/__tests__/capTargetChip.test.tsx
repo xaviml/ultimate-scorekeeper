@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
-import type { GameState } from '../state/types';
 
 function mountWith(state: GameState) {
   sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));

@@ -681,7 +681,7 @@ export const es: typeof en = {
   colDefenses: 'D',
   colDefensesFull: 'Pérdidas forzadas por este jugador: bloqueos y marcas que agotaron el stall',
   reportFooterCredit: 'Este partido se registró con:',
-  // "Point by point" in the report — see state/pointStory.ts.
+  // "Point by point" in the report — see state/pointsModel.ts.
   pointsTitle: 'Punto a punto',
   pointsColLine: 'Línea',
   pointsColOHeld: 'Holds (O)',

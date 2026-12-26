@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import type { CallKind, TeamId } from '../state/types';
+import type { CallKind, TeamId } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { contrastText, teamOutline, secondaryButton, teamChoiceButton } from './ui';
 

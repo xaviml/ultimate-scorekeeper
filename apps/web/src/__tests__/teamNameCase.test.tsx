@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamNameCombobox } from '../components/TeamNameCombobox';
 import { I18nProvider } from '../i18n';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
+import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import { reviveGameState } from '../state/persistence';
 import { loadSavedTeams, renameTeam, saveTeam } from '../state/rosterStorage';
-import type { GameState } from '../state/types';
 
 beforeEach(() => {
   localStorage.clear();

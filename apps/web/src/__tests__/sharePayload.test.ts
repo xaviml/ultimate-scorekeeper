@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
+import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
+import type { Action, GameState } from '@scorekeeper/core';
 import { parseRoute, routeHash } from '../state/route';
 import { decodeGamePayload, encodeGamePayload, payloadFingerprint } from '../state/sharePayload';
-import type { Action, GameState } from '../state/types';
 
 /** A short game with a roster, turnovers and named scorers — enough for every part of the report. */
 function playedGame(): GameState {

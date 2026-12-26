@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame } from '../state/gameHooks';
 import { copyText } from '../state/clipboard';
-import { logTextLines } from '../state/stats';
+import { logTextLines } from '../state/logText';
 import { GameLogTable } from './GameLogTable';
 import { Modal } from './Modal';
 import { CopyIcon } from './icons';
 
 /**
  * Everything the game recorded, opened from the report's "Point by point" — which
- * tells each point with the corrections already applied (see state/pointStory.ts).
+ * tells each point with the corrections already applied (see pointStory.ts in packages/core).
  * This is the record itself, entry for entry and corrections included, in the same
  * table the in-game log dialog uses.
  *

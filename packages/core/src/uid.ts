@@ -3,8 +3,15 @@
 // it is undefined, so calling it throws and crashes React into a blank page.
 // This wrapper falls back to a manual UUIDv4 built from getRandomValues, and
 // finally Math.random, so IDs work everywhere.
+
+/** The part of Web Crypto used here: a global in browsers and Node, but not part of the language. */
+interface WebCrypto {
+  randomUUID?: () => string;
+  getRandomValues?: (bytes: Uint8Array) => Uint8Array;
+}
+
 export function uid(): string {
-  const c = globalThis.crypto;
+  const c = (globalThis as { crypto?: WebCrypto }).crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
 
   const bytes = new Uint8Array(16);

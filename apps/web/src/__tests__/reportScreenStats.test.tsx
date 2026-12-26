@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReportScreen from '../components/ReportScreen';
 import { I18nProvider } from '../i18n';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState, LogEntry, PointRecord } from '@scorekeeper/core';
 import { GameProvider } from '../state/GameContext';
-import type { GameState, LogEntry, PointRecord } from '../state/types';
 import { stubShareServer } from './shareServerStub';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-state';

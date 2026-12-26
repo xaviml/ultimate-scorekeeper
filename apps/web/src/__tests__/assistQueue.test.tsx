@@ -3,11 +3,11 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState } from '../state/gameReducer';
+import { createInitialState } from '@scorekeeper/core';
+import type { Action, GameState } from '@scorekeeper/core';
 import { useGameDispatch } from '../state/gameHooks';
 import { AssistanceBar } from '../components/AssistanceBar';
 import { SignalCard } from '../components/SignalCard';
-import type { Action, GameState } from '../state/types';
 
 /**
  * A call-out used to be overwritten the moment anything else happened — three seconds

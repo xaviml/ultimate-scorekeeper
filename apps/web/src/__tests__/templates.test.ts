@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defaultConfig } from '../state/gameReducer';
+import { defaultConfig } from '@scorekeeper/core';
 import {
   BEACH_TEMPLATE,
   GRASS_TEMPLATE,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutTrack } from '../components/possessionTrack';
-import type { TrackSegment } from '../state/pointStory';
+import type { TrackSegment } from '../state/pointsModel';
 
 const seg = (patch: Partial<TrackSegment>): TrackSegment => ({
   team: 'A',
