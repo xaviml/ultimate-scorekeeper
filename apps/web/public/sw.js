@@ -11,8 +11,13 @@
 // say) would silently eat the stamp and leave the cache name constant.
 const CACHE = 'scorekeeper-__CACHE_VERSION__';
 
+// The whistles are stored up front, not on first use like everything else: a
+// browser asks for audio in byte ranges, and the partial response (206) that
+// comes back is one the cache refuses to store.
+const PRECACHE = ['./', 'whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3'];
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
   self.skipWaiting();
 });
 
@@ -22,6 +27,27 @@ self.addEventListener('activate', (e) => {
   );
   self.clients.claim();
 });
+
+// Cuts the byte range a request asks for out of a whole cached file. Safari
+// refuses to play audio when a range request is answered with the full file.
+async function partial(range, res) {
+  const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(range) || [];
+  if (from === undefined) return res;
+  const file = await res.blob();
+  const start = Number(from);
+  const end = Math.min(to ? Number(to) : Infinity, file.size - 1);
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}` } });
+  }
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': res.headers.get('Content-Type') || '',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': `bytes ${start}-${end}/${file.size}`,
+    },
+  });
+}
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
@@ -51,22 +77,22 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  const range = e.request.headers.get('range');
   e.respondWith(
-    caches.match(e.request).then(
-      (hit) =>
-        hit ||
-        fetch(e.request).then((res) => {
-          // Same rule as navigation: never cache a failed response, or the
-          // cache-first rule would keep serving it instead of retrying the network.
-          // An opaque response (the fonts' stylesheet, another site's file asked
-          // for without CORS) hides its status and always reads as not ok, so it is
-          // let through: refusing it would lose the fonts offline.
-          if (res.ok || res.type === 'opaque') {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-          }
-          return res;
-        }),
-    ),
+    caches.match(e.request).then((hit) => {
+      if (hit) return range ? partial(range, hit) : hit;
+      return fetch(e.request).then((res) => {
+        // Same rule as navigation: never cache a failed response, or the
+        // cache-first rule would keep serving it instead of retrying the network.
+        // An opaque response (the fonts' stylesheet, another site's file asked
+        // for without CORS) hides its status and always reads as not ok, so it is
+        // let through: refusing it would lose the fonts offline.
+        if (res.ok || res.type === 'opaque') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        }
+        return res;
+      });
+    }),
   );
 });
