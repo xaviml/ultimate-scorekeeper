@@ -17,6 +17,15 @@ const team = (patch: Partial<Parameters<typeof saveTeam>[0]> = {}) => ({
 
 beforeEach(() => localStorage.clear());
 
+it('drops a corrupt team without losing the others', () => {
+  saveTeam(team());
+  const key = localStorage.key(0)!;
+  const good = JSON.parse(localStorage.getItem(key)!) as unknown[];
+  localStorage.setItem(key, JSON.stringify([null, { color: '#fff' }, ...good]));
+  saveTeam(team({ name: 'Foxes' }));
+  expect(loadSavedTeams().map((x) => x.name)).toEqual(['RAVENS', 'FOXES']);
+});
+
 describe('saveTeam', () => {
   it('upserts by trimmed, case-insensitive name', () => {
     saveTeam(team());

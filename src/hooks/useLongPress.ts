@@ -26,6 +26,11 @@ export function useLongPress(onTap: () => void, onLongPress: () => void, ms = 60
   const longFired = useRef(false);
 
   const start = useCallback(() => {
+    // Cancel a timer a previous press left running. Two fingers on the element
+    // fire two pointerdowns: without this the second overwrote timer.current
+    // and the first timer still fired onLongPress 600 ms later, after both
+    // fingers were up — the panel recorded the goal and then undid it by itself.
+    if (timer.current) clearTimeout(timer.current);
     longFired.current = false;
     timer.current = setTimeout(() => {
       longFired.current = true;

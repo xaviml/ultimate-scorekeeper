@@ -809,20 +809,26 @@ export function canDeleteLogEntry(state: GameState, entry: LogEntry): boolean {
 }
 
 /**
- * The point a goal log entry belongs to, or null. A goal appends one PointRecord
- * and one log row, and only the most recently scored goal can be undone (canUndo)
- * — but an undo that had something logged after it leaves the goal row in place
- * and appends a correction instead (see UNDO_GOAL), so the n-th goal row is not
- * simply the n-th point. Replaying the log the way UNDO_GOAL did it is: each
- * 'undo' drops the goal row most recently added to the list.
+ * The ids of the goal rows still standing, oldest first. A goal appends one
+ * PointRecord and one log row, and only the most recently scored goal can be undone
+ * (canUndo) — but an undo that had something logged after it leaves the goal row in
+ * place and appends a correction instead (see UNDO_GOAL), so the n-th goal row is not
+ * simply the n-th point. Replaying the log the way UNDO_GOAL did it — each 'undo'
+ * drops the goal row most recently added to the list — gives the rows that map
+ * one-to-one onto the live points.
  */
-function pointIndexForGoal(log: LogEntry[], id: number): number | null {
+function liveGoalIds(log: LogEntry[]): number[] {
   const live: number[] = [];
   for (const e of log) {
     if (e.type === 'goal') live.push(e.id);
     else if (e.type === 'undo') live.pop();
   }
-  const index = live.indexOf(id);
+  return live;
+}
+
+/** The point a goal log entry belongs to, or null. See `liveGoalIds`. */
+function pointIndexForGoal(log: LogEntry[], id: number): number | null {
+  const index = liveGoalIds(log).indexOf(id);
   return index === -1 ? null : index;
 }
 
@@ -1938,7 +1944,16 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // stoppage ran long enough to auto-stop the clock below.
       // dropLeaveEntry for the same reason SOTG_TOGGLE has it: a game left for the
       // report while a stoppage had already stopped the clock is resumed from here.
-      const s = log(dropLeaveEntry(state), 'stoppageResolved', pending.team, undefined, {
+      const back = dropLeaveEntry(state);
+      // Only leaving the game pauses silently over an open stoppage (END_GAME), and
+      // that pause wrote its own 'pauseStart', so it gets its 'pauseEnd' here.
+      const resumed =
+        pending.clockStopped && back.pauseSilent
+          ? log(back, 'pauseEnd', undefined, undefined, {
+              resolutionSeconds: back.pauseElapsedSeconds,
+            })
+          : back;
+      const s = log(resumed, 'stoppageResolved', pending.team, undefined, {
         stoppageKind: pending.kind,
         resolutionSeconds: pending.elapsedSeconds,
       });
@@ -1952,6 +1967,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           pendingStoppage: null,
           status: s.statusBeforePause ?? 'live',
           statusBeforePause: null,
+          pauseSilent: false,
           assist: 'resumed',
         };
       }
@@ -2115,6 +2131,14 @@ export function gameReducer(state: GameState, action: Action): GameState {
             ...t.turnoversCommitted,
             [attacking]: t.turnoversCommitted[attacking] + 1,
           },
+          // The disc changing hands opens a possession, exactly as an ordinary Turn
+          // does (see TURNOVER). Without this run the new possession has no
+          // denominator for the per-possession average, and undoing this turnover
+          // would drop whichever run came last — a real one, with passes in it —
+          // instead of the empty one this turnover should have opened.
+          passRuns: passesTracked(t.config)
+            ? [...t.passRuns, { team: other(attacking), passes: 0 }]
+            : t.passRuns,
           assist: `resolution_${action.resolution}`,
         };
       }
@@ -2299,7 +2323,21 @@ export function gameReducer(state: GameState, action: Action): GameState {
       if (state.status === 'finished') return { ...state, phase: 'report' };
       // canStoppage refuses while one is already open — including the pause a
       // prolonged stoppage brought on, which has stopped the clock already.
-      const s = canStoppage(state).ok ? pauseGame(state, { silent: true }) : state;
+      // A stoppage still open but short of that has stopped nothing yet, so it is
+      // paused here too, and `clockStopped` ties the two together: "Resume game"
+      // then un-pauses and resolves it in one tap, as after the two-minute rule.
+      // `pauseSilent` is what tells the two apart (see STOPPAGE_RESOLVED and the
+      // assistance bar), so nothing claims the stoppage ran past two minutes.
+      const open = state.pendingStoppage;
+      const s =
+        open !== null && !open.clockStopped
+          ? {
+              ...pauseGame(state, { silent: true }),
+              pendingStoppage: { ...open, clockStopped: true },
+            }
+          : canStoppage(state).ok
+            ? pauseGame(state, { silent: true })
+            : state;
       // Leaving a game that was already left — back to the dashboard for a look and
       // straight out again, the clock still stopped from the first time — is one
       // departure, and dropLeaveEntry only ever takes the last entry back.
@@ -2452,13 +2490,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
       if (!canSetLine(state).ok) return state;
       const ids = dedupeIds(action.playerIds);
       const lineName = action.lineName ?? null;
-      // Mid-point only once the disc is live AND somebody was already recorded for
-      // this point. Between points nobody has taken the field yet, so the registration
-      // simply *is* the line and replaces whatever was pencilled in — a player removed
-      // there never played and must not be recorded as having done so. A first
-      // registration made late (the volunteer catching up) lands here too, which is
-      // why it is not seven substitutions.
-      if (state.status !== 'live' || state.pointLine.length === 0) {
+      // Mid-point once the point is under way — the pull has been thrown, so
+      // pointStartSeconds is set — AND somebody was already recorded for it. This is
+      // deliberately not `status === 'live'` alone: an injury sub happens with the clock
+      // stopped, under a timeout, a stoppage or a pause, and that player still played
+      // part of the point. Between points (no pull thrown yet) nobody has taken the
+      // field, so the registration simply *is* the line and replaces whatever was
+      // pencilled in — a player removed there never played and must not be recorded as
+      // having done so. A first registration made late (the volunteer catching up)
+      // lands here too, which is why it is not seven substitutions.
+      const underway = state.status === 'live' || state.pointStartSeconds !== null;
+      if (!underway || state.pointLine.length === 0) {
         return {
           ...state,
           line: ids,
@@ -2517,12 +2559,18 @@ export function gameReducer(state: GameState, action: Action): GameState {
       const points = [...state.points];
       points[idx] = { ...lastPoint, ...attribution };
 
+      // The goal row belonging to this point. The n-th goal *row* is not the n-th
+      // point (an undo leaves its row in place and appends a correction), so the live
+      // rows are replayed and the one at this point's position is the row to attribute
+      // — the old backward scan for `team === action.team` could land on a row an undo
+      // had already taken back, leaving the real goal unattributed.
+      const goalId = liveGoalIds(state.log)[idx];
       let log = state.log;
-      for (let i = log.length - 1; i >= 0; i--) {
-        if (log[i].type === 'goal' && log[i].team === action.team) {
+      if (goalId !== undefined) {
+        const goalIndex = log.findIndex((e) => e.id === goalId);
+        if (goalIndex !== -1) {
           log = [...log];
-          log[i] = { ...log[i], ...attribution };
-          break;
+          log[goalIndex] = { ...log[goalIndex], ...attribution };
         }
       }
 

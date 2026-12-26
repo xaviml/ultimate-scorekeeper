@@ -113,5 +113,8 @@ describe('the shared-game address', () => {
     expect(parseRoute('#/s/k3J9xQ2aBc')).toEqual({ name: 'shared', linkId: 'k3J9xQ2aBc' });
     expect(routeHash({ name: 'shared', linkId: 'k3J9xQ2aBc' })).toBe('#/s/k3J9xQ2aBc');
     expect(parseRoute('#/s/')).toEqual({ name: 'setup' });
+    // A malformed escape is a bad address, not a crash.
+    expect(parseRoute('#/s/%')).toEqual({ name: 'setup' });
+    expect(parseRoute('#/history/%')).toEqual({ name: 'setup' });
   });
 });

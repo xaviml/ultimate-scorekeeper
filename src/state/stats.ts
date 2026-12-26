@@ -136,6 +136,46 @@ export interface PlayerStatLine {
 export type PlayerStatView = 'scoring' | 'playing' | 'possession';
 
 /**
+ * Which goal and turnover entries still stand after the log's two corrections,
+ * replayed exactly as `pointStory`'s `bucketLog` replays them so the player table
+ * and the point-by-point story can never disagree about what happened.
+ *
+ * An `undo` takes back the goal it follows — the most recent one, so goals are a
+ * stack — and re-opens that point, handing its turnovers back to the stretch of
+ * play still open. An `undoTurnover` takes back that open stretch's last turnover.
+ * Everything else in the log is a correction or a note; only the entries returned
+ * here are real enough to count, so an undone goal never leaves a phantom goal or
+ * assist on a player.
+ */
+function survivingGoalTurnoverEntries(log: LogEntry[]): {
+  goals: LogEntry[];
+  turnovers: LogEntry[];
+} {
+  const goals: LogEntry[] = [];
+  /** One group of turnovers per finished point, newest last — `undo` re-opens it. */
+  const closed: LogEntry[][] = [];
+  let open: LogEntry[] = [];
+
+  for (const e of log) {
+    if (e.type === 'goal') {
+      goals.push(e);
+      closed.push(open);
+      open = [];
+    } else if (e.type === 'undo') {
+      goals.pop();
+      const reopened = closed.pop();
+      if (reopened) open = [...reopened, ...open];
+    } else if (e.type === 'turnover') {
+      open = [...open, e];
+    } else if (e.type === 'undoTurnover') {
+      open = open.slice(0, -1);
+    }
+  }
+
+  return { goals, turnovers: [...closed.flat(), ...open] };
+}
+
+/**
  * One line per player who has scored or assisted at least once, across the
  * given teams, sorted by goals+assists descending (ties broken by goals, then
  * name, for a stable and readable order). Reads scorer/assist attribution off
@@ -217,20 +257,24 @@ export function playerStatLines(state: GameState, teams: TeamId[], t: TFunc): Pl
     cur[field] += 1;
     unnamed.set(team, cur);
   };
-  for (const e of state.log) {
-    if (e.type === 'goal' && e.team && teams.includes(e.team)) {
+  // Only the entries that survive the log's corrections — see the helper above.
+  const { goals, turnovers } = survivingGoalTurnoverEntries(state.log);
+  for (const e of goals) {
+    if (e.team && teams.includes(e.team)) {
       if (e.scorerId) acc(e.team, e.scorerId).goals += 1;
       else bumpUnnamed(e.team, 'goals');
       if (e.assistId) acc(e.team, e.assistId).assists += 1;
       else if (!e.callahan) bumpUnnamed(e.team, 'assists');
     }
-    // A turnover's team is the side that lost the disc, which is who `turnoverId`
-    // belongs to; `defenseId` is the player who forced it and therefore belongs to
-    // the *other* roster — one entry feeds a turn on one side and a D on the other.
-    // An unattributed half is counted for nobody, unlike an unattributed goal: a
-    // turnover the other team gave away is not a D for anyone here (their throw may
-    // simply have missed), so there is no figure the aggregate could honestly claim.
-    if (e.type === 'turnover' && e.team) {
+  }
+  // A turnover's team is the side that lost the disc, which is who `turnoverId`
+  // belongs to; `defenseId` is the player who forced it and therefore belongs to
+  // the *other* roster — one entry feeds a turn on one side and a D on the other.
+  // An unattributed half is counted for nobody, unlike an unattributed goal: a
+  // turnover the other team gave away is not a D for anyone here (their throw may
+  // simply have missed), so there is no figure the aggregate could honestly claim.
+  for (const e of turnovers) {
+    if (e.team) {
       const defending: TeamId = e.team === 'A' ? 'B' : 'A';
       if (e.turnoverId && teams.includes(e.team)) acc(e.team, e.turnoverId).turns += 1;
       if (e.defenseId && teams.includes(defending)) acc(defending, e.defenseId).defenses += 1;

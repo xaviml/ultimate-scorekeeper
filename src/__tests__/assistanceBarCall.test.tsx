@@ -112,4 +112,17 @@ describe('the ambient assistance line while a call is open', () => {
     expect(screen.getByText(/Injury stoppage/)).toBeInTheDocument();
     expect(screen.queryByText(/^Foul called\./)).toBeNull();
   });
+
+  it('only says a stoppage ran past two minutes when that is what stopped the clock', () => {
+    const state = createInitialState();
+    state.phase = 'game';
+    state.status = 'paused';
+    state.statusBeforePause = 'live';
+    state.pauseSilent = true; // left for the report with the stoppage still short
+    state.pendingStoppage = { kind: 'injury', team: 'A', elapsedSeconds: 10, clockStopped: true };
+    mountWith(state);
+
+    expect(screen.queryByText(/more than 2 minutes/)).toBeNull();
+    expect(screen.getByText(/Game paused\. Clock stopped/)).toBeInTheDocument();
+  });
 });

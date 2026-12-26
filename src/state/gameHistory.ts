@@ -31,10 +31,25 @@ export function loadGameHistory(): GameState[] {
     if (!raw) return [];
     const stored = JSON.parse(raw) as GameState[];
     if (!Array.isArray(stored)) return [];
-    // Revived one by one for the same reason the in-progress game is: a game filed
-    // by an older build predates whatever fields have been added since, and the
-    // report reads straight through them.
-    return sortNewestFirst(stored.map(reviveGameState));
+    // Revived one at a time for the same reason the in-progress game is: a game
+    // filed by an older build predates whatever fields have been added since, and
+    // the report reads straight through them. One at a time, and a game that cannot
+    // be revived is dropped on its own: reviving them all in a single `.map` would
+    // let one corrupt entry fail the whole load, and the next save would then write
+    // over an empty archive and erase every good game with it.
+    const games: GameState[] = [];
+    for (const entry of stored) {
+      try {
+        const game = reviveGameState(entry);
+        // Reads the log, so a game whose log is broken throws here, on its own,
+        // rather than in the sort below, where it would take the rest with it.
+        gameStartedAtMs(game);
+        if (Array.isArray(game.points)) games.push(game);
+      } catch {
+        /* one corrupt game is dropped; the rest of the archive survives */
+      }
+    }
+    return sortNewestFirst(games);
   } catch {
     return [];
   }

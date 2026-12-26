@@ -127,8 +127,11 @@ function statusKey(state: GameState): string {
     case 'paused':
       // A stoppage left open too long auto-stops the clock (see TICK in the
       // reducer) and takes priority here — it's a distinct reason from either a
-      // manual pause or an SOTG stoppage, so it gets its own wording.
-      if (state.pendingStoppage?.clockStopped) return 'now_stoppageClockStopped';
+      // manual pause or an SOTG stoppage, so it gets its own wording. Leaving the
+      // game stops the clock over an open stoppage of any length (END_GAME), and
+      // that pause is silent: it reads as the plain pause it is.
+      if (state.pendingStoppage?.clockStopped && !state.pauseSilent)
+        return 'now_stoppageClockStopped';
       // The generic pause button covers reasons (technical, weather, a prolonged
       // stoppage) that aren't spirit-related, so it gets its own, SOTG-free wording.
       return state.pauseSilent ? 'now_pauseManual' : 'now_paused';

@@ -483,7 +483,10 @@ export interface PendingStoppage {
    * counting even after `clockStopped` freezes `gameSeconds`.
    */
   elapsedSeconds: number;
-  /** True once two minutes elapsed unresolved and the game clock was auto-stopped. */
+  /**
+   * True once the game clock is stopped over this stoppage: after two minutes
+   * unresolved, or because the game was left for the report (END_GAME).
+   */
   clockStopped: boolean;
 }
 

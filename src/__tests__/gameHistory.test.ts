@@ -58,6 +58,20 @@ describe('the archive of past games', () => {
     expect(loadGameHistory().map(gameStartedAtMs)).toEqual([AUG_18_LATER, AUG_18, AUG_17]);
   });
 
+  // Each breaks a different step: the revive, the sort, the report.
+  it.each([null, {}, { log: null }, { log: [null] }, { points: null }])(
+    'drops a corrupt game (%j) without losing the others',
+    (broken) => {
+      const good = finished(AUG_18);
+      const bad =
+        broken && Object.keys(broken).length ? { ...finished(AUG_17), ...broken } : broken;
+      localStorage.setItem(HISTORY_KEY, JSON.stringify([bad, good]));
+      expect(loadGameHistory().map((g) => g.id)).toEqual([good.id]);
+      saveGameToHistory(finished(AUG_18_LATER));
+      expect(loadGameHistory()).toHaveLength(2);
+    },
+  );
+
   it('drops the oldest game past the limit, never the one just filed', () => {
     // Oldest first, so the last one written is also the newest.
     for (let i = 0; i <= HISTORY_LIMIT; i++) saveGameToHistory(finished(AUG_17 + i * 60_000));
