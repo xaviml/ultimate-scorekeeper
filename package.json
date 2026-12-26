@@ -56,5 +56,6 @@
     "*.{css,md,json}": [
       "prettier --write"
     ]
-  }
+  },
+  "packageManager": "pnpm@12.31.0"
 }

@@ -14,6 +14,18 @@ Works on any device with a browser, installs to the home screen, and keeps worki
 - **Post-game report**: final score, game stats and a full event history, ready to copy and share.
 - **Multiple languages**: available in English, Spanish and Catalan, matching the device's language automatically.
 
+## Development
+
+Needs Node.js 20 or later and [pnpm](https://pnpm.io/installation).
+
+```bash
+pnpm install
+pnpm dev      # dev server on http://localhost:5173
+pnpm test
+pnpm lint
+pnpm build    # production build in dist/
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

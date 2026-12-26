@@ -1,0 +1,4 @@
+# pnpm reads its settings from this file; the project is still a single package.
+# Dependencies may not run install scripts unless listed here.
+allowBuilds:
+  esbuild: true
