@@ -6,10 +6,10 @@
  * Playwright is not a dependency of this project — it is only needed to run this
  * script, so install it temporarily:
  *
- *   yarn add -D playwright && npx playwright install chromium
- *   yarn dev                                          # in another terminal
+ *   pnpm add -D playwright && pnpm exec playwright install chromium
+ *   pnpm dev                                          # in another terminal
  *   node scripts/stats-guide-screenshots.mjs          # GUIDE_BASE_URL to point elsewhere
- *   yarn remove playwright
+ *   pnpm remove playwright
  *
  * It drives a real, fully tracked game through the real UI — By player, one team
  * followed, turnovers, turnover players, goal players and line tracking all on —

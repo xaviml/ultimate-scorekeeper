@@ -69,7 +69,7 @@ and in the repository root, `.env.development.local` (ignored by git):
 VITE_SHARE_API_URL=http://localhost:8787
 ```
 
-then `yarn dev`. The share sheet itself needs HTTPS, so on `yarn dev` over the LAN
+then `pnpm dev`. The share sheet itself needs HTTPS, so on `pnpm dev` over the LAN
 only **Copy link** is offered; the deployed site shares.
 
 ## Looking after it
@@ -80,4 +80,4 @@ npx wrangler@4 kv key delete "game:<id>" --binding GAMES --remote  # take one do
 ```
 
 The tests live with the app's (`src/__tests__/shareWorker.test.ts`, and
-`shareGame.test.tsx`, which runs the app against this handler) and run with `yarn test`.
+`shareGame.test.tsx`, which runs the app against this handler) and run with `pnpm test`.
