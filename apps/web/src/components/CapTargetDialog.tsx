@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import { capTargetOptions } from '../state/gameReducer';
+import { capTargetOptions } from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import { Modal } from './Modal';
 import { primaryButton, secondaryButton } from './ui';

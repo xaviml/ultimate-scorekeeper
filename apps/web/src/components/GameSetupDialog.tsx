@@ -2,9 +2,13 @@ import type { ReactNode } from 'react';
 import type { TFunc } from '../i18n/useT';
 import { useT } from '../i18n/useT';
 import { useGame } from '../state/gameHooks';
-import { ratioForPoint, timeoutsConfigured } from '../state/gameReducer';
-import { expectedSplit, lineTrackingEnabled } from '../state/lines';
-import type { Division, EndCapRule, GameConfig, Gender, LogEntry, TeamId } from '../state/types';
+import {
+  expectedSplit,
+  lineTrackingEnabled,
+  ratioForPoint,
+  timeoutsConfigured,
+} from '@scorekeeper/core';
+import type { Division, EndCapRule, GameConfig, Gender, LogEntry, TeamId } from '@scorekeeper/core';
 import { useGameInfoDraft } from '../hooks/useGameInfoDraft';
 import { GameInfoFields, GameInfoSaveBar } from './GameInfoEditor';
 import { Modal } from './Modal';

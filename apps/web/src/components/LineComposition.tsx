@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import type { GenderSplit, LineComposition as Composition, LineIssue } from '../state/lines';
+import type { GenderSplit, LineComposition as Composition, LineIssue } from '@scorekeeper/core';
 
 /**
  * The counters over a line being picked: how many are on, and how the markings sit

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { canEditGameInfo } from '../state/gameReducer';
+import { canEditGameInfo } from '@scorekeeper/core';
+import type { GameConfig, SavedTeam, TeamId } from '@scorekeeper/core';
 import { renameTeam } from '../state/rosterStorage';
-import type { GameConfig, SavedTeam, TeamId } from '../state/types';
 
 const TEAMS: TeamId[] = ['A', 'B'];
 const normalize = (name: string) => name.trim().toLowerCase();

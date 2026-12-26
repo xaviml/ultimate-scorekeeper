@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadPersistedState } from '../state/persistence';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
-import type { GameState } from '../state/types';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-state';
 

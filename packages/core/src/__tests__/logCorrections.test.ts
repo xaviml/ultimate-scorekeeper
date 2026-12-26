@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../i18n/en';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
-import { pointStories } from '../state/pointStory';
-import { playerStatLines } from '../state/stats';
-import type { Action, GameConfig, GameState } from '../state/types';
+import { createInitialState, defaultConfig, gameReducer } from '../gameReducer';
+import { pointStories } from '../pointStory';
+import { playerStatLines } from '../stats';
+import type { Action, GameConfig, GameState } from '../types';
 
 /** What the log, the stats and the point records say once something was corrected. */
 const config: GameConfig = {
@@ -36,7 +35,6 @@ const live = () =>
     { type: 'BEGIN_PLAY' },
     { type: 'PULL_THROWN' },
   );
-const t = (key: keyof typeof en) => en[key] as string;
 
 const goalByAda: Action[] = [
   { type: 'GOAL', team: 'A' },
@@ -53,7 +51,7 @@ describe('an undone goal', () => {
     );
     expect(s.scores.A).toBe(0);
     expect(s.log.some((e) => e.type === 'goal')).toBe(true); // the visible-correction path
-    expect(playerStatLines(s, ['A'], t)).toEqual([]);
+    expect(playerStatLines(s, ['A'])).toEqual([]);
   });
 
   it('is never given the scorer of the goal that stands', () => {
@@ -68,7 +66,7 @@ describe('an undone goal', () => {
       { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a3', assistId: null },
     );
     expect(s.log.find((e) => e.id === undone)?.scorerId).toBeUndefined();
-    const cat = playerStatLines(s, ['A'], t).find((l) => l.playerId === 'a3');
+    const cat = playerStatLines(s, ['A']).find((l) => l.playerId === 'a3');
     expect(cat?.goals).toBe(1);
   });
 });
@@ -81,7 +79,7 @@ it('does not count an undone turnover against the player named on it', () => {
     { type: 'UNDO_TURNOVER' },
   );
   expect(s.log.some((e) => e.type === 'turnover')).toBe(true);
-  expect(playerStatLines(s, ['A'], t)).toEqual([]);
+  expect(playerStatLines(s, ['A'])).toEqual([]);
 });
 
 describe('a line changed mid-point with the clock or play stopped', () => {

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../i18n/en';
-import type { TFunc } from '../i18n/useT';
-import { createInitialState } from '../state/gameReducer';
-import { lineRotation, sortByRest, STRIP_POINTS } from '../state/rotation';
-import type { GameState, PlayerInfo, PointRecord, TeamId } from '../state/types';
-
-const t = ((key: keyof typeof en) => en[key]) as TFunc;
+import { createInitialState } from '../gameReducer';
+import { lineRotation, sortByRest, STRIP_POINTS } from '../rotation';
+import type { GameState, PlayerInfo, PointRecord, TeamId } from '../types';
 
 const roster: PlayerInfo[] = [
   { id: 'a', number: '1', name: 'Ann' },
@@ -59,7 +55,6 @@ describe('lineRotation', () => {
         point(['a', 'c'], 'B', 'B'), // D point lost
       ]),
       'A',
-      t,
     );
     expect(r.players.get('a')).toMatchObject({
       played: 4,
@@ -82,7 +77,6 @@ describe('lineRotation', () => {
     const r = lineRotation(
       game([point(['a'], 'A', 'A'), point(['b'], 'B', 'A'), point(null, 'A', 'B')]),
       'A',
-      t,
     );
     const strip = r.players.get('a')!.strip;
     expect(strip).toHaveLength(STRIP_POINTS);
@@ -93,7 +87,7 @@ describe('lineRotation', () => {
 
   it('keeps only the last points in the strip, scaled to the longest of them', () => {
     const points = Array.from({ length: 8 }, (_, i) => point(['a'], 'A', 'A', 30 + i * 10));
-    const r = lineRotation(game(points), 'A', t);
+    const r = lineRotation(game(points), 'A');
     expect(r.players.get('a')!.strip.every((m) => m?.kind === 'played')).toBe(true);
     expect(r.maxSeconds).toBe(100);
   });
@@ -107,7 +101,6 @@ describe('lineRotation', () => {
         point(['c'], 'A', 'B'),
       ]),
       'A',
-      t,
     );
     expect(r.players.get('a')!.rest).toBe(2);
     expect(r.players.get('b')!.rest).toBe(1);
@@ -122,14 +115,14 @@ describe('lineRotation', () => {
       status: 'live',
       pointLine: [{ playerId: 'b' }],
     });
-    const r = lineRotation(state, 'A', t, { inProgress: true });
+    const r = lineRotation(state, 'A', { inProgress: true });
     expect(r.players.get('b')!.strip[STRIP_POINTS - 1]).toEqual({ kind: 'pending' });
     expect(r.players.get('b')!.rest).toBe(0);
     expect(r.players.get('a')!.strip[STRIP_POINTS - 1]).toEqual({ kind: 'out' });
     expect(r.players.get('a')!.rest).toBe(1);
     // Not finished, so not a point played.
     expect(r.players.get('b')!.played).toBe(0);
-    expect(lineRotation(state, 'A', t).players.get('b')!.rest).toBeNull();
+    expect(lineRotation(state, 'A').players.get('b')!.rest).toBeNull();
   });
 
   it('keeps each predefined line’s record', () => {
@@ -140,14 +133,13 @@ describe('lineRotation', () => {
         point(['b'], 'A', 'B', 60, 'D1'),
       ]),
       'A',
-      t,
     );
     expect(r.savedLines.get('O1')).toEqual({ won: 1, played: 2 });
     expect(r.savedLines.get('D1')).toEqual({ won: 1, played: 1 });
   });
 
   it('reads turns and Ds off the log, and shows them only when someone is named', () => {
-    const quiet = lineRotation(game([]), 'A', t);
+    const quiet = lineRotation(game([]), 'A');
     expect(quiet.possession).toBe(false);
 
     const state = game([]);
@@ -171,7 +163,7 @@ describe('lineRotation', () => {
         defenseId: 'b',
       },
     ];
-    const r = lineRotation(state, 'A', t);
+    const r = lineRotation(state, 'A');
     expect(r.possession).toBe(true);
     expect(r.players.get('a')).toMatchObject({ turns: 1, defenses: 0 });
     expect(r.players.get('b')).toMatchObject({ turns: 0, defenses: 1 });
@@ -186,13 +178,13 @@ describe('sortByRest', () => {
       point(['c'], 'A', 'B'),
       point(['a'], 'A', 'B'),
     ]);
-    const r = lineRotation(state, 'A', t);
+    const r = lineRotation(state, 'A');
     // d never played; b rested 2; c rested 1; a just played.
     expect(sortByRest(roster, r).map((p) => p.id)).toEqual(['d', 'b', 'c', 'a']);
   });
 
   it('reads as the team sheet when nobody has rest to compare', () => {
-    const r = lineRotation(game([]), 'A', t);
+    const r = lineRotation(game([]), 'A');
     expect(sortByRest([...roster].reverse(), r).map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

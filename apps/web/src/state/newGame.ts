@@ -1,4 +1,4 @@
-import type { GameState } from './types';
+import type { GameState } from '@scorekeeper/core';
 
 /**
  * Whether "Start new game" has to ask first: only while a game is being played. One

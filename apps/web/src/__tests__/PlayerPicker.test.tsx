@@ -2,9 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { PlayerMultiPicker, PlayerPicker, PlayerSortToggle } from '../components/PlayerPicker';
-import { gridColumns } from '../state/lines';
+import { gridColumns } from '@scorekeeper/core';
+import type { PlayerInfo } from '@scorekeeper/core';
 import { PlayerRosterEditor } from '../components/PlayerRosterEditor';
-import type { PlayerInfo } from '../state/types';
 import { hold, tap } from './gestures';
 
 const players: PlayerInfo[] = [{ id: 'p1', number: '7', name: 'Alex' }];

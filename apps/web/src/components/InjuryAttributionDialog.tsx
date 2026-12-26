@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { rosterTeams } from '../state/gameReducer';
+import { playersOnField, rosterTeams } from '@scorekeeper/core';
+import type { StoppagePlayer, TeamId } from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { playersOnField } from '../state/lines';
-import type { StoppagePlayer, TeamId } from '../state/types';
 import { CheckField } from './CheckField';
 import { Modal } from './Modal';
 import { PlayerMultiPicker } from './PlayerPicker';

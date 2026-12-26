@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { teamEdge, teamOutline } from './ui';
-import { possessionTopShare } from '../state/stats';
-import type { PointRecord, TeamId } from '../state/types';
+import { possessionTopShare } from '@scorekeeper/core';
+import type { PointRecord, TeamId } from '@scorekeeper/core';
 
 /** Column geometry — shared with the score-label maths below. */
 const COL_W = 16;

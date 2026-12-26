@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch } from 'react';
 import type { Occurrence } from './assistOccurrence';
-import type { Action, GameState } from './types';
+import type { Action, GameState } from '@scorekeeper/core';
 
 export const StateCtx = createContext<GameState | null>(null);
 export const DispatchCtx = createContext<Dispatch<Action> | null>(null);

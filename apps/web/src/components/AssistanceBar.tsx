@@ -9,8 +9,8 @@ import {
   ratioPhrase,
   type AssistVars,
 } from '../state/assistOccurrence';
-import { capTargetOptions, isUniversePoint } from '../state/gameReducer';
-import type { GameState } from '../state/types';
+import { capTargetOptions, isUniversePoint } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 
 /**
  * The ambient "what is happening right now, and what do I do about it" line.

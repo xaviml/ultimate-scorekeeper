@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGameDispatch } from '../state/gameHooks';
-import type { LogEntry } from '../state/types';
+import type { LogEntry } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { inputClass, primaryButton, secondaryButton } from './ui';
 

@@ -5,8 +5,8 @@ import { useRoute } from '../hooks/useRoute';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { saveGameToHistory, loadGameHistory } from '../state/gameHistory';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
-import type { GameState, LogEntry } from '../state/types';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState, LogEntry } from '@scorekeeper/core';
 
 const GAME_KEY = 'ultimate-scorekeeper:game-state';
 

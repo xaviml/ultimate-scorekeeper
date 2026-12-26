@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultConfig } from '../state/gameReducer';
+import { defaultConfig } from '../gameReducer';
 import {
   benchPlayers,
   expectedSplit,
@@ -15,8 +15,8 @@ import {
   genderGroups,
   savedLineFrom,
   subIssues,
-} from '../state/lines';
-import type { GameConfig, LineConfig, PlayerInfo } from '../state/types';
+} from '../lines';
+import type { GameConfig, LineConfig, PlayerInfo } from '../types';
 
 /**
  * `size` is lifted out to `lineSize` — it is a field-format rule that rides the

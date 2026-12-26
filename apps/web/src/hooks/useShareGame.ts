@@ -43,7 +43,7 @@ import {
 } from '../state/shareApi';
 import { loadSharedLink, saveSharedLink, type SharedLink } from '../state/sharedLinks';
 import { encodeGamePayload, payloadFingerprint } from '../state/sharePayload';
-import type { GameState } from '../state/types';
+import type { GameState } from '@scorekeeper/core';
 import { useShareServer } from './useShareServer';
 
 export type ShareAction = 'share' | 'copy';

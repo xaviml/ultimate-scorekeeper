@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import { useGame } from '../state/gameHooks';
-import type { CallKind } from '../state/types';
+import type { CallKind } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { secondaryButton } from './ui';
 

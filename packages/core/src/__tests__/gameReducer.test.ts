@@ -16,6 +16,7 @@ import {
   createInitialState,
   defaultConfig,
   gameHasEnded,
+  gameLoser,
   gameReducer,
   halfTargetApplies,
   isUniversePoint,
@@ -32,9 +33,9 @@ import {
   statsTrackingEnabled,
   timeoutAvailability,
   timeoutsConfigured,
-} from '../state/gameReducer';
-import { currentWhistle } from '../state/whistleSignal';
-import type { Action, GameConfig, GameState } from '../state/types';
+} from '../gameReducer';
+import { currentWhistle } from '../whistleSignal';
+import type { Action, GameConfig, GameState } from '../types';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 
@@ -3559,4 +3560,17 @@ describe('editing the field and the teams mid-game', () => {
     expect(s.line).toEqual(['p1']);
     expect(s.config.lines).toEqual(config.lines);
   });
+});
+
+it('names the loser only once the scoreline finished the game', () => {
+  const state = createInitialState({ ...defaultConfig });
+  state.phase = 'report';
+  state.scores = { A: 15, B: 12 };
+  state.status = 'finished';
+  expect(gameLoser(state)).toBe('B');
+  state.status = 'paused';
+  expect(gameLoser(state)).toBeNull();
+  // With no win conditions, ending it from the menu is how such a game ends.
+  state.config.winConditionsEnabled = false;
+  expect(gameLoser(state)).toBe('B');
 });

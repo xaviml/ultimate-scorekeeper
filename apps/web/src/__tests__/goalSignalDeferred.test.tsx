@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState } from '../state/gameReducer';
+import { createInitialState } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
-import type { GameState } from '../state/types';
 import { tap } from './gestures';
 
 /** A live game with player tracking on, ready for team A to score. */

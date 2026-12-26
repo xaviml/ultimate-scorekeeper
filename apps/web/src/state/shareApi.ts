@@ -11,7 +11,7 @@
  */
 import { decodeGamePayload } from './sharePayload';
 import { reviveGameState } from './persistence';
-import type { GameState } from './types';
+import type { GameState } from '@scorekeeper/core';
 
 export function shareApiUrl(): string {
   return ((import.meta.env.VITE_SHARE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');

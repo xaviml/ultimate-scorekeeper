@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import type { PlayerInfo, TeamId } from '../state/types';
+import type { PlayerInfo, TeamId } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerMultiPicker, PlayerPicker, PlayerSortToggle } from './PlayerPicker';
 import { PlayerRosterEditor } from './PlayerRosterEditor';

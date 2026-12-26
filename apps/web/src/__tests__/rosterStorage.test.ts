@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deleteTeam, loadSavedTeams, saveTeam, saveTeamLines } from '../state/rosterStorage';
-import type { SavedLine } from '../state/types';
+import type { SavedLine } from '@scorekeeper/core';
 
 const line = (name: string, keys: string[]): SavedLine => ({
   id: name,

@@ -1,20 +1,21 @@
 import { useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { canSetLine, ratioForPoint } from '../state/gameReducer';
 import {
+  canSetLine,
   expectedSplit,
   lineComposition,
   lineIssues,
+  lineRotation,
+  ratioForPoint,
   resolveSavedLine,
   savedLineFrom,
-} from '../state/lines';
-import { lineRotation } from '../state/rotation';
+  uid,
+} from '@scorekeeper/core';
+import type { SavedLine, TeamId } from '@scorekeeper/core';
 import { saveTeamLines } from '../state/rosterStorage';
 import { loadLineRestSort, savePlayerSort, saveLineRestSort } from '../state/uiPreferences';
 import { usePlayerSort } from '../hooks/usePlayerSort';
-import { uid } from '../state/uid';
-import type { SavedLine, TeamId } from '../state/types';
 import { LineComposition } from './LineComposition';
 import { Modal } from './Modal';
 import { LineSheet, type LineSheetOrder } from './LineSheet';
@@ -108,7 +109,7 @@ export function LineDialog({ team, onClose }: { team: TeamId; onClose: () => voi
    * played is part of the picture — whoever is on now is not rested for the next one —
    * so it rides along as the strip's last, unfinished slot.
    */
-  const rotation = lineRotation(state, team, t, { inProgress: editingNext });
+  const rotation = lineRotation(state, team, { inProgress: editingNext });
   /**
    * Which column the point being picked makes the one to read: Hold when we receive,
    * Brk when we pull. The next point's side is unknown until this one is scored.

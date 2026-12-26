@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { playerLabel } from '../state/stats';
-import type { Gender, PlayerInfo } from '../state/types';
+import { playerLabel } from '@scorekeeper/core';
+import type { Gender, PlayerInfo } from '@scorekeeper/core';
 import { ConfirmRemovePlayerDialog } from './ConfirmRemovePlayerDialog';
 import { inputClass } from './ui';
 import { CrossIcon } from './icons';

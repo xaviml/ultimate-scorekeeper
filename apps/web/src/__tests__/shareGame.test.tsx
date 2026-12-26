@@ -6,10 +6,10 @@ import ReportScreen from '../components/ReportScreen';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { loadGameHistory } from '../state/gameHistory';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState, LogEntry } from '@scorekeeper/core';
 import { loadSharedLink, saveSharedLink } from '../state/sharedLinks';
 import { encodeGamePayload } from '../state/sharePayload';
-import type { GameState, LogEntry } from '../state/types';
 
 const GAME_KEY = 'ultimate-scorekeeper:game-state';
 const API = 'https://share.test';

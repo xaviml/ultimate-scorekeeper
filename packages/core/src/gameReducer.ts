@@ -1015,6 +1015,17 @@ export function gameHasEnded(state: GameState): boolean {
 }
 
 /**
+ * The team that lost, or null while there is nothing to point at: only a game that
+ * ended has a winner (`gameHasEnded` — the scoreline finished it, or a game with no
+ * win conditions was ended from the menu) — one left early, or read mid-game, may yet
+ * be played on.
+ */
+export function gameLoser(state: GameState): TeamId | null {
+  if (!gameHasEnded(state) || state.scores.A === state.scores.B) return null;
+  return state.scores.A < state.scores.B ? 'A' : 'B';
+}
+
+/**
  * The score that wins the game: the configured one, or what a time cap moved it to.
  * Infinite without win conditions, so no score ever reaches it, is ever one short of
  * it, or ties one below it — never stored, so it never has to survive JSON.

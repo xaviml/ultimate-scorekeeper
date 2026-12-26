@@ -1,6 +1,5 @@
-import { withTeamNameCase } from './teamName';
-import { createInitialState } from './gameReducer';
-import type { GameConfig, GameState } from './types';
+import { createInitialState, withTeamNameCase } from '@scorekeeper/core';
+import type { GameConfig, GameState } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-state';
 

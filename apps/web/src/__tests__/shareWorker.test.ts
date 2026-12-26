@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handle, TTL_SECONDS, type Env } from '../../../../worker/src/handler';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
 import { encodeGamePayload, MAX_PAYLOAD_CHARS } from '../state/sharePayload';
 
 /** KV, in memory, remembering the expiry each key was written with. */

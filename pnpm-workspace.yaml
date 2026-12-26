@@ -1,6 +1,7 @@
 # worker/ is not a package: it has no dependencies and deploys with npx wrangler.
 packages:
   - apps/*
+  - packages/*
 
 # Dependencies may not run install scripts unless listed here.
 allowBuilds:

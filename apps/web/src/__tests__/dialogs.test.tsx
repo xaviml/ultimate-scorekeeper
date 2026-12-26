@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
-import { createInitialState, defaultConfig } from '../state/gameReducer';
+import { createInitialState, defaultConfig } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import { AssistGoalDialog } from '../components/AssistGoalDialog';
 import { ConfirmEndGameDialog } from '../components/ConfirmEndGameDialog';
 import { GameLog } from '../components/GameLog';
@@ -16,7 +17,6 @@ import { CallDialog } from '../components/CallDialog';
 import { StoppageDialog } from '../components/StoppageDialog';
 import { TravelTeamDialog } from '../components/TravelTeamDialog';
 import { TurnoverDialog } from '../components/TurnoverDialog';
-import type { GameState } from '../state/types';
 
 function renderWithProviders(ui: ReactNode) {
   return render(

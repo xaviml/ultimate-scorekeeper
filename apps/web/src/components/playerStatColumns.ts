@@ -1,5 +1,5 @@
 import type { Dict } from '../i18n/useT';
-import type { PlayerStatLine, PlayerStatView } from '../state/stats';
+import type { PlayerStatLine, PlayerStatView } from '@scorekeeper/core';
 
 /**
  * The column sets behind the report's three player-stat views, and the formatting

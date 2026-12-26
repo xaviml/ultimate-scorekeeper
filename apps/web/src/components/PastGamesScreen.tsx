@@ -4,14 +4,14 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { PageHeader } from './PageHeader';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
-import { gameHasEnded } from '../state/gameReducer';
+import { gameHasEnded } from '@scorekeeper/core';
+import type { GameState, TeamId } from '@scorekeeper/core';
 import {
   deleteGameFromHistory,
   gameStartedAtMs,
   groupGamesByDate,
   loadGameHistory,
 } from '../state/gameHistory';
-import type { GameState, TeamId } from '../state/types';
 import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { CrossIcon, HistoryIcon } from './icons';
 import { SectionCard } from './SectionCard';

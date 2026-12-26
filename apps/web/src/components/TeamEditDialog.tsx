@@ -1,9 +1,8 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/useT';
 import type { DraftTeam } from '../state/teamsDraft';
-import { teamNameCase } from '../state/teamName';
-import type { Gender, PlayerInfo } from '../state/types';
-import { uid } from '../state/uid';
+import { teamNameCase, uid } from '@scorekeeper/core';
+import type { Gender, PlayerInfo } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerRosterEditor } from './PlayerRosterEditor';
 import { RosterImportDialog } from './RosterImportDialog';

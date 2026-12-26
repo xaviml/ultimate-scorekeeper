@@ -9,8 +9,8 @@ import {
   defaultConfig,
   gameReducer,
   logEditKind,
-} from '../state/gameReducer';
-import type { Action, GameConfig, GameState, LogEntry } from '../state/types';
+} from '@scorekeeper/core';
+import type { Action, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 

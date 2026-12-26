@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, defaultConfig, gameReducer } from '../state/gameReducer';
-import { currentWhistle } from '../state/whistleSignal';
-import type { Action, GameConfig, GameState } from '../state/types';
+import { createInitialState, defaultConfig, gameReducer } from '../gameReducer';
+import { currentWhistle } from '../whistleSignal';
+import type { Action, GameConfig, GameState } from '../types';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 function run(state: GameState, ...actions: Action[]): GameState {

@@ -678,7 +678,7 @@ export const ca: typeof en = {
   colDefensesFull:
     "Pèrdues forçades per aquest jugador: blocatges i marcatges que han esgotat l'stall",
   reportFooterCredit: 'Aquest partit es va registrar amb:',
-  // "Point by point" in the report — see state/pointStory.ts.
+  // "Point by point" in the report — see state/pointsModel.ts.
   pointsTitle: 'Punt a punt',
   pointsColLine: 'Línia',
   pointsColOHeld: 'Holds (O)',

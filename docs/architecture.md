@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. Only the workspace with `apps/web` exists so far: today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. Only the workspace with `apps/web` and `packages/core` exists so far: today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -59,7 +59,7 @@ ultimate-scorekeeper/
 └─ pnpm-workspace.yaml
 ```
 
-`core` depends on nothing. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
+`core` depends on nothing. It returns data, never text: wording and translations belong to the app that shows them. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
 
 ## A game is a list of events
 

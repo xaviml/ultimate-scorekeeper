@@ -1,4 +1,3 @@
-import { playerKey } from './rosterImport';
 import type { Gender, GameConfig, LinePlayer, PlayerInfo, SavedLine, TeamId } from './types';
 
 /**
@@ -12,6 +11,16 @@ import type { Gender, GameConfig, LinePlayer, PlayerInfo, SavedLine, TeamId } fr
  * team cannot always keep the ratio, and an app that insisted would simply be
  * holding data it doesn't have.
  */
+
+/**
+ * The identity of a player as a human typed them: trimmed, case-folded number and
+ * name. It is the import's duplicate rule (and the roster editor's), and it is also
+ * how a saved line refers to its players — ids are re-minted per game, these are
+ * not. Shared so the two can never disagree about whether two rows are the same
+ * person.
+ */
+export const playerKey = (p: { number: string; name: string }) =>
+  `${p.number.trim().toLowerCase()}|${p.name.trim().toLowerCase()}`;
 
 /**
  * The single gate for the whole feature. Line tracking only exists where exactly

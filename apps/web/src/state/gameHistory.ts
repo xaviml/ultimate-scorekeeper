@@ -1,5 +1,5 @@
 import { reviveGameState } from './persistence';
-import type { GameState } from './types';
+import type { GameState } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-history';
 

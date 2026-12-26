@@ -731,7 +731,7 @@ export const en = {
   colDefenses: 'D',
   colDefensesFull: 'Turnovers this player forced — blocks, and marks that ran the stall out',
   reportFooterCredit: 'This game was tracked with:',
-  // "Point by point" in the report — see state/pointStory.ts.
+  // "Point by point" in the report — see state/pointsModel.ts.
   pointsTitle: 'Point by point',
   pointsColLine: 'Line',
   pointsColOHeld: 'O held',

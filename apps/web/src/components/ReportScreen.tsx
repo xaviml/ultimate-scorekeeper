@@ -2,21 +2,20 @@ import { Fragment, useMemo, useState } from 'react';
 import { useShareGame, type ShareAction, type ShareStatus } from '../hooks/useShareGame';
 import { useT, type TFunc } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { turnoverPlayersTracked } from '../state/gameReducer';
-import { lineTrackingEnabled } from '../state/lines';
-import { copyText } from '../state/clipboard';
 import {
-  APP_URL,
   gameLoser,
-  playerStatsTeams,
-  reportMeta,
-  teamStatRows,
-} from '../state/reportCard';
-import { pointsModel, pointsTextLines } from '../state/pointStory';
-import { formatClock, playerStatLines, sortPlayerStatLines, teamStats } from '../state/stats';
+  lineTrackingEnabled,
+  playerStatLines,
+  sortPlayerStatLines,
+  teamStats,
+  turnoverPlayersTracked,
+} from '@scorekeeper/core';
+import type { PlayerStatView, TeamId } from '@scorekeeper/core';
+import { formatClock } from '../state/durationFormat';
+import { pointsModel, pointsTextLines } from '../state/pointsModel';
+import { copyText } from '../state/clipboard';
+import { APP_URL, playerStatsTeams, reportMeta, teamStatRows } from '../state/reportCard';
 import { playerStatColumns, statCellText } from './playerStatColumns';
-import type { PlayerStatView } from '../state/stats';
-import type { TeamId } from '../state/types';
 import { FullLogDialog } from './FullLogDialog';
 import { CopyIcon, FoldIcon, LinkIcon, LogIcon, PlayersIcon, StatsIcon, UnfoldIcon } from './icons';
 import { PageHeader } from './PageHeader';
@@ -99,7 +98,7 @@ export default function ReportScreen({
   // A game following one team has player detail for that side only; following both
   // gets a filter to page through them on a small screen.
   const showTeamFilter = playerStatTeams.length > 1;
-  const playerLines = playerStatLines(state, playerStatTeams, t);
+  const playerLines = playerStatLines(state, playerStatTeams, t('unassignedPlayers'));
   // Playing is read off `PointRecord.line`, so it needs line tracking. Possession
   // is read off the log's turnoverId/defenseId, so it needs only "Ask who turned
   // it over" — line tracking is not a gate for it at all. The config flag is the
@@ -112,7 +111,7 @@ export default function ReportScreen({
   const availableViews = (['scoring', 'playing', 'possession'] as const).filter((v) =>
     v === 'playing' ? showPlayingView : v === 'possession' ? showPossessionView : true,
   );
-  // Point by point, one model for the screen (see state/pointStory.ts).
+  // Point by point, one model for the screen (see state/pointsModel.ts).
   const points = useMemo(() => pointsModel(state, t), [state, t]);
   // Possession drops the aggregate row: it has no figure to state there (see
   // `playerStatLines`), and a "not recorded" line of zeroes would read as a claim.
@@ -127,7 +126,7 @@ export default function ReportScreen({
   const pointNumbers = points.rows.flatMap((r) => (r.kind === 'point' ? [r.number] : []));
   const allPointsOpen = pointNumbers.length > 0 && pointNumbers.every((n) => openPoints.has(n));
 
-  // The line over the score and who lost (state/reportCard.ts).
+  // The line over the score (state/reportCard.ts) and who lost.
   const meta = reportMeta(state, t);
   const loser = gameLoser(state);
 

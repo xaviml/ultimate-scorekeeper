@@ -6,8 +6,8 @@ import {
   logEditAllowsNoTeam,
   logEditKind,
   playerTrackingFor,
-} from '../state/gameReducer';
-import type { CallResolution, LogEdit, LogEntry, TeamId } from '../state/types';
+} from '@scorekeeper/core';
+import type { CallResolution, LogEdit, LogEntry, TeamId } from '@scorekeeper/core';
 import { GoalPlayersDialog } from './AssistGoalDialog';
 import { InjuryAttributionDialog } from './InjuryAttributionDialog';
 import { Modal } from './Modal';

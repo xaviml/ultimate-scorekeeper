@@ -26,7 +26,7 @@ pnpm lint
 pnpm build    # production build in apps/web/dist/
 ```
 
-The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web) and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
+The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web), the game rules and the report calculation in [`packages/core`](packages/core), and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
 
 ## Contributing
 

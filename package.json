@@ -6,12 +6,12 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "pnpm --filter web dev",
-    "build": "pnpm --filter web build",
+    "build": "pnpm --filter @scorekeeper/core typecheck && pnpm --filter web build",
     "preview": "pnpm --filter web preview",
-    "test": "pnpm --filter web test",
-    "test:watch": "pnpm --filter web test:watch",
-    "lint": "eslint apps/web/src --ext .ts,.tsx",
-    "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\"",
+    "test": "pnpm -r test",
+    "test:watch": "pnpm -r --parallel test:watch",
+    "lint": "eslint apps/web/src packages/core/src --ext .ts,.tsx",
+    "format": "prettier --write \"{apps/web,packages/core}/src/**/*.{ts,tsx,css}\"",
     "prepare": "husky"
   },
   "devDependencies": {

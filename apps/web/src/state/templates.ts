@@ -1,4 +1,4 @@
-import type { GameConfig, SavedTemplate, TemplateSettings } from './types';
+import type { GameConfig, SavedTemplate, TemplateSettings } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:saved-templates';
 

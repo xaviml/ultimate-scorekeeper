@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { lineComposition, resolveSavedLine, savedLineFrom } from '../state/lines';
-import { uid } from '../state/uid';
-import type { PlayerInfo, SavedLine } from '../state/types';
+import { lineComposition, resolveSavedLine, savedLineFrom, uid } from '@scorekeeper/core';
+import type { PlayerInfo, SavedLine } from '@scorekeeper/core';
 import { LineComposition } from './LineComposition';
 import { Modal } from './Modal';
 import { PlayerMultiPicker, PlayerSortToggle } from './PlayerPicker';

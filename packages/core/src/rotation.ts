@@ -1,4 +1,3 @@
-import type { TFunc } from '../i18n/useT';
 import { turnoverPlayersTracked } from './gameReducer';
 import { sortPlayers } from './lines';
 import { playerStatLines } from './stats';
@@ -69,11 +68,10 @@ export interface LineRotation {
 export function lineRotation(
   state: GameState,
   team: TeamId,
-  t: TFunc,
   { inProgress = false }: { inProgress?: boolean } = {},
 ): LineRotation {
   const totals = new Map(
-    playerStatLines(state, [team], t)
+    playerStatLines(state, [team])
       .filter((l) => l.playerId)
       .map((l) => [l.playerId, l]),
   );

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame } from '../state/gameHooks';
-import { passesFor, passesTracked, turnoversTracked } from '../state/gameReducer';
-import { formatClock, teamStats } from '../state/stats';
-import type { GameState, TeamId } from '../state/types';
+import { passesFor, passesTracked, teamStats, turnoversTracked } from '@scorekeeper/core';
+import type { GameState, TeamId } from '@scorekeeper/core';
+import { formatClock } from '../state/durationFormat';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { PossessionLedger } from './PossessionLedger';
 import { PointPace } from './PointPace';

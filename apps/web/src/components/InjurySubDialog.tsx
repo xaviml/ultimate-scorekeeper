@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { benchPlayers, lineComposition, replacementsFor, subIssues } from '../state/lines';
-import { playerLabel } from '../state/stats';
-import type { GameConfig, PlayerInfo } from '../state/types';
+import {
+  benchPlayers,
+  lineComposition,
+  playerLabel,
+  replacementsFor,
+  subIssues,
+} from '@scorekeeper/core';
+import type { GameConfig, PlayerInfo } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerMultiPicker, PlayerSortToggle } from './PlayerPicker';
 import { primaryButton, secondaryButton } from './ui';

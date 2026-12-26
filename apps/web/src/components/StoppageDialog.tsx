@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { canWaterBreak, statsTrackingEnabled } from '../state/gameReducer';
-import { lineTeam } from '../state/lines';
-import type { PlayerInfo, StoppageKind, TeamId } from '../state/types';
+import { canWaterBreak, lineTeam, statsTrackingEnabled } from '@scorekeeper/core';
+import type { PlayerInfo, StoppageKind, TeamId } from '@scorekeeper/core';
 import { InjuryAttributionDialog } from './InjuryAttributionDialog';
 import { InjurySubDialog } from './InjurySubDialog';
 import { Modal } from './Modal';

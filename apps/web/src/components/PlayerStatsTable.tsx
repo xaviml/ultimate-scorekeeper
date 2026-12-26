@@ -1,6 +1,6 @@
 import type { TFunc } from '../i18n/useT';
 import { teamOutline } from './ui';
-import type { PlayerStatLine } from '../state/stats';
+import type { PlayerStatLine } from '@scorekeeper/core';
 import { type PlayerStatColumn, statCellText } from './playerStatColumns';
 
 /**

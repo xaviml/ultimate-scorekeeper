@@ -1,11 +1,11 @@
 import {
+  currentWhistle,
   isUniversePoint,
   ratioBlockPosition,
   secondHalfPuller,
   secondHalfPullSide,
-} from './gameReducer';
-import { currentWhistle } from './whistleSignal';
-import type { GameState } from './types';
+} from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 
 /**
  * What the assistance bar and the signal card show, and in what order.

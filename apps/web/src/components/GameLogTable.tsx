@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { canDeleteLogEntry, logEditKind } from '../state/gameReducer';
-import { logRow } from '../state/stats';
+import { canDeleteLogEntry, logEditKind } from '@scorekeeper/core';
+import { logRow } from '../state/logText';
 import { BinIcon, PencilIcon } from './icons';
 import { LogEditDialog } from './LogEditDialog';
 

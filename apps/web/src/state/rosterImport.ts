@@ -1,5 +1,5 @@
-import type { Gender, PlayerInfo } from './types';
-import { uid } from './uid';
+import { playerKey, uid } from '@scorekeeper/core';
+import type { Gender, PlayerInfo } from '@scorekeeper/core';
 
 /**
  * Reading a roster somebody else already wrote down.
@@ -155,18 +155,6 @@ function isHeaderLine(line: string): boolean {
 }
 
 /**
- * The identity of a player as a human typed them: trimmed, case-folded number and
- * name. It is the import's duplicate rule (and the roster editor's), and it is also
- * how a saved line refers to its players — ids are re-minted per game, these are
- * not. Shared so the two can never disagree about whether two rows are the same
- * person.
- */
-export const playerKey = (p: { number: string; name: string }) =>
-  `${p.number.trim().toLowerCase()}|${p.name.trim().toLowerCase()}`;
-
-const dedupeKey = playerKey;
-
-/**
  * Reads a pasted or uploaded roster: one player per line, as a number and a
  * name, a name on its own, or a number on its own — each optionally followed by an
  * MMP/FMP marking.
@@ -200,7 +188,7 @@ export function parseRoster(text: string): RosterParse {
 function dedupe(parse: RosterParse): RosterParse {
   const seen = new Set<string>();
   const players = parse.players.filter((p) => {
-    const key = dedupeKey(p);
+    const key = playerKey(p);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -238,10 +226,10 @@ export function applyImport(
   replace: boolean,
 ): ImportResult {
   const base = replace ? [] : existing;
-  const seen = new Set(base.map(dedupeKey));
+  const seen = new Set(base.map(playerKey));
   const added: PlayerInfo[] = [];
   for (const p of parsed) {
-    const key = dedupeKey(p);
+    const key = playerKey(p);
     if (seen.has(key)) continue;
     seen.add(key);
     // The marking rides along, but it is not part of the identity: the same person

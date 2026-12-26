@@ -8,7 +8,7 @@ import {
   type Occurrence,
   type OccurrenceKeys,
 } from '../state/assistOccurrence';
-import type { GameState } from '../state/types';
+import type { GameState } from '@scorekeeper/core';
 
 /**
  * The one message on screen right now, and the short queue behind it.

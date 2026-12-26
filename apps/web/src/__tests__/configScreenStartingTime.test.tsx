@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
-import { defaultConfig } from '../state/gameReducer';
+import { defaultConfig } from '@scorekeeper/core';
 import { GameProvider } from '../state/GameContext';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import ConfigScreen from '../components/ConfigScreen';

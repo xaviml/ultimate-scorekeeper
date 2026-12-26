@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/useT';
-import { teamNameCase } from '../state/teamName';
-import type { SavedTeam } from '../state/types';
+import { teamNameCase } from '@scorekeeper/core';
+import type { SavedTeam } from '@scorekeeper/core';
 import { ConfirmDeleteTeamDialog } from './ConfirmDeleteTeamDialog';
 import { CrossIcon } from './icons';
 import { inputClass, teamOutline } from './ui';

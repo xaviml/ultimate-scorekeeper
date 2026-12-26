@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
-import { createInitialState, gameReducer } from './gameReducer';
+import { createInitialState, currentWhistle, gameReducer, lineTeam } from '@scorekeeper/core';
 import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx } from './gameHooks';
 import { useAssistQueue } from '../hooks/useAssistQueue';
 import { whistle } from '../audio/whistle';
 import { loadSoundEnabled } from './uiPreferences';
-import { currentWhistle } from './whistleSignal';
 import { loadPersistedState, persistState } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
-import { lineTeam } from './lines';
 import { saveTeam } from './rosterStorage';
 
 export function GameProvider({ children }: { children: ReactNode }) {

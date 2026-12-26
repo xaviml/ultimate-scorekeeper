@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n/useT';
-import { defaultConfig } from '../state/gameReducer';
+import { defaultConfig, teamNameCase, uid } from '@scorekeeper/core';
+import type { SavedTeam } from '@scorekeeper/core';
 import { copyText } from '../state/clipboard';
 import { loadTeamsYaml, teamsYamlLoaded } from '../state/loadTeamsYaml';
 import { loadSavedTeams, normalizeTeamName, replaceSavedTeams } from '../state/rosterStorage';
@@ -17,9 +18,6 @@ import {
   type TeamsDraft,
   type TeamsView,
 } from '../state/teamsDraft';
-import { teamNameCase } from '../state/teamName';
-import type { SavedTeam } from '../state/types';
-import { uid } from '../state/uid';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { ChevronRightIcon, CopyIcon, CrossIcon, PlusIcon, ShirtIcon } from './icons';
 import { Modal } from './Modal';
