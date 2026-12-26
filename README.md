@@ -16,4 +16,14 @@ Works on any device with a browser, installs to the home screen, and keeps worki
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Copyright (C) 2026 Xavi Moreno.
+
+Ultimate Scorekeeper is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version (`AGPL-3.0-or-later`). It comes without any warranty.
+
+If you modify it and let others use it over a network, you must offer those users the source code of your modified version.
+
+Versions published under the MIT license before this change remain available under MIT.
