@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handle, type Env } from '../../worker/src/handler';
+import { handle, type Env } from '../../../../worker/src/handler';
 import App from '../App';
 import ReportScreen from '../components/ReportScreen';
 import { I18nProvider } from '../i18n';

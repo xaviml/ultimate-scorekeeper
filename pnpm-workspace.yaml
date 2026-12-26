@@ -1,4 +1,7 @@
-# pnpm reads its settings from this file; the project is still a single package.
+# worker/ is not a package: it has no dependencies and deploys with npx wrangler.
+packages:
+  - apps/*
+
 # Dependencies may not run install scripts unless listed here.
 allowBuilds:
   esbuild: true

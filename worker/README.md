@@ -45,8 +45,8 @@ npx wrangler@4 kv namespace create GAMES
 npx wrangler@4 deploy
 ```
 
-4. Tell the app where the server is: create `.env.production` in the **repository
-   root** (it is committed — the address is public anyway):
+4. Tell the app where the server is: create `.env.production` in **`apps/web`**
+   (it is committed — the address is public anyway):
 
    ```
    VITE_SHARE_API_URL=https://ultimate-scorekeeper-share.<your-subdomain>.workers.dev
@@ -55,7 +55,7 @@ npx wrangler@4 deploy
    The next deploy of the app offers sharing.
 
 Redeploy the Worker (`npx wrangler@4 deploy`) whenever anything in `src/` or
-`../src/state/sharePayload.ts` changes — the payload format is shared with the app.
+`../apps/web/src/state/sharePayload.ts` changes — the payload format is shared with the app.
 
 ## Running it locally
 
@@ -63,7 +63,7 @@ Redeploy the Worker (`npx wrangler@4 deploy`) whenever anything in `src/` or
 cd worker && npx wrangler@4 dev          # serves on http://localhost:8787, with a local store
 ```
 
-and in the repository root, `.env.development.local` (ignored by git):
+and in `apps/web`, `.env.development.local` (ignored by git):
 
 ```
 VITE_SHARE_API_URL=http://localhost:8787
@@ -79,5 +79,5 @@ npx wrangler@4 kv key list --binding GAMES --remote             # every shared g
 npx wrangler@4 kv key delete "game:<id>" --binding GAMES --remote  # take one down by hand
 ```
 
-The tests live with the app's (`src/__tests__/shareWorker.test.ts`, and
+The tests live with the app's (`apps/web/src/__tests__/shareWorker.test.ts`, and
 `shareGame.test.tsx`, which runs the app against this handler) and run with `pnpm test`.

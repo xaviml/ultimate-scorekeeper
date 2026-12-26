@@ -7,7 +7,7 @@
  * re-triggering one element on a timer drops blasts on Safari (see whistle.ts).
  *
  * ffmpeg is not a dependency of this project — it is only needed to run this
- * script:
+ * script (from apps/web):
  *
  *   node scripts/whistle-audio.mjs scripts/whistle-source.mp3
  *

@@ -23,8 +23,10 @@ pnpm install
 pnpm dev      # dev server on http://localhost:5173
 pnpm test
 pnpm lint
-pnpm build    # production build in dist/
+pnpm build    # production build in apps/web/dist/
 ```
+
+The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web) and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
 
 ## Contributing
 

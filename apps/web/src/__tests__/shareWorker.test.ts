@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { handle, TTL_SECONDS, type Env } from '../../worker/src/handler';
+import { handle, TTL_SECONDS, type Env } from '../../../../worker/src/handler';
 import { createInitialState, defaultConfig } from '../state/gameReducer';
 import { encodeGamePayload, MAX_PAYLOAD_CHARS } from '../state/sharePayload';
 
