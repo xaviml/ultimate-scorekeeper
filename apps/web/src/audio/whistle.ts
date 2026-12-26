@@ -15,11 +15,9 @@ const SRC: Record<1 | 2 | 3, string> = {
   3: `${import.meta.env.BASE_URL}whistle3.mp3`,
 };
 
-// Built eagerly, all three, with preload="auto". The service worker only
-// pre-caches the app shell and picks up everything else on first fetch, so an
-// element created lazily would mean the first triple whistle of an offline game
-// is the one that has to go to the network. Fetching all three at startup puts
-// them in the cache before they are ever needed.
+// Built eagerly, all three, with preload="auto", so a whistle sounds the moment it
+// is due instead of loading first. Offline they come from the service worker, which
+// stores these three files by name when it installs (PRECACHE in public/sw.js).
 const els = new Map<1 | 2 | 3, HTMLAudioElement>();
 for (const times of [1, 2, 3] as const) {
   const el = new Audio(SRC[times]);
