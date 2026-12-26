@@ -3,7 +3,7 @@
  * and prints the marker coordinates that go with them.
  *
  * Playwright is not a dependency of this project — it is only needed to run this
- * script, so install it temporarily:
+ * script, so install it temporarily (from apps/web):
  *
  *   pnpm add -D playwright && pnpm exec playwright install chromium
  *   pnpm dev                                    # in another terminal

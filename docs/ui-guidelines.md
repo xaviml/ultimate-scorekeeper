@@ -174,7 +174,7 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
 1. **Look first.** Take Playwright screenshots of the current screen at 360 × 740 and 360 × 640, in light and dark, landscape where it applies, and in Spanish or Catalan for anything with text.
 2. **Propose, then build.** For a redesign, list numbered suggestions with the reason for each, and let the user pick. Build only what was picked.
 3. **Screenshot again after the change** and look at the screenshots before reporting. Measure text that has to fit.
-4. **Tests find things by role and visible label**, through the helpers in `src/__tests__/configFields.ts` (`choose`, `chosen`, `track`, `openRules`). Expose state as `data-*` attributes rather than asserting class names, except where the class _is_ the contract (for example the bar's fixed height).
+4. **Tests find things by role and visible label**, through the helpers in `apps/web/src/__tests__/configFields.ts` (`choose`, `chosen`, `track`, `openRules`). Expose state as `data-*` attributes rather than asserting class names, except where the class _is_ the contract (for example the bar's fixed height).
 5. **Update CLAUDE.md and this file** when a rule is added or overturned.
 
 ## 11. Tried and turned down

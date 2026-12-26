@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. None of it is built yet: today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. Only the workspace with `apps/web` exists so far: today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -47,7 +47,7 @@ Because the server keeps no data, it can be replaced or multiplied at any time. 
 ```
 ultimate-scorekeeper/
 ├─ apps/
-│  ├─ web/          the PWA (today's src/)
+│  ├─ web/          the PWA (today's app)
 │  └─ server/       Hono API, login and live updates
 ├─ packages/
 │  ├─ core/         rules, events, report calculation; no React, no server

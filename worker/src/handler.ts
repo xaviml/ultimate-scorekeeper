@@ -19,7 +19,7 @@
  * has to be generous — phones on mobile data and venue wifi share addresses). Every
  * game expires two years after its last update.
  */
-import { decodeGamePayload, MAX_PAYLOAD_CHARS } from '../../src/state/sharePayload';
+import { decodeGamePayload, MAX_PAYLOAD_CHARS } from '../../apps/web/src/state/sharePayload';
 
 /** The slice of the KV binding this Worker uses. */
 export interface GameStore {

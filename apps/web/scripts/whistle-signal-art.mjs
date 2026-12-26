@@ -12,7 +12,7 @@
  * block is not.
  *
  * ImageMagick is not a dependency of this project — it is only needed to run this
- * script:
+ * script (from apps/web):
  *
  *   node scripts/whistle-signal-art.mjs
  *

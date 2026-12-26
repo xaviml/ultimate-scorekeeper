@@ -29,6 +29,6 @@ const dirty = !process.env.CI && git('git status --porcelain', '') !== '';
 
 // `-dev` so a screenshot off `pnpm dev` is never mistaken for a deployed build.
 // Beware that this module runs *inside* Vite's config load, while Vite's own
-// temporary `vite.config.ts.timestamp-*.mjs` sits in the project root — which
+// temporary `vite.config.ts.timestamp-*.mjs` sits in apps/web — which
 // is why that pattern is gitignored; without it every build counted as dirty.
 export const appVersion = `${date}+${sha}${dirty ? '-dev' : ''}`;
