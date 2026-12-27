@@ -11,7 +11,11 @@
 
 {$DOMAIN} {
 	encode
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:3000 {
+		# The visitor, not Cloudflare: the server limits by address how often
+		# someone can try to sign in.
+		header_up X-Forwarded-For {header.CF-Connecting-IP}
+	}
 
 	# Only /assets has names that change with every version. Cloudflare would
 	# tell browsers to keep the other files for four hours, and phones would

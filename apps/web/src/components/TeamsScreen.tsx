@@ -27,6 +27,7 @@ import { Segmented } from './Segmented';
 import { TeamEditDialog } from './TeamEditDialog';
 import {
   dangerButton,
+  errorText,
   fieldLabel,
   hintText,
   inputClass,
@@ -35,8 +36,6 @@ import {
   secondaryButtonOnPitch,
   teamOutline,
 } from './ui';
-
-const errorText = 'text-xs leading-snug text-signal';
 
 /** The colours a new team starts with, alternating so two new teams are told apart. */
 const NEW_TEAM_COLORS = [defaultConfig.teams.A.color, defaultConfig.teams.B.color];

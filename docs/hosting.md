@@ -76,6 +76,40 @@ The first merge to `main` after that deploys the app. If the server is refused t
 curl https://ulti-scorekeeper.app/health    # {"status":"ok"}
 ```
 
+### Organizers' sign-in
+
+Everything works without this except signing in. Add to `/opt/ultiscorekeeper/.env`, and then run `docker compose up -d` next to it:
+
+```
+AUTH_SECRET=<openssl rand -base64 32>
+SMTP_HOST=<the provider's server>
+SMTP_PORT=587
+SMTP_USER=<user>
+SMTP_PASSWORD=<password or key>
+SMTP_FROM=Ultimate Scorekeeper <no-reply@mail.ulti-scorekeeper.app>
+GOOGLE_CLIENT_ID=<client>
+GOOGLE_CLIENT_SECRET=<secret>
+```
+
+Use port 587: Hetzner blocks outgoing 25 and 465 by default. The Google client is created as in [self-hosting.md](self-hosting.md#organizers-accounts), with `https://ulti-scorekeeper.app/api/auth/callback/google` as its redirect URI.
+
+`deploy/caddy.sh` has to have run since the `Caddyfile` passes the visitor's address on. Before that, everyone behind the same Cloudflare server shares one limit of attempts.
+
+#### Email
+
+Any provider with SMTP works, with no change to the code. Register the subdomain `mail.ulti-scorekeeper.app` with it, not the domain: the domain's MX and SPF records are Cloudflare Email Routing's, and a second SPF record on the same name makes both invalid. Then add in Cloudflare, as **DNS only**, the records the provider shows:
+
+| Record | Name                                                           | Value                                                                   |
+| ------ | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| SPF    | `mail`, or the one the provider gives                          | TXT, `v=spf1 include:<provider> -all`                                   |
+| DKIM   | `<selector>._domainkey.mail`                                   | TXT or CNAME, the provider's key                                        |
+| DMARC  | `_dmarc.mail`                                                  | TXT, `v=DMARC1; p=none; rua=mailto:<address that receives the reports>` |
+| Others | Whatever else it asks for, such as an MX or a verification TXT | The provider's                                                          |
+
+Send a link to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
+
+If the provider can track clicks, turn that off: it replaces the sign-in link with one of its own.
+
 ## Deploy a new version
 
 Merge to `main`. [The workflow](../.github/workflows/deploy.yml) then:

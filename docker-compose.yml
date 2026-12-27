@@ -11,6 +11,7 @@ services:
       context: .
       args:
         - VITE_SHARE_API_URL
+        - VITE_TOURNAMENTS
     # Brings the database up to date before starting.
     command: sh -c "node server/dist/db/migrate.js && exec node server/dist/index.js"
     init: true

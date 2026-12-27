@@ -1326,4 +1326,24 @@ export const es: typeof en = {
   teamsYamlErrLinePlayer: 'La línea {line} de {team} nombra a {player}, que no está en el roster.',
   teamsYamlErrLineAmbiguous:
     'La línea {line} de {team} nombra a {player}, que encaja con más de un jugador. Escribe el número y el nombre.',
+
+  // The organizers' page (/organize), hidden until tournament mode is ready.
+  organizeTitle: 'Organizar un torneo',
+  organizeLoading: 'Comprobando tu sesión…',
+  organizeUnreachable:
+    'No se pudo contactar con el servidor. Comprueba la conexión y vuelve a intentarlo.',
+  organizeNotSetUp: 'En este servidor no está configurado el inicio de sesión.',
+  organizeIntro: 'Inicia sesión para organizar torneos. Para anotar partidos no hace falta cuenta.',
+  organizeGoogle: 'Continuar con Google',
+  organizeEmail: 'Correo electrónico',
+  organizeSendLink: 'Enviarme un enlace',
+  organizeLinkSent:
+    'Abre el enlace enviado a {email} para iniciar sesión. Funciona una sola vez, durante unos minutos. Si no llega, mira en la carpeta de spam.',
+  organizeOtherEmail: 'Usar otro correo',
+  organizeFailed:
+    'No se ha podido iniciar sesión. Cada enlace funciona una sola vez y durante unos minutos: pide uno nuevo.',
+  organizeTooMany: 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+  organizeError: 'No ha funcionado. Comprueba la conexión y vuelve a intentarlo.',
+  organizeSignedIn: 'Sesión iniciada como {email}',
+  organizeSignOut: 'Cerrar sesión',
 };

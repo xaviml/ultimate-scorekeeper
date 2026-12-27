@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { home, navigate } from '../hooks/useRoute';
 import { useCurrentGame } from '../state/gameHooks';
 import { newGameAsksFirst } from '../state/newGame';
+import { tournamentsEnabled } from '../state/tournaments';
 import { AboutDialog } from './AboutDialog';
 import { ConfigMenuDialog } from './ConfigMenuDialog';
 import { ConfirmLeaveGameDialog } from './ConfirmLeaveGameDialog';
@@ -68,6 +69,11 @@ export function AppMenu({
           onTeams={overGame ? undefined : () => go({ name: 'teams' })}
           onGuide={overGame ? undefined : () => go({ name: 'guide' })}
           onStatsGuide={overGame ? undefined : () => go({ name: 'statsGuide' })}
+          onOrganize={
+            overGame || !tournamentsEnabled()
+              ? undefined
+              : () => go({ name: 'organize', failed: false })
+          }
           onSettings={() => {
             onClose();
             setShowSettings(true);
