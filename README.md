@@ -14,6 +14,10 @@ Works on any device with a browser, installs to the home screen, and keeps worki
 - **Post-game report**: final score, game stats and a full event history, ready to copy and share.
 - **Multiple languages**: available in English, Spanish and Catalan, matching the device's language automatically.
 
+## Run your own
+
+`docker compose up` runs the app and its server on any machine with Docker. See [docs/self-hosting.md](docs/self-hosting.md).
+
 ## Development
 
 Needs Node.js 26 or later and [pnpm](https://pnpm.io/installation).
@@ -23,14 +27,14 @@ pnpm install
 pnpm dev      # app on http://localhost:5173, server on http://localhost:3000
 pnpm test
 pnpm lint
-pnpm build    # production build in apps/web/dist/
+pnpm build    # production build in apps/web/dist/ and apps/server/dist/
 ```
 
 The app works without the server. The server needs Postgres, which Docker can run:
 
 ```bash
-cp .env.example .env
-docker compose up -d --wait
+cp .env.example .env    # then uncomment DATABASE_URL
+docker compose up -d --wait postgres
 pnpm db:migrate    # creates the tables, and applies new migrations later
 ```
 

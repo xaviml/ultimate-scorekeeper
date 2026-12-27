@@ -1,0 +1,8 @@
+# .git stays in: the build reads the app's version from it.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/*.local
+.claude
+worker/.wrangler
