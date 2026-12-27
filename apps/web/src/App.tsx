@@ -3,6 +3,7 @@ import ConfigScreen from './components/ConfigScreen';
 import GameScreen from './components/GameScreen';
 import GuideScreen from './components/GuideScreen';
 import { InstallBanner } from './components/InstallBanner';
+import OrganizerScreen from './components/OrganizerScreen';
 import PastGamesScreen from './components/PastGamesScreen';
 import ReportScreen from './components/ReportScreen';
 import SharedGameScreen from './components/SharedGameScreen';
@@ -149,6 +150,8 @@ export default function App() {
         return <GuideScreen onBack={() => back(phaseRoute(phase))} />;
       case 'statsGuide':
         return <StatsGuideScreen onBack={() => back(phaseRoute(phase))} />;
+      case 'organize':
+        return <OrganizerScreen failed={route.failed} onBack={() => back(phaseRoute(phase))} />;
       default:
         return null;
     }

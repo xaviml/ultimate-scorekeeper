@@ -8,6 +8,7 @@ import {
   SetupIcon,
   ShirtIcon,
   StatsIcon,
+  TrophyIcon,
 } from './icons';
 import { MENU_ICON, MenuRow } from './MenuRow';
 import { Modal } from './Modal';
@@ -28,6 +29,7 @@ export function ConfigMenuDialog({
   onTeams,
   onGuide,
   onStatsGuide,
+  onOrganize,
   onSettings,
   onAbout,
 }: {
@@ -46,6 +48,8 @@ export function ConfigMenuDialog({
    * the game menu's own guide row already answers the mid-game question.
    */
   onStatsGuide?: () => void;
+  /** Where organizers sign in (/organize). Absent until tournament mode is ready. */
+  onOrganize?: () => void;
   /** The same dialog the game menu opens: sound and vibration, set per phone. */
   onSettings: () => void;
   onAbout?: () => void;
@@ -94,6 +98,13 @@ export function ConfigMenuDialog({
             icon={<StatsIcon size={MENU_ICON} />}
             label={t('menuStatsGuide')}
             onClick={onStatsGuide}
+          />
+        )}
+        {onOrganize && (
+          <MenuRow
+            icon={<TrophyIcon size={MENU_ICON} />}
+            label={t('organizeTitle')}
+            onClick={onOrganize}
           />
         )}
         <MenuRow

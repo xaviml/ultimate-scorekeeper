@@ -1,0 +1,159 @@
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../app';
+import * as schema from '../db/schema';
+import { smtpSender, type Email } from '../email';
+import { createSignIn } from '../signIn';
+
+const PUBLIC_URL = 'https://scorekeeper.example.com';
+const SETTINGS = { PUBLIC_URL, AUTH_SECRET: 'a secret only for the tests, long enough' };
+const GOOGLE = { GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' };
+
+const client = new PGlite();
+const db = drizzle(client, { schema });
+const inbox: Email[] = [];
+
+const serverWith = (env: NodeJS.ProcessEnv) =>
+  createApp(createSignIn(db, env, async (email) => void inbox.push(email)));
+const server = serverWith(SETTINGS);
+
+const post = (path: string, body: object, headers = {}) =>
+  server.request(`${PUBLIC_URL}/api/auth${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: PUBLIC_URL, ...headers },
+    body: JSON.stringify(body),
+  });
+
+const askForLink = (body: object = {}) =>
+  post('/sign-in/magic-link', {
+    email: 'ada@example.com',
+    callbackURL: '/organize',
+    errorCallbackURL: '/organize/failed',
+    ...body,
+  });
+
+const linkIn = (email: Email) => /https:\S+/.exec(email.text)![0];
+
+const cookieOf = (response: Response) => response.headers.get('Set-Cookie')!.split(';')[0]!;
+
+const sessionOf = async (cookie: string) => {
+  const response = await server.request(`${PUBLIC_URL}/api/auth/get-session`, {
+    headers: { Cookie: cookie },
+  });
+  return response.json();
+};
+
+beforeAll(() =>
+  migrate(db, { migrationsFolder: fileURLToPath(new URL('../../migrations', import.meta.url)) }),
+);
+
+beforeEach(async () => {
+  inbox.length = 0;
+  await db.delete(schema.rateLimits);
+});
+
+afterAll(() => client.close());
+
+describe('the ways to sign in', () => {
+  const methods = (env: NodeJS.ProcessEnv) => createSignIn(db, env).methods;
+  const SMTP = { SMTP_HOST: 'smtp.example.com', SMTP_FROM: 'scorekeeper@example.com' };
+
+  it('are the ones with settings', () => {
+    expect(methods({ ...SETTINGS, ...SMTP })).toEqual({ google: false, email: true });
+    expect(methods({ ...SETTINGS, ...GOOGLE })).toEqual({ google: true, email: false });
+    expect(methods({ ...SETTINGS, ...SMTP, ...GOOGLE })).toEqual({ google: true, email: true });
+  });
+
+  it('are none without a public address or a secret', async () => {
+    expect(methods({ ...SMTP, ...GOOGLE, PUBLIC_URL })).toEqual({ google: false, email: false });
+
+    const response = await createApp(createSignIn(db, {})).request('/api/auth/get-session');
+    expect(response.status).toBe(404);
+  });
+
+  it('do not include email without an address to send from', () => {
+    expect(smtpSender({ SMTP_HOST: 'smtp.example.com' })).toBeNull();
+  });
+});
+
+describe('signing in with a link sent by email', () => {
+  it('opens a session in an httpOnly cookie, until signing out', async () => {
+    expect((await askForLink()).status).toBe(200);
+    expect(inbox).toMatchObject([{ to: 'ada@example.com' }]);
+
+    const opened = await server.request(linkIn(inbox[0]!));
+    expect(opened.headers.get('Location')).toBe(`${PUBLIC_URL}/organize`);
+    expect(opened.headers.get('Set-Cookie')).toMatch(/HttpOnly/i);
+    expect(opened.headers.get('Set-Cookie')).toMatch(/Secure/i);
+
+    const cookie = cookieOf(opened);
+    expect(await sessionOf(cookie)).toMatchObject({ user: { email: 'ada@example.com' } });
+
+    expect((await post('/sign-out', {}, { Cookie: cookie })).status).toBe(200);
+    expect(await sessionOf(cookie)).toBeNull();
+  });
+
+  it('works only once', async () => {
+    await askForLink();
+    await server.request(linkIn(inbox[0]!));
+
+    const again = await server.request(linkIn(inbox[0]!));
+    expect(again.headers.get('Location')).toContain(`${PUBLIC_URL}/organize/failed`);
+    expect(again.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('is not kept in the database as it was sent', async () => {
+    await askForLink();
+    const token = new URL(linkIn(inbox[0]!)).searchParams.get('token')!;
+
+    const stored = JSON.stringify(await db.select().from(schema.verifications));
+    expect(stored).not.toContain(token);
+  });
+
+  it('is written in the language of the app, or in English', async () => {
+    await askForLink({ metadata: { language: 'ca' } });
+    await askForLink({ metadata: { language: 'xx' } });
+
+    expect(inbox.map((email) => email.subject)).toEqual([
+      'Inicia la sessió a Ultimate Scorekeeper',
+      'Sign in to Ultimate Scorekeeper',
+    ]);
+  });
+
+  it('never leads to another site', async () => {
+    expect((await askForLink({ callbackURL: 'https://evil.example' })).status).toBe(403);
+    expect(inbox).toEqual([]);
+  });
+
+  it('cannot be asked for without end', async () => {
+    const statuses = [];
+    for (let i = 0; i < 6; i++) statuses.push((await askForLink()).status);
+
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    expect(inbox).toHaveLength(5);
+  });
+});
+
+describe('signing in with Google', () => {
+  const askForGoogle = (app: typeof server) =>
+    app.request(`${PUBLIC_URL}/api/auth/sign-in/social`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: PUBLIC_URL },
+      body: JSON.stringify({ provider: 'google', callbackURL: '/organize' }),
+    });
+
+  it('goes to Google, which sends the organizer back to this server', async () => {
+    const response = await askForGoogle(serverWith({ ...SETTINGS, ...GOOGLE }));
+
+    const url = new URL(((await response.json()) as { url: string }).url);
+    expect(url.host).toBe('accounts.google.com');
+    expect(url.searchParams.get('redirect_uri')).toBe(`${PUBLIC_URL}/api/auth/callback/google`);
+  });
+
+  it('is refused without its keys', async () => {
+    expect((await askForGoogle(server)).ok).toBe(false);
+  });
+});

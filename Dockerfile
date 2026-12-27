@@ -13,6 +13,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile --offline
 # Left out, the app uses the share server in apps/web/.env.production.
 ARG VITE_SHARE_API_URL
+# "true" shows tournament mode, which is unfinished.
+ARG VITE_TOURNAMENTS
 RUN pnpm build
 
 FROM node:26-slim

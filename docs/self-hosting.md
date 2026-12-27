@@ -2,7 +2,7 @@
 
 Run your own Ultimate Scorekeeper on any machine with [Docker](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or later. One container serves the app and its server, and another runs Postgres.
 
-The server is the start of [tournament mode](tournament-mode.md) and stores nothing yet. Scoring games works in full: games live on each phone, as in the public app.
+The server is the start of [tournament mode](tournament-mode.md) and so far only stores the organizers' accounts. Scoring games works in full: games live on each phone, as in the public app.
 
 ## Start it
 
@@ -31,6 +31,17 @@ scorekeeper.example.com {
 ## Shared reports
 
 When someone shares a report as a link, the app stores that game on a share server. Unless you change it, that is the public app's, not yours. `VITE_SHARE_API_URL` in `.env` points the app at [your own](../worker/README.md), or turns sharing off if you leave it empty (`VITE_SHARE_API_URL=`).
+
+## Organizers' accounts
+
+Optional, and of little use until [tournament mode](tournament-mode.md) is finished. Scoring games never needs an account. In `.env`:
+
+1. Set `PUBLIC_URL` to the address people open, and `AUTH_SECRET` to a long random text (`openssl rand -base64 32`). Changing the secret later signs everyone out.
+2. Fill in the `SMTP_*` settings with those of any email provider, to send the sign-in links. So that they do not end up in spam, the provider will ask you to add SPF and DKIM records to your domain; add a DMARC one too. [hosting.md](hosting.md#email) has an example.
+3. Optionally, for signing in with Google, create an OAuth client of type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients), with `<PUBLIC_URL>/api/auth/callback/google` as its authorized redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them, only the email link is offered.
+4. Set `VITE_TOURNAMENTS=true` to show "Organize a tournament" in the app's menu, and run `docker compose up -d --build`.
+
+`docker compose logs server` says which ways to sign in are on. If the reverse proxy is not the Caddy above, it has to replace the `X-Forwarded-For` header with the visitor's address: attempts to sign in are limited by address.
 
 ## Use another Postgres
 

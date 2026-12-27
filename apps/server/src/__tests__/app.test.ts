@@ -1,6 +1,9 @@
-import { healthSchema } from '@scorekeeper/contracts';
+import { healthSchema, signInMethodsSchema } from '@scorekeeper/contracts';
 import { describe, expect, it } from 'vitest';
-import { app } from '../app';
+import { createApp } from '../app';
+
+const signIn = { methods: { google: false, email: true }, handler: () => new Response('auth') };
+const app = createApp(signIn);
 
 describe('GET /health', () => {
   it('answers what the contract says', async () => {
@@ -8,5 +11,13 @@ describe('GET /health', () => {
 
     expect(response.status).toBe(200);
     expect(healthSchema.parse(await response.json())).toEqual({ status: 'ok' });
+  });
+});
+
+describe('GET /api/sign-in-methods', () => {
+  it('says how organizers can sign in', async () => {
+    const response = await app.request('/api/sign-in-methods');
+
+    expect(signInMethodsSchema.parse(await response.json())).toEqual(signIn.methods);
   });
 });

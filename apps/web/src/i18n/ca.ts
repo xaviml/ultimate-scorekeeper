@@ -1325,4 +1325,24 @@ export const ca: typeof en = {
   teamsYamlErrLinePlayer: 'La línia {line} de {team} anomena {player}, que no és al roster.',
   teamsYamlErrLineAmbiguous:
     'La línia {line} de {team} anomena {player}, que encaixa amb més d’un jugador. Escriu el número i el nom.',
+
+  // The organizers' page (/organize), hidden until tournament mode is ready.
+  organizeTitle: 'Organitzar un torneig',
+  organizeLoading: 'Comprovant la teva sessió…',
+  organizeUnreachable:
+    "No s'ha pogut contactar amb el servidor. Comprova la connexió i torna-ho a provar.",
+  organizeNotSetUp: "En aquest servidor no està configurat l'inici de sessió.",
+  organizeIntro: 'Inicia la sessió per organitzar tornejos. Per anotar partits no cal cap compte.',
+  organizeGoogle: 'Continuar amb Google',
+  organizeEmail: 'Correu electrònic',
+  organizeSendLink: "Envia'm un enllaç",
+  organizeLinkSent:
+    "Obre l'enllaç enviat a {email} per iniciar la sessió. Funciona un sol cop, durant uns minuts. Si no arriba, mira a la carpeta de correu brossa.",
+  organizeOtherEmail: 'Fer servir un altre correu',
+  organizeFailed:
+    "No s'ha pogut iniciar la sessió. Cada enllaç funciona un sol cop i durant uns minuts: demana'n un de nou.",
+  organizeTooMany: 'Massa intents. Espera un minut i torna-ho a provar.',
+  organizeError: 'No ha funcionat. Comprova la connexió i torna-ho a provar.',
+  organizeSignedIn: 'Sessió iniciada com a {email}',
+  organizeSignOut: 'Tancar la sessió',
 };
