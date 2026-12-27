@@ -54,7 +54,7 @@ Guard functions are exported alongside the reducer and reused by the UI to decid
 - **Only events are stored** (`persistence.ts`, sessionStorage): `{ id, events }`, written when an event is added and not on every tick. A reload folds them back and the first tick counts the time since, so no score, clock or figure is ever read back from storage. Two hours of play with passes is about 1,300 events, 180 KB and 25 ms to rebuild.
 - **Corrections add events; nothing in the list changes.** See "Undo" below for how the one that needs an earlier state gets it.
 - **A tab last loaded by an older build has a state and no events.** `loadLegacyGame` starts the list from that state (`replayFrom`), its old undo stack included, and what follows is events. The tests that mount the app over a hand-made state go in through the same door (`storeGame` in `gameStorage.ts`); `storedGame` reads back what a reload would.
-- Match history and shared links still store the whole state (see their sections): they are a finished report, read and never played.
+- Match history and shared links still store the whole state (see their sections): they are a finished report, read and never played. `gamesBeforeEvents.test.tsx` holds games saved by the last build before events, with the report that build showed for each. Its fixture is a record, never regenerated: a failure there means old games read differently now.
 
 Things that are easy to get wrong and are already decided in the reducer:
 
