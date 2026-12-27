@@ -6,7 +6,9 @@
   "description": "The tournament mode server",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts",
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -14,10 +16,15 @@
   "dependencies": {
     "@hono/node-server": "^2.2.0",
     "@scorekeeper/contracts": "workspace:*",
-    "hono": "^5.0.6"
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^5.5.3",
     "vitest": "^2.0.2"

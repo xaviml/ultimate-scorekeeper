@@ -26,6 +26,18 @@ pnpm lint
 pnpm build    # production build in apps/web/dist/
 ```
 
+The app works without the server. The server needs Postgres, which Docker can run:
+
+```bash
+cp .env.example .env
+docker compose up -d --wait
+pnpm db:migrate    # creates the tables, and applies new migrations later
+```
+
+Instead of Docker, `DATABASE_URL` in `.env` can point at a [Neon](https://neon.com) branch of your own. Never develop against production data.
+
+To change the database, edit `apps/server/src/db/schema.ts`, run `pnpm db:generate --name what_changes` and commit the migration it writes.
+
 The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web), the game rules and the report calculation in [`packages/core`](packages/core), the tournament mode server in [`apps/server`](apps/server), the API types and validation it shares with the app in [`packages/contracts`](packages/contracts), and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
 
 In VS Code, open the root as a single folder: `.vscode/` holds the shared settings and recommends the extensions to install.
