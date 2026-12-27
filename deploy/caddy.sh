@@ -10,6 +10,9 @@ tar -C "$(dirname "$0")/caddy" -c . | on_server "$ip" 'mkdir -p /opt/caddy && ta
 # Through the connection's input, so that the token is not in any command line.
 printf 'CLOUDFLARE_API_TOKEN=%s\nDOMAIN=%s\n' "$CLOUDFLARE_API_TOKEN" "$DOMAIN" |
   on_server "$ip" 'umask 077 && cat >/opt/caddy/.env'
-on_server "$ip" 'cd /opt/caddy && docker compose up -d --build --wait --quiet-pull && docker image prune -f >/dev/null'
+# A configuration Caddy refuses stops here, with the last one still running.
+on_server "$ip" 'cd /opt/caddy && docker compose build --quiet &&
+  docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile'
+on_server "$ip" 'cd /opt/caddy && docker compose up -d --wait --quiet-pull && docker image prune -f >/dev/null'
 
 echo "Done: https://$DOMAIN"

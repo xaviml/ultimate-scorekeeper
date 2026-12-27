@@ -22,5 +22,10 @@
 
 # One address only: the browser keeps games and teams per address.
 www.{$DOMAIN} {
+	# Its own certificate, even when the previews bring one for every subdomain.
+	tls force_automate
 	redir https://{$DOMAIN}{uri} permanent
 }
+
+# off.caddy, which is empty, unless previews.env says PREVIEWS=on.
+import previews/{$PREVIEWS:off}.caddy

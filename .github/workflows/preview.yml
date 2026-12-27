@@ -1,0 +1,106 @@
+# A preview of every pull request, at pr-<n>-preview.ulti-scorekeeper.app.
+# docs/hosting.md explains the setup. It is apart from the checks in deploy.yml:
+# whatever happens here, those are not affected.
+name: Preview
+
+on:
+  pull_request:
+    branches: [main]
+  # By hand, for a pull request that found no place, or to reset its data.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        type: number
+        required: true
+      reset_data:
+        description: Start again with a new database
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+# One at a time per pull request, shared with preview-cleanup.yml. A run is never
+# cancelled halfway; of those waiting, only the last one is kept.
+concurrency:
+  group: preview-${{ github.event.pull_request.number || inputs.pr }}
+
+env:
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+  GH_TOKEN: ${{ github.token }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  preview:
+    # Without the variable there are no previews: before the server is ready, or
+    # to turn them off. Forks and Dependabot do not get the secrets.
+    if: >-
+      vars.PREVIEWS_ENABLED == 'true' && github.actor != 'dependabot[bot]' &&
+      (github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-preview:pr-${{ github.event.pull_request.number || inputs.pr }}
+      SERVER_IP: ${{ secrets.PREVIEW_SERVER_IP }}
+      SSH_KEY: ${{ github.workspace }}/../preview_key
+      SSH_HOST_KEY_CHECKING: 'yes'
+      NEON_API_KEY: ${{ secrets.PREVIEW_NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ secrets.PREVIEW_NEON_PROJECT_ID }}
+    steps:
+      # It may have closed since, if this run waited or was started again. And by
+      # hand it could be one from a fork, whose code does not get to run here.
+      - name: Check that the pull request is open
+        id: pr
+        run: |
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state,isCrossRepository \
+            --jq '"open=\(.state == "OPEN" and (.isCrossRepository | not))"' >>"$GITHUB_OUTPUT"
+      # Merged with main, as it will be. The second commit back is its own last one.
+      - id: checkout
+        if: steps.pr.outputs.open == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: refs/pull/${{ env.PR }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Take a place on the server
+        id: place
+        if: steps.pr.outputs.open == 'true'
+        run: |
+          (umask 077 && echo "$SSH_PRIVATE_KEY" >"$SSH_KEY")
+          echo "$SSH_KNOWN_HOSTS" >"$SSH_KEY.known_hosts"
+          source deploy/lib.sh
+          export SSH_USER=previews
+          place=$(on_server "$SERVER_IP" "reserve $PR")
+          echo "place=$place" >>"$GITHUB_OUTPUT"
+          if [[ $place == full ]]; then
+            others=$(on_server "$SERVER_IP" list | sed 's/^/#/' | paste -sd ' ')
+            echo "::notice::No preview: the limit is reached ($others)"
+            deploy/previews/comment.sh "$PR" "**No preview: the limit is reached.** These pull requests are using all the places: $others. Close one of them, and then [run this again]($RUN_URL) or push another commit. The checks are not affected."
+          fi
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PREVIEW_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PREVIEW_SSH_KNOWN_HOSTS }}
+      # Without sharing: the share server is production's. And without provenance,
+      # which would add untagged versions that sweep.sh takes for old ones.
+      - name: Build the image
+        if: steps.place.outputs.place == 'reserved'
+        run: |
+          docker build --provenance=false --label scorekeeper.preview --build-arg VITE_SHARE_API_URL= --tag "$IMAGE" .
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          docker push "$IMAGE"
+      - name: Delete the database, to start again
+        if: steps.place.outputs.place == 'reserved' && inputs.reset_data
+        run: deploy/previews/neon.sh delete "$PR"
+      - name: Deploy
+        if: steps.place.outputs.place == 'reserved'
+        run: |
+          deploy/previews/deploy.sh "$PR"
+          deploy/previews/comment.sh "$PR" "**Preview:** https://pr-$PR-preview.ulti-scorekeeper.app
+
+          It has $(git rev-parse HEAD^2) and a database of its own, and asks for the previews' user and password. Sharing a report is turned off in it."
+      - name: Say that it failed
+        if: failure() && steps.checkout.outcome == 'success'
+        run: deploy/previews/comment.sh "$PR" "**The preview could not be updated.** [What happened]($RUN_URL)"

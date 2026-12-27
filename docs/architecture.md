@@ -38,7 +38,7 @@ Because the server keeps no data, it can be replaced or multiplied at any time. 
 | Login               | Organizers only, with Better Auth: Google or an email link, no passwords. Passkeys later. The session is an `httpOnly` cookie                     |
 | Links without login | Random tokens, stored as hashes, revocable and rate limited                                                                                       |
 | Hosting             | Hetzner Cloud (CX23, about €6/month) for web and API together, Caddy in front for HTTPS, Cloudflare as CDN                                        |
-| Domain              | `ulti-scorekeeper.app`, registered at Cloudflare. The app at the root, previews at `pr-<n>.preview.<domain>`                                      |
+| Domain              | `ulti-scorekeeper.app`, registered at Cloudflare. The app at the root, previews at `pr-<n>-preview.<domain>`                                      |
 | Email               | Receiving: Cloudflare Email Routing. Sending: a transactional provider over SMTP, with SPF, DKIM and DMARC                                        |
 | License             | AGPL-3.0-or-later for the whole repository. The change from MIT is a separate step of phase 0; versions already published under MIT stay under it |
 
@@ -185,7 +185,7 @@ GitHub Actions does everything; nothing is deployed by hand.
 4. Run the database migrations.
 5. Deploy to Hetzner over SSH and restart the container.
 
-**On every pull request:** a preview at `pr-<n>.preview.<domain>` with its own database. It is updated on every push and deleted when the PR closes. Previews run on a small server separate from production.
+**On every pull request:** a preview at `pr-<n>-preview.<domain>` with its own database, a branch of a Neon project that has no production data. It is updated on every push and deleted when the PR closes. Previews run on the production server, at most three at once, with limits on what they use; a PR that finds no place gets a comment instead, and its checks are not affected. [hosting.md](hosting.md#previews) explains the setup.
 
 Secrets (database URL, OAuth, SMTP, SSH key) live in GitHub environment secrets and in the server's `.env`, never in the repository.
 
@@ -212,6 +212,8 @@ The main criteria were that anyone can run their own server with `docker compose
 | Firebase                                                | Neither open source nor self-hostable                                                                                                             |
 | Flutter                                                 | Live updates do not depend on the framework; Flutter web loads more slowly just when a volunteer opens a link in a hurry; it would mean a rewrite |
 | GitHub Pages for the web app                            | One site per repository, no PR previews; splitting app and API complicates cookies and CORS                                                       |
+| A second server for the previews                        | Another machine to pay for and maintain. Three small containers fit next to production, and can be turned off at any time                         |
+| `pr-<n>.preview.<domain>` for the previews              | Cloudflare's free certificate only covers one level of subdomains                                                                                 |
 | Keeping the MIT license                                 | Would let someone offer a modified server as a closed service                                                                                     |
 
 ## Open questions

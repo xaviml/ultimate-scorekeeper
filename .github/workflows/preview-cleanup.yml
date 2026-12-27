@@ -1,0 +1,49 @@
+# Deletes the previews whose pull request has closed.
+name: Preview cleanup
+
+on:
+  # Not pull_request, which does not run when there are conflicts with main. This
+  # one runs main's code and never the pull request's, so its secrets are safe.
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  # For whatever a failed run left behind.
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Delete the previews of open pull requests too
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+# When a pull request closes, after the run of preview.yml it may have under way.
+concurrency:
+  group: preview-${{ github.event.pull_request.number || 'cleanup' }}
+
+jobs:
+  sweep:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.PREVIEWS_ENABLED == 'true' && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          (umask 077 && echo "$SSH_PRIVATE_KEY" >"$SSH_KEY")
+          echo "$SSH_KNOWN_HOSTS" >"$SSH_KEY.known_hosts"
+          deploy/previews/sweep.sh ${{ inputs.all && '--all' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_IP: ${{ secrets.PREVIEW_SERVER_IP }}
+          SSH_PRIVATE_KEY: ${{ secrets.PREVIEW_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PREVIEW_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ runner.temp }}/preview_key
+          SSH_HOST_KEY_CHECKING: 'yes'
+          NEON_API_KEY: ${{ secrets.PREVIEW_NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.PREVIEW_NEON_PROJECT_ID }}
