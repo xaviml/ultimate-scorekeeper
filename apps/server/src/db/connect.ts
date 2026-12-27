@@ -8,7 +8,7 @@ export function connect() {
   if (!connectionString) throw new Error('DATABASE_URL is not set. See .env.example.');
 
   const pool = new Pool({ connectionString });
-  // Neon closes idle connections. The pool replaces them, but without a
+  // The database may close idle connections. The pool replaces them, but without a
   // listener the error would stop the server.
   pool.on('error', (error) => console.error('Idle database connection lost:', error.message));
 

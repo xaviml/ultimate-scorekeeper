@@ -34,7 +34,7 @@ When someone shares a report as a link, the app stores that game on a share serv
 
 ## Use another Postgres
 
-Set `DOCKER_DATABASE_URL` in `.env` to use a database elsewhere, such as [Neon](https://neon.com):
+Set `DOCKER_DATABASE_URL` in `.env` to the connection URL of a database elsewhere:
 
 ```
 DOCKER_DATABASE_URL=postgresql://user:password@db.example.com/scorekeeper?sslmode=verify-full
