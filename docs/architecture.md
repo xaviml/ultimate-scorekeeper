@@ -115,9 +115,7 @@ Two limits come from trusting the device's clock. If it is changed in the middle
 
 The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
 
-### Still to do in phase 1
-
-- **Compatibility.** Match history on the phone and `#/s/<id>` links store the full game state. They must still open.
+Match history and `#/s/<id>` links keep the full state of a game instead, because they are only read, never played. Games saved before events existed open with the same report: `gamesBeforeEvents.test.tsx` opens seven of them from both places and compares each report with the one the older version showed.
 
 ## Game control
 
