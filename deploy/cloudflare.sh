@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Points the domain at the server, through Cloudflare's proxy.
-#   cloudflare.sh dns   the addresses of the domain and of www
-#   cloudflare.sh ssl   HTTPS to the server too, with its certificate checked
+#   cloudflare.sh dns        the addresses of the domain and of www
+#   cloudflare.sh previews   the addresses of the previews (every other subdomain)
+#   cloudflare.sh ssl        HTTPS to the server too, with its certificate checked
 source "$(dirname "$0")/lib.sh"
 
 zone=$(cloudflare GET "zones?name=$DOMAIN" | jq -r '.result[0].id // empty')
@@ -26,9 +27,13 @@ case ${1:-} in
     point "$DOMAIN" "$ip"
     point "www.$DOMAIN" "$ip"
     ;;
+  previews)
+    ip=$(server_ip)
+    point "*.$DOMAIN" "$ip"
+    ;;
   ssl)
     cloudflare PATCH "zones/$zone/settings/ssl" '{"value": "strict"}' >/dev/null
     echo 'SSL/TLS mode: Full (strict)'
     ;;
-  *) fail 'usage: cloudflare.sh dns|ssl' ;;
+  *) fail 'usage: cloudflare.sh dns|previews|ssl' ;;
 esac

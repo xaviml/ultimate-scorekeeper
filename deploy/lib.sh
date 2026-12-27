@@ -42,13 +42,13 @@ server_ip() {
   echo "$ip"
 }
 
-# on_server <ip> <command...>, as root. The server's own key is remembered next
-# to ours the first time, and checked from then on. SSH_HOST_KEY_CHECKING=yes
-# refuses a server that is not already there.
+# on_server <ip> <command...>, as root unless SSH_USER says otherwise. The
+# server's own key is remembered next to ours the first time, and checked from
+# then on. SSH_HOST_KEY_CHECKING=yes refuses a server that is not already there.
 on_server() {
   local ip=$1
   shift
   ssh -i "${SSH_KEY:?is not set}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
     -o StrictHostKeyChecking="${SSH_HOST_KEY_CHECKING:-accept-new}" -o UserKnownHostsFile="$SSH_KEY.known_hosts" \
-    "root@$ip" "$@"
+    "${SSH_USER:-root}@$ip" "$@"
 }

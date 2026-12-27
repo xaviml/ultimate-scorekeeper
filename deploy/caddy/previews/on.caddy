@@ -1,0 +1,37 @@
+# The pull request previews, pr-<n>-preview.<domain>. Their names come and go
+# without touching Caddy: the port is worked out from the number, 20000 + n, as
+# in ../../previews/server/scorekeeper-preview.
+*.{$DOMAIN} {
+	map {host} {preview_port} {
+		~^pr-([1-9])-preview\. "2000${1}"
+		~^pr-([1-9]\d)-preview\. "200${1}"
+		~^pr-([1-9]\d{2})-preview\. "20${1}"
+		~^pr-([1-9]\d{3})-preview\. "2${1}"
+		default none
+	}
+
+	# Kept out of Cloudflare's cache, which would serve them without the password,
+	# and out of search engines.
+	header Cloudflare-CDN-Cache-Control no-store
+	header X-Robots-Tag noindex
+
+	route {
+		# Any other name answers as if it did not exist.
+		@unknown vars {preview_port} none
+		respond @unknown 404
+
+		# Compared as it is, instead of with basic_auth: that one hashes every wrong
+		# password, and guessing would take the CPU production needs.
+		@stranger not header Authorization "Basic {$PREVIEWS_AUTH}"
+		header @stranger WWW-Authenticate `Basic realm="Previews"`
+		respond @stranger 401
+
+		reverse_proxy 127.0.0.1:{preview_port} {
+			header_up -Authorization
+		}
+	}
+
+	handle_errors {
+		respond "This preview is not running." {err.status_code}
+	}
+}

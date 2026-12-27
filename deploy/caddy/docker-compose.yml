@@ -8,7 +8,11 @@ services:
     restart: unless-stopped
     # The app only listens on the server's own localhost.
     network_mode: host
-    env_file: .env
+    env_file:
+      - .env
+      # Turns the previews on. Written by ../previews/setup.sh.
+      - path: previews.env
+        required: false
     volumes:
       # The certificates: without them every restart would ask for new ones.
       - data:/data

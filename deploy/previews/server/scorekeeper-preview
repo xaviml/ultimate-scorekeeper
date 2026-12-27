@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Runs the previews on the server. It is all that the previews' SSH key can do
+# (../setup.sh), so whatever arrives here is checked and production is out of
+# its reach.
+#   scorekeeper-preview list          the pull requests that have a place
+#   scorekeeper-preview reserve <n>   takes a place: prints "reserved" or "full"
+#   scorekeeper-preview deploy <n>    runs its last image, with the settings (.env) in the input
+#   scorekeeper-preview remove <n>    stops it, deletes it and frees its place
+set -euo pipefail
+
+# What the server has room for, next to production.
+MAX_PREVIEWS=3
+ROOT=/opt/previews
+
+fail() {
+  echo "Error: $*" >&2
+  exit 1
+}
+
+command=${1:-} pr=${2:-}
+cd "$ROOT"
+
+# A preview has a place while its folder exists.
+list() {
+  find . -mindepth 1 -maxdepth 1 -type d -name 'pr-*' | sed 's|^\./pr-||' | sort -n
+}
+
+compose() {
+  PR=$pr PORT=$((20000 + pr)) docker compose --project-name "preview-pr-$pr" --file docker-compose.yml "$@"
+}
+
+if [[ $command == list ]]; then
+  list
+  exit
+fi
+
+[[ $pr =~ ^[1-9][0-9]{0,3}$ ]] || fail 'usage: scorekeeper-preview list | reserve <n> | deploy <n> | remove <n>'
+
+# One at a time, so that two pull requests never take the last place.
+exec 9>"$ROOT/.lock"
+flock --wait 300 9 || fail 'another preview is taking too long'
+
+case $command in
+  reserve)
+    if [[ ! -d pr-$pr && $(list | wc -l) -ge $MAX_PREVIEWS ]]; then
+      echo full
+    else
+      mkdir -p "pr-$pr"
+      echo reserved
+    fi
+    ;;
+  deploy)
+    [[ -d pr-$pr ]] || fail "pull request $pr has no place"
+    (umask 077 && head -c 16384 >"pr-$pr/.env")
+    compose pull --quiet
+    if ! compose up -d --wait --remove-orphans; then
+      compose logs --tail 30 >&2
+      exit 1
+    fi
+    # The previous version. Never --all: it would take production's next image.
+    docker image prune --force --filter label=scorekeeper.preview >/dev/null
+    ;;
+  remove)
+    compose down --timeout 5 --rmi all --volumes --remove-orphans
+    rm -rf "pr-$pr"
+    ;;
+  *) fail "unknown command: $command" ;;
+esac
