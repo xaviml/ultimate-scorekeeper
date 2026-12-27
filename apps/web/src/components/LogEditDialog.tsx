@@ -28,7 +28,7 @@ type Apply = (edit: LogEdit) => void;
  *
  * What it never asks is anything that would change what the event *was*: which team
  * scored, whether a goal happened, the kind of call. A goal is undone with a
- * long-press on the score, which is a game rule with a snapshot behind it; this is
+ * long-press on the score, which rewinds the whole point; this is
  * bookkeeping, and the hint in each dialog says so.
  */
 export function LogEditDialog({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {

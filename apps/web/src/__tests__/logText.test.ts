@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
-import type { Action, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
+import type { ReducerAction, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
 import { en } from '../i18n/en';
 import type { TFunc } from '../i18n/useT';
 import { formatSeconds } from '../state/durationFormat';
@@ -75,7 +75,7 @@ describe('pointDurationDetail', () => {
 });
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
-function run(state: GameState, ...actions: Action[]): GameState {
+function run(state: GameState, ...actions: ReducerAction[]): GameState {
   return actions.reduce(gameReducer, state);
 }
 function liveGame(config = cfg()): GameState {

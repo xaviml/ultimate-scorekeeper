@@ -12,9 +12,7 @@
  * a message rather than misread. A heavily tracked game is ~20 KB of JSON and ~4 KB
  * here.
  *
- * Only what the report needs is sent: `history`, the undo stack, is dropped — it is a
- * third of a tracked game's JSON, and a shared game is read, never played. The
- * reader puts an empty one back (`reviveGameState`).
+ * It is the state and not the events: a shared game is read, never played.
  */
 import type { GameState } from '@scorekeeper/core';
 
@@ -86,9 +84,7 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 }
 
 export async function encodeGamePayload(state: GameState): Promise<string> {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { history, ...rest } = state;
-  return `${SHARE_FORMAT_VERSION}.${toBase64Url(await deflate(JSON.stringify(rest)))}`;
+  return `${SHARE_FORMAT_VERSION}.${toBase64Url(await deflate(JSON.stringify(state)))}`;
 }
 
 /**

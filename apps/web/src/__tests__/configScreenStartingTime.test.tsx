@@ -5,6 +5,7 @@ import { defaultConfig } from '@scorekeeper/core';
 import { GameProvider } from '../state/GameContext';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import ConfigScreen from '../components/ConfigScreen';
+import { storedGame } from './gameStorage';
 
 /**
  * Starts a game with an already-configured startingTime and immediately sends it back to
@@ -95,7 +96,7 @@ describe('config screen starting time refresh', () => {
     fireEvent.click(screen.getByText('back to config'));
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
 
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.status).toBe('awaitingStart');
     expect(stored.startingAtMs).toBe(new Date(2026, 0, 1, 20, 45, 0).getTime());
   });

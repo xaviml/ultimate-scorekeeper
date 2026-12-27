@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, defaultConfig, gameReducer } from '../gameReducer';
+import { createInitialState, defaultConfig } from '../gameReducer';
 import { pointStories } from '../pointStory';
 import { playerStatLines } from '../stats';
 import type { Action, GameConfig, GameState } from '../types';
+import { play } from './play';
 
 /** What the log, the stats and the point records say once something was corrected. */
 const config: GameConfig = {
@@ -25,7 +26,7 @@ const config: GameConfig = {
   },
 };
 
-const run = (state: GameState, ...actions: Action[]) => actions.reduce(gameReducer, state);
+const run = (state: GameState, ...actions: Action[]) => actions.reduce(play, state);
 const ticks = (state: GameState, n: number) =>
   run(state, ...Array.from({ length: n }, (): Action => ({ type: 'TICK' })));
 const live = () =>

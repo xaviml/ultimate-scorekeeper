@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, defaultConfig, gameReducer } from '../gameReducer';
+import { createInitialState, defaultConfig } from '../gameReducer';
 import { playerStatLines, possessionTopShare, sortPlayerStatLines, teamStats } from '../stats';
 import type { PlayerStatLine } from '../stats';
 import type { Action, GameConfig, GameState, PointRecord } from '../types';
+import { play } from './play';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 function run(state: GameState, ...actions: Action[]): GameState {
-  return actions.reduce(gameReducer, state);
+  return actions.reduce(play, state);
 }
 function liveGame(config = cfg()): GameState {
-  const started = gameReducer(createInitialState(config), { type: 'START_GAME', config });
-  const begun = gameReducer(started, { type: 'BEGIN_PLAY' });
-  return gameReducer(begun, { type: 'PULL_THROWN' });
+  const started = play(createInitialState(config), { type: 'START_GAME', config });
+  const begun = play(started, { type: 'BEGIN_PLAY' });
+  return play(begun, { type: 'PULL_THROWN' });
 }
 
 describe('teamStats', () => {
   it('computes holds/breaks, their clean variants, break chances and lifetime turnovers per team', () => {
     let s = liveGame();
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // point0: clean hold for A
+    s = play(s, { type: 'GOAL', team: 'A' }); // point0: clean hold for A
     s = run(
       s,
       { type: 'PULL_THROWN' },
@@ -94,12 +95,12 @@ describe('playerStatLines', () => {
       },
     });
     let s = liveGame(config);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a1', assistId: 'a2' });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a1', assistId: 'a2' });
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'B', scorerId: 'b1', assistId: null });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'B', scorerId: 'b1', assistId: null });
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a2', assistId: 'a1' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a2', assistId: 'a1' });
     return s;
   }
 
@@ -127,7 +128,7 @@ describe('playerStatLines', () => {
   // already been recorded — a nameless row in the report and a scorer silently
   // dropped from the log line ("0-1 — assist: #12 Liam").
   it('still names a player removed from the roster mid-game', () => {
-    const s = gameReducer(withRoster(), { type: 'REMOVE_PLAYER', team: 'A', id: 'a1' });
+    const s = play(withRoster(), { type: 'REMOVE_PLAYER', team: 'A', id: 'a1' });
     expect(s.config.players.A.map((p) => p.id)).toEqual(['a2', 'a3']);
 
     const lines = playerStatLines(s, ['A']);
@@ -143,8 +144,8 @@ describe('playerStatLines', () => {
         players: { A: [{ id: 'a1', number: '', name: 'Alex' }], B: [] },
       });
       let s = liveGame(config);
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
-      s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a1', assistId: null });
+      s = play(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'a1', assistId: null });
       s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' });
       return s;
     }
@@ -170,7 +171,7 @@ describe('playerStatLines', () => {
     // report a gap the volunteer had actually filled in.
     it('does not count a Callahan as an unrecorded assist', () => {
       let s = withGaps();
-      s = gameReducer(s, {
+      s = play(s, {
         type: 'SET_GOAL_PLAYERS',
         team: 'A',
         scorerId: 'a1',
@@ -188,7 +189,7 @@ describe('playerStatLines', () => {
     it('never stands alone when no player was named at all', () => {
       const config = cfg({ statsMode: 'players', trackTurnovers: true, players: { A: [], B: [] } });
       let s = liveGame(config);
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'GOAL', team: 'A' });
       expect(playerStatLines(s, ['A', 'B'])).toEqual([]);
     });
 
@@ -196,12 +197,12 @@ describe('playerStatLines', () => {
       let s = withGaps();
       // Fill in the second goal completely; nothing is missing any more.
       const goals = s.log.filter((e) => e.type === 'goal');
-      s = gameReducer(s, {
+      s = play(s, {
         type: 'EDIT_LOG_ENTRY',
         id: goals[0].id,
         edit: { kind: 'goalPlayers', scorerId: 'a1', callahan: true },
       });
-      s = gameReducer(s, {
+      s = play(s, {
         type: 'EDIT_LOG_ENTRY',
         id: goals[1].id,
         edit: { kind: 'goalPlayers', scorerId: 'a1', callahan: true },
@@ -275,8 +276,8 @@ describe('per-player line stats', () => {
    *      the line never touched the disc.              p1, p3  (D, lost, no D)
    */
   function played(): GameState {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'SET_LINE', playerIds: ['p1', 'p2'], lineName: 'O1' },
@@ -338,8 +339,8 @@ describe('per-player line stats', () => {
   });
 
   it('counts turnovers attributed to the player who lost the disc', () => {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'PULL_THROWN' },
@@ -356,8 +357,8 @@ describe('per-player line stats', () => {
   // belongs to nobody on either roster — the disc changing hands says nothing about
   // who lost it, and nothing about anyone winning it — so no row claims it.
   it('credits an unattributed turnover to nobody, the aggregate included', () => {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'SET_LINE', playerIds: ['p1', 'p2'] },
@@ -377,11 +378,11 @@ describe('per-player line stats', () => {
   // The turnovers are the only thing the aggregate counted that has gone: a goal
   // with no scorer still has to be there, or the columns stop adding up.
   it('keeps the aggregate for unattributed goals', () => {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(s, { type: 'PULL_THROWN' }, { type: 'TURNOVER' }, { type: 'GOAL', team: 'B' });
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
     expect(playerStatLines(s, ['A']).find((l) => l.unassigned)).toMatchObject({
       assists: 1,
       turns: 0,
@@ -391,8 +392,8 @@ describe('per-player line stats', () => {
   // `off` is about when, not whether: a player replaced mid-point still played it, so
   // every stat has to keep counting them.
   it('still counts a point for a player who was substituted off during it', () => {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'SET_LINE', playerIds: ['p1', 'p2'] },
@@ -407,8 +408,8 @@ describe('per-player line stats', () => {
   });
 
   it('counts the points nobody registered onto the aggregate', () => {
-    let s = gameReducer(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(lineCfg), { type: 'START_GAME', config: lineCfg });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'SET_LINE', playerIds: ['p1', 'p2'] },
@@ -431,15 +432,15 @@ describe('per-player line stats', () => {
       trackedTeam: 'A',
       players: { A: roster, B: [] },
     });
-    let s = gameReducer(createInitialState(off), { type: 'START_GAME', config: off });
-    s = gameReducer(s, { type: 'BEGIN_PLAY' });
+    let s = play(createInitialState(off), { type: 'START_GAME', config: off });
+    s = play(s, { type: 'BEGIN_PLAY' });
     s = run(
       s,
       { type: 'SET_LINE', playerIds: ['p1', 'p2'] },
       { type: 'PULL_THROWN' },
       { type: 'GOAL', team: 'A' },
     );
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: 'p1', assistId: null });
     const lines = playerStatLines(s, ['A']);
     expect(lines.every((l) => l.pointsPlayed === 0 && l.plusMinus === 0)).toBe(true);
     // And the aggregate does not start counting unregistered points either.

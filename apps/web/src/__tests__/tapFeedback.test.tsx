@@ -6,12 +6,11 @@ import { createInitialState } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
 import { hold, tap } from './gestures';
+import { storeGame, storedGame } from './gameStorage';
 
 const { haptic, whistle } = vi.hoisted(() => ({ haptic: vi.fn(), whistle: vi.fn() }));
 vi.mock('../audio/haptics', () => ({ haptic }));
 vi.mock('../audio/whistle', () => ({ whistle }));
-
-const KEY = 'ultimate-scorekeeper:game-state';
 
 /** B has the disc, turnovers and passes are counted, and Turn asks nobody anything. */
 function liveGame(overrides: Partial<GameState> = {}): GameState {
@@ -32,7 +31,7 @@ function liveGame(overrides: Partial<GameState> = {}): GameState {
 }
 
 function mount(state: GameState) {
-  sessionStorage.setItem(KEY, JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -42,7 +41,6 @@ function mount(state: GameState) {
   );
 }
 
-const stored = (): GameState => JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
 const turn = () => screen.getByLabelText('Turnover — hold to undo');
 const pass = () => screen.getByLabelText('Completed pass — hold to undo');
 const flashOf = (el: HTMLElement) => el.querySelector('[data-flash]')?.getAttribute('data-flash');
@@ -74,7 +72,7 @@ describe('Turn and Pass feedback', () => {
     tap(turn());
     expect(haptic).toHaveBeenLastCalledWith('tap');
     expect(flashOf(turn())).toBe('1');
-    expect(stored().pointTurnovers).toBe(1);
+    expect(storedGame().pointTurnovers).toBe(1);
   });
 
   it('pulses twice for a hold that takes the last one back', () => {
@@ -83,7 +81,7 @@ describe('Turn and Pass feedback', () => {
       mount(liveGame({ passRuns: [{ team: 'B', passes: 3 }] }));
       hold(pass());
       expect(haptic).toHaveBeenLastCalledWith('undo');
-      expect(stored().passRuns).toEqual([{ team: 'B', passes: 2 }]);
+      expect(storedGame().passRuns).toEqual([{ team: 'B', passes: 2 }]);
     } finally {
       vi.useRealTimers();
     }
@@ -107,7 +105,7 @@ describe('Turn and Pass feedback', () => {
     tap(turn());
     expect(haptic).toHaveBeenLastCalledWith('refused');
     expect(screen.queryByRole('tooltip')).toBeNull();
-    expect(stored().pointTurnovers).toBe(0);
+    expect(storedGame().pointTurnovers).toBe(0);
   });
 
   // Following one team, the other side's passes are optional rather than refused:
@@ -120,7 +118,7 @@ describe('Turn and Pass feedback', () => {
 
     tap(pass());
     expect(haptic).toHaveBeenLastCalledWith('tap');
-    expect(stored().passRuns).toEqual([{ team: 'B', passes: 1 }]);
+    expect(storedGame().passRuns).toEqual([{ team: 'B', passes: 1 }]);
   });
 });
 

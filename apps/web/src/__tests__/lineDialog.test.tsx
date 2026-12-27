@@ -6,6 +6,7 @@ import GameScreen from '../components/GameScreen';
 import { createInitialState } from '@scorekeeper/core';
 import type { GameState, PlayerInfo, SavedLine } from '@scorekeeper/core';
 import { tap } from './gestures';
+import { storeGame, storedGame } from './gameStorage';
 
 const roster: PlayerInfo[] = [
   { id: 'p1', number: '1', name: 'One', gender: 'female' },
@@ -38,7 +39,7 @@ function lineGame(overrides: Partial<GameState> = {}): GameState {
 }
 
 function mount(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -129,9 +130,7 @@ describe('the between-points prompt', () => {
     tap(chip(/Three/));
     tap(saveButton());
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1', 'p2', 'p3']);
     expect(stored.pointLine.every((p) => p.sub === undefined)).toBe(true);
   });
@@ -161,9 +160,7 @@ describe('the between-points prompt', () => {
     tap(chip(/Three/));
     tap(saveButton());
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1', 'p2', 'p3']);
     expect(stored.pointLine.every((p) => p.sub === undefined)).toBe(true);
     expect(screen.queryByRole('button', { name: /register line/i })).toBeNull();
@@ -197,9 +194,7 @@ describe('registering a line', () => {
     expect(saveState()).toBe('ready');
     tap(saveButton());
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1', 'p2', 'p3']);
     expect(stored.pointLine.map((p) => p.playerId)).toEqual(['p1', 'p2', 'p3']);
   });
@@ -217,9 +212,7 @@ describe('registering a line', () => {
     tap(chip(/One/));
     tap(screen.getByRole('button', { name: /cancel/i }));
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual([]);
     expect(stored.pointLine).toEqual([]);
   });
@@ -253,14 +246,12 @@ describe('an off-spec line', () => {
     pickOffRatio();
     tap(saveButton());
 
-    let stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    let stored = storedGame();
     expect(stored.line).toEqual([]); // the first tap only arms it
     expect(saveState()).toBe('armed');
 
     tap(saveButton());
-    stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!) as GameState;
+    stored = storedGame();
     expect(stored.line).toEqual(['p3', 'p4', 'p1']);
   });
 
@@ -420,9 +411,7 @@ describe('predefined lines', () => {
     // Two of three: an incomplete saved line still saves, it just warns first.
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1', 'p3']);
     // The name travels with it, so the report can say which line played the point.
     expect(stored.lineName).toBe('O1');
@@ -458,9 +447,7 @@ describe('predefined lines', () => {
     tap(chip(/Three/)); // one of O1's own, taken back off
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1']);
     expect(stored.lineName).toBe('O1');
   });
@@ -475,9 +462,7 @@ describe('predefined lines', () => {
     tap(chip(/Four/));
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.lineName).toBeNull();
   });
 
@@ -491,9 +476,7 @@ describe('predefined lines', () => {
     tap(chip(/Three/));
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1', 'p3']);
     expect(stored.lineName).toBe('O1');
   });
@@ -523,9 +506,7 @@ describe('the next line', () => {
     expect(chip(/Three/).getAttribute('aria-pressed')).toBe('true');
 
     commit();
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     // One visit answered both questions.
     expect(stored.pointLine.map((p) => p.playerId)).toEqual(['p2', 'p3']);
     expect(stored.pointLine.find((p) => p.playerId === 'p3')?.sub).toBe(true);
@@ -540,9 +521,7 @@ describe('the next line', () => {
     tap(chip(/One/));
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.nextLine?.playerIds).toEqual(['p1']);
     // Untouched, so no SET_LINE went out and nobody became a substitution.
     expect(stored.pointLine.map((p) => p.playerId)).toEqual(['p2']);
@@ -556,9 +535,7 @@ describe('the next line', () => {
     tap(chip(/One/));
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.nextLine).toEqual({ playerIds: ['p1'], name: null });
     // Pre-registering must leave the point being played alone.
     expect(stored.pointLine.map((p) => p.playerId)).toEqual(['p2']);
@@ -573,9 +550,7 @@ describe('the header menu', () => {
     tap(chip(/One/));
     commit();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.line).toEqual(['p1']);
   });
 
@@ -604,9 +579,7 @@ describe('the header menu', () => {
     // Five is unmarked, so the first tap on its toggle makes it MMP.
     tap(screen.getByRole('button', { name: /#5 Five — gender: Not set/i }));
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(stored.config.players.A.find((p) => p.id === 'p5')?.gender).toBe('male');
   });
 });

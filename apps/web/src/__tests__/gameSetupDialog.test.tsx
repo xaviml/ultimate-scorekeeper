@@ -5,6 +5,7 @@ import { GameProvider } from '../state/GameContext';
 import { createInitialState } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
+import { storeGame, storedGame } from './gameStorage';
 
 /**
  * The read-only setup dialog behind the header menu. It exists for the moment a
@@ -27,7 +28,7 @@ function game(mutate: (s: GameState) => void = () => {}): GameState {
 
 /** Opens the dialog and returns its Modal panel, so queries can't hit the dashboard behind it. */
 function openSetup(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   render(
     <I18nProvider>
       <GameProvider>
@@ -246,8 +247,6 @@ describe('correcting the field and the teams from the game setup dialog', () => 
   const SAVED = 'ultimate-scorekeeper:saved-teams';
   const savedTeams = () =>
     JSON.parse(localStorage.getItem(SAVED) ?? '[]') as { name: string; players: unknown[] }[];
-  const storedGame = () =>
-    JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!) as GameState;
   const save = () => screen.queryByRole('button', { name: 'Save changes' });
   const nameBox = (panel: HTMLElement, team: 'Team 1' | 'Team 2') =>
     within(panel).getByLabelText(team) as HTMLInputElement;

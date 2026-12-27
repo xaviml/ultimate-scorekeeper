@@ -6,6 +6,7 @@ import GameScreen from '../components/GameScreen';
 import { createInitialState } from '@scorekeeper/core';
 import type { GameState, LogEntry, PlayerInfo, PointRecord } from '@scorekeeper/core';
 import { tap } from './gestures';
+import { storeGame, storedGame } from './gameStorage';
 
 /**
  * With a line registered, every "which player?" question narrows to the players who
@@ -42,7 +43,7 @@ function lineGame(overrides: Partial<GameState> = {}): GameState {
 }
 
 function mount(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -52,8 +53,6 @@ function mount(state: GameState) {
   );
 }
 
-const stored = () =>
-  JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!) as GameState;
 const dialog = () => document.querySelector('div.fixed') as HTMLElement;
 /** Every player chip the open dialog offers, by name. */
 const offered = () =>
@@ -193,7 +192,7 @@ describe('an injury', () => {
     injure(lineGame(), /#1 On1/);
 
     // The injury is recorded first, whatever happens to the line.
-    expect(stored().log.some((e) => e.type === 'stoppage')).toBe(true);
+    expect(storedGame().log.some((e) => e.type === 'stoppage')).toBe(true);
     expect(screen.getByText(/who is coming on/i)).toBeTruthy();
     // Noa is FMP, so only the FMP on the bench is offered — an MMP cannot replace her.
     expect(offered()).toEqual(['#3 Bench3']);
@@ -204,7 +203,7 @@ describe('an injury', () => {
     tap(screen.getByRole('button', { name: /#3 Bench3/ }));
     tap(screen.getByRole('button', { name: /^save$/i }));
 
-    const s = stored();
+    const s = storedGame();
     expect(s.line).toEqual(['p2', 'p3']);
     // The injured player was on the field for part of this point and still counts as
     // having played it — flagged `off` rather than dropped.
@@ -222,7 +221,7 @@ describe('an injury', () => {
     tap(screen.getByRole('button', { name: /^save$/i }));
     tap(screen.getByRole('button', { name: /no substitution/i }));
 
-    const s = stored();
+    const s = storedGame();
     expect(s.line).toEqual(['p1', 'p2']);
     expect(s.log.some((e) => e.type === 'stoppage')).toBe(true);
   });
@@ -232,7 +231,7 @@ describe('an injury', () => {
     injure(lineGame({ lineName: 'D1' }), /#1 On1/);
     tap(screen.getByRole('button', { name: /#3 Bench3/ }));
     tap(screen.getByRole('button', { name: /^save$/i }));
-    expect(stored().lineName).toBe('D1');
+    expect(storedGame().lineName).toBe('D1');
   });
 
   // Someone already substituted off cannot be hurt in the play, so they are not even
@@ -319,8 +318,8 @@ describe('an injury', () => {
       expect(screen.getByText(/so they play on/i)).toBeTruthy();
       tap(screen.getByRole('button', { name: /^ok$/i }));
       // Nothing changed but the injury, which was recorded before the question.
-      expect(stored().line).toEqual(['p1', 'p2']);
-      expect(stored().log.some((e) => e.type === 'stoppage')).toBe(true);
+      expect(storedGame().line).toEqual(['p1', 'p2']);
+      expect(storedGame().log.some((e) => e.type === 'stoppage')).toBe(true);
     });
 
     it('distinguishes an empty bench from an unmatched one', () => {
@@ -335,7 +334,7 @@ describe('an injury', () => {
     openInjury(lineGame());
     tap(screen.getByRole('button', { name: /^save$/i }));
     expect(screen.queryByText(/who is coming on/i)).toBeNull();
-    expect(stored().log.some((e) => e.type === 'stoppage')).toBe(true);
+    expect(storedGame().log.some((e) => e.type === 'stoppage')).toBe(true);
   });
 
   /**
@@ -367,7 +366,7 @@ describe('an injury', () => {
       tap(screen.getByRole('button', { name: /#4 Bench4/ })); // on — MMP
       tap(screen.getByRole('button', { name: /^save$/i }));
 
-      const st = stored();
+      const st = storedGame();
       expect(st.line).toEqual(['p1', 'p4']);
       // The player who came off still played part of the point.
       expect(st.pointLine).toEqual([
@@ -381,8 +380,8 @@ describe('an injury', () => {
     it('leaves the line alone when it is skipped', () => {
       injureOther(lineGame());
       tap(screen.getByRole('button', { name: /no substitution/i }));
-      expect(stored().line).toEqual(['p1', 'p2']);
-      expect(stored().log.some((e) => e.type === 'stoppage')).toBe(true);
+      expect(storedGame().line).toEqual(['p1', 'p2']);
+      expect(storedGame().log.some((e) => e.type === 'stoppage')).toBe(true);
     });
 
     // Line tracking is the whole reason this question exists.
@@ -425,10 +424,10 @@ describe('an injury', () => {
       expect(saveState()).toBe('warned');
       tap(screen.getByRole('button', { name: /save anyway/i }));
       expect(saveState()).toBe('armed');
-      expect(stored().line).toEqual(['p1', 'p2']);
+      expect(storedGame().line).toEqual(['p1', 'p2']);
       tap(screen.getByRole('button', { name: /tap again to save/i }));
       // One off, two on — the line is a player bigger, which is what it warned about.
-      expect(stored().line).toEqual(['p2', 'p3', 'p4']);
+      expect(storedGame().line).toEqual(['p2', 'p3', 'p4']);
     });
 
     it('warns when the markings coming on cannot account for the ones going off', () => {

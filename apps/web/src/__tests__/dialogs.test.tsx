@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { createInitialState, defaultConfig } from '@scorekeeper/core';
-import type { GameState } from '@scorekeeper/core';
 import { AssistGoalDialog } from '../components/AssistGoalDialog';
 import { ConfirmEndGameDialog } from '../components/ConfirmEndGameDialog';
 import { GameLog } from '../components/GameLog';
@@ -17,6 +16,7 @@ import { CallDialog } from '../components/CallDialog';
 import { StoppageDialog } from '../components/StoppageDialog';
 import { TravelTeamDialog } from '../components/TravelTeamDialog';
 import { TurnoverDialog } from '../components/TurnoverDialog';
+import { storeGame, storedGame } from './gameStorage';
 
 function renderWithProviders(ui: ReactNode) {
   return render(
@@ -105,7 +105,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.phase = 'game';
     state.status = 'live';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onAddEvent = vi.fn();
     renderWithProviders(<GameLog onClose={noop} onAddEvent={onAddEvent} />);
@@ -117,7 +117,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.phase = 'game';
     state.status = 'timeout';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<GameLog onClose={noop} onAddEvent={noop} />);
     expect(screen.getByLabelText('Event')).not.toBeDisabled();
@@ -143,7 +143,7 @@ describe('dialogs render through the shared Modal', () => {
     // seeded config only survives on a state that says a game is under way.
     state.phase = 'game';
     state.config.statsMode = 'players';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<PlayersDialog onClose={noop} />);
     expect(screen.getByText('Roster')).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.phase = 'game';
     state.status = 'awaitingPull';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -180,7 +180,7 @@ describe('dialogs render through the shared Modal', () => {
     fireEvent.click(button);
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.status).toBe('waterBreak');
   });
 
@@ -188,7 +188,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.phase = 'game';
     state.status = 'live';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<StoppageDialog onClose={noop} />);
 
@@ -202,7 +202,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.config.statsMode = 'players';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<StoppageDialog onClose={noop} />);
     fireEvent.click(screen.getByText('Injury'));
@@ -225,7 +225,7 @@ describe('dialogs render through the shared Modal', () => {
     state.config.trackTurnovers = true;
     state.config.players.A = [{ id: 'a1', number: '7', name: 'Alex' }];
     state.config.players.B = [{ id: 'b1', number: '3', name: 'Sam' }];
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -236,22 +236,22 @@ describe('dialogs render through the shared Modal', () => {
     fireEvent.click(screen.getByText('Save'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
-    expect(stored.pendingStoppage.players).toEqual(
+    const stored = storedGame();
+    expect(stored.pendingStoppage!.players).toEqual(
       expect.arrayContaining([
         { team: 'A', playerId: 'a1' },
         { team: 'B', playerId: 'b1' },
       ]),
     );
     // Injured players span both teams, so no single team badge applies.
-    expect(stored.pendingStoppage.team).toBeUndefined();
+    expect(stored.pendingStoppage!.team).toBeUndefined();
   });
 
   it('StoppageDialog shows a team picker with a skip option after choosing Technical when tracking activity', () => {
     const state = createInitialState();
     state.config.statsMode = 'teams';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<StoppageDialog onClose={noop} />);
     fireEvent.click(screen.getByText('Technical'));
@@ -261,7 +261,7 @@ describe('dialogs render through the shared Modal', () => {
   it('StoppageDialog records Technical straight away, with no team picker, when not tracking activity', () => {
     const state = createInitialState();
     state.config.statsMode = 'none';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -274,7 +274,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.config.statsMode = 'teams';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -289,7 +289,7 @@ describe('dialogs render through the shared Modal', () => {
     const state = createInitialState();
     state.config.statsMode = 'teams';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -300,9 +300,11 @@ describe('dialogs render through the shared Modal', () => {
 
   it('StoppageDialog leaves the SOTG stoppage unapplied when the team step is cancelled', () => {
     const state = createInitialState();
+    state.phase = 'game';
+    state.status = 'live';
     state.config.statsMode = 'teams';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -310,8 +312,7 @@ describe('dialogs render through the shared Modal', () => {
     fireEvent.click(screen.getByText('Cancel'));
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
-    expect(stored.status).not.toBe('paused');
+    expect(storedGame().status).not.toBe('paused');
   });
 
   it('StoppageDialog asks a team-only question for Injury with team-level detail, having no roster', () => {
@@ -319,7 +320,7 @@ describe('dialogs render through the shared Modal', () => {
     state.phase = 'game';
     state.status = 'awaitingPull';
     state.config = { ...state.config, statsMode: 'teams', trackTurnovers: true };
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -330,9 +331,9 @@ describe('dialogs render through the shared Modal', () => {
 
     fireEvent.click(screen.getByText('TEAM A'));
     expect(onClose).toHaveBeenCalledTimes(1);
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
-    expect(stored.pendingStoppage.team).toBe('A');
-    expect(stored.pendingStoppage.players).toBeUndefined();
+    const stored = storedGame();
+    expect(stored.pendingStoppage!.team).toBe('A');
+    expect(stored.pendingStoppage!.players).toBeUndefined();
   });
 
   it('StoppageDialog picks a named player for the tracked team and a plain team badge for the other, when one team is followed', () => {
@@ -346,7 +347,7 @@ describe('dialogs render through the shared Modal', () => {
       trackedTeam: 'A',
       players: { A: [{ id: 'a1', number: '7', name: 'Alex' }], B: [] },
     };
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     const onClose = vi.fn();
     renderWithProviders(<StoppageDialog onClose={onClose} />);
@@ -360,17 +361,17 @@ describe('dialogs render through the shared Modal', () => {
     fireEvent.click(screen.getByText('Save'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
-    expect(stored.pendingStoppage.players).toEqual([{ team: 'A', playerId: 'a1' }]);
+    const stored = storedGame();
+    expect(stored.pendingStoppage!.players).toEqual([{ team: 'A', playerId: 'a1' }]);
     // Both teams involved at once (one named, one generic) — no single-team badge.
-    expect(stored.pendingStoppage.team).toBeUndefined();
+    expect(stored.pendingStoppage!.team).toBeUndefined();
   });
 
   it('TurnoverDialog asks both sides and can be saved with no one picked', () => {
     const state = createInitialState();
     state.config.statsMode = 'players';
     state.config.trackTurnovers = true;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<TurnoverDialog attacking="A" onClose={noop} />);
     // The team name renders bold inside its own element, so the label's text is
@@ -385,7 +386,7 @@ describe('dialogs render through the shared Modal', () => {
     state.config.statsMode = 'players';
     state.config.trackTurnovers = true;
     state.config.trackedTeam = 'B';
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
 
     renderWithProviders(<TurnoverDialog attacking="A" onClose={noop} />);
     expect(queryLabel(/TEAM A — who lost the disc/)).toBeNull();
@@ -409,10 +410,9 @@ describe('dialogs render through the shared Modal', () => {
     ];
     state.log = [{ id: 1, atMs: 0, gameSeconds: 30, type: 'goal', team: 'A' }];
     state.nextLogId = 2;
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+    storeGame(state);
   }
-  const storedGoal = () =>
-    (JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!) as GameState).log[0];
+  const storedGoal = () => storedGame().log[0];
 
   it('AssistGoalDialog asks for the assist first, then the scorer, and saves on the second tap', () => {
     goalScored();
