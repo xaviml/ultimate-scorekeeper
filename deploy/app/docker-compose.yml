@@ -1,6 +1,6 @@
-# The app in production: the image GitHub Actions builds, with its database on
-# Neon. deploy.sh writes the version to run in place of "latest". To run your
-# own copy, use docker-compose.yml at the root instead.
+# The app in production: the image GitHub Actions builds, with its database on a
+# managed Postgres. deploy.sh writes the version to run in place of "latest". To
+# run your own copy, use docker-compose.yml at the root instead.
 name: ultiscorekeeper
 
 services:

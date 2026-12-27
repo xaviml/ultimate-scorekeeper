@@ -9,11 +9,11 @@ flowchart LR
   subgraph Hetzner[Hetzner Cloud, CX23 in Falkenstein]
     Caddy --> App[App and server<br/>localhost:3000]
   end
-  App --> DB[(Postgres<br/>Neon)]
+  App --> DB[(Managed<br/>Postgres)]
 ```
 
 - **The server** runs Ubuntu 24.04 and Docker. Its firewall only lets in SSH, HTTP and HTTPS, and SSH only accepts our key.
-- **The app** is one Docker image with the app and the server, which GitHub Actions builds from `main`. It has its own folder and compose file (`deploy/app`), and keeps its data in Postgres on Neon.
+- **The app** is one Docker image with the app and the server, which GitHub Actions builds from `main`. It has its own folder and compose file (`deploy/app`), and keeps its data in a managed Postgres database.
 - **Caddy** has its own folder and compose file (`deploy/caddy`). It gets its certificates from Let's Encrypt by adding a DNS record through Cloudflare, because Cloudflare's proxy is in front of the server.
 - **`www`** redirects to the domain without it.
 
@@ -55,7 +55,7 @@ PUBLIC_URL=https://ulti-scorekeeper.app
 DATABASE_URL=postgresql://user:password@db.example.com/scorekeeper?sslmode=verify-full
 ```
 
-`DATABASE_URL` is the address Neon gives with connection pooling **off**: the pooled one does not support `LISTEN`, which [live updates](architecture.md#decisions) will need.
+`DATABASE_URL` is the database's direct address, **without** connection pooling: a pooled one does not support `LISTEN`, which [live updates](architecture.md#decisions) will need.
 
 ### GitHub
 
@@ -84,6 +84,8 @@ Merge to `main`. [The workflow](../.github/workflows/deploy.yml) then:
 4. Runs `deploy/deploy.sh`, which downloads the image on the server and restarts the app. It is down for a few seconds.
 
 If a step fails, the ones after it do not run, and until the restart the previous version keeps running. The migrations are applied while that version is still in use, so they must not break it: remove a column in a later merge than the code that used it.
+
+To deploy `main` without a merge, open the workflow under Actions, choose **Run workflow** and leave the branch on `main`. On any other branch it only runs the checks.
 
 If several merges arrive at once, only the last one waiting is deployed, which includes the others.
 
