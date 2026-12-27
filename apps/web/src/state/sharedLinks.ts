@@ -14,7 +14,7 @@
 const STORAGE_KEY = 'ultimate-scorekeeper:shared-links';
 
 export interface SharedLink {
-  /** The short id in the link, `#/s/<linkId>`. */
+  /** The short id in the link, `/s/<linkId>`. */
   linkId: string;
   /** The edit token, on the phone that created the link only. */
   token?: string;

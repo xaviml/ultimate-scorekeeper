@@ -42,7 +42,7 @@ const errorText = 'text-xs leading-snug text-signal';
 const NEW_TEAM_COLORS = [defaultConfig.teams.A.color, defaultConfig.teams.B.color];
 
 /**
- * The teams saved on this phone, and their rosters and predefined lines (#/teams).
+ * The teams saved on this phone, and their rosters and predefined lines (/teams).
  *
  * Two views of one unsaved draft (see state/teamsDraft.ts): a **visual** list, where a
  * team opens in a sheet, and a **YAML** editor holding every team as text — which is

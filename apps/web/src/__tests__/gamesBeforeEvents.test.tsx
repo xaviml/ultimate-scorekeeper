@@ -58,8 +58,8 @@ async function copied(button: HTMLElement): Promise<string[]> {
 }
 
 /** Opens the app at a report's address and copies the report and its full log. */
-async function openReport(hash: string) {
-  history.replaceState(null, '', hash);
+async function openReport(address: string) {
+  history.replaceState(null, '', address);
   render(
     <I18nProvider>
       <GameProvider>
@@ -108,7 +108,7 @@ describe('games saved before games were events', () => {
     serve(game.link);
 
     const { id } = await stored(game.archived);
-    const opened = await openReport(`#/history/${id}`);
+    const opened = await openReport(`/history/${id}`);
 
     expect(opened).toEqual({ report: game.report, log: game.log });
     // The list is still mounted under the report, with every game in it.
@@ -117,6 +117,7 @@ describe('games saved before games were events', () => {
 
   it.each(games)('$name opens from its shared link as it did', async (game) => {
     serve(game.link);
-    expect(await openReport('#/s/old')).toEqual({ report: game.report, log: game.log });
+    // As it was sent then, when the app's addresses were hashes.
+    expect(await openReport('/#/s/old')).toEqual({ report: game.report, log: game.log });
   });
 });

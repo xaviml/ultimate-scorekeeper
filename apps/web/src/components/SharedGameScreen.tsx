@@ -10,7 +10,7 @@ import { SectionCard } from './SectionCard';
 import { primaryButton, secondaryButtonOnPitch } from './ui';
 
 /**
- * A game opened from a shared link (#/s/<linkId>), fetched from the share server.
+ * A game opened from a shared link (/s/<linkId>), fetched from the share server.
  *
  * A page of its own, not opened from anywhere in the app — so its header carries no
  * way back, only the menu, whose "Start new game" is the door into the app. The game

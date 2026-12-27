@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '../../public/sw.js?raw';
 
-/** Runs sw.js against stand-ins and answers one GET with `response`. */
-async function serve(response: { ok: boolean; type: string }, mode = 'no-cors') {
+const SHELL = { shell: true };
+
+/** Runs sw.js against stand-ins and has it answer one GET with `response`, or offline without one. */
+async function serve(
+  response: { ok: boolean; type: string; status?: number } | null,
+  { mode = 'no-cors', path = '/icon.svg' } = {},
+) {
   const put = vi.fn(() => Promise.resolve());
   const listeners: Record<string, (e: unknown) => void> = {};
   const scope = {
@@ -10,33 +15,67 @@ async function serve(response: { ok: boolean; type: string }, mode = 'no-cors') 
   };
   const caches = {
     open: () => Promise.resolve({ put }),
-    match: () => Promise.resolve(undefined),
+    match: (key: unknown) => Promise.resolve(key === './' ? SHELL : undefined),
   };
-  const res = { ...response, clone: () => response };
-  new Function('self', 'caches', 'fetch', source)(scope, caches, () => Promise.resolve(res));
-  let answer: Promise<unknown> = Promise.resolve();
+  const res = response && { ...response, clone: () => response };
+  const fetch = () => (res ? Promise.resolve(res) : Promise.reject(new Error('offline')));
+  new Function('self', 'caches', 'fetch', source)(scope, caches, fetch);
+  const respondWith = vi.fn<(answer: Promise<unknown>) => void>();
   listeners.fetch({
-    request: { method: 'GET', cache: 'default', mode, headers: new Headers() },
-    respondWith: (p: Promise<unknown>) => (answer = p),
+    request: {
+      method: 'GET',
+      cache: 'default',
+      mode,
+      url: `https://app.test${path}`,
+      headers: new Headers(),
+    },
+    respondWith,
   });
-  expect(await answer).toBe(res);
+  const answer = await respondWith.mock.calls[0]?.[0];
   await Promise.resolve();
-  return put;
+  return { put, res, answer, handled: respondWith.mock.calls.length > 0 };
 }
 
 describe('the service worker cache', () => {
-  it.each(['no-cors', 'navigate'])('never stores a failed response (%s)', async (mode) => {
-    expect(await serve({ ok: false, type: 'basic' }, mode)).not.toHaveBeenCalled();
+  it('never stores a failed response', async () => {
+    const { put, res, answer } = await serve({ ok: false, type: 'basic' });
+    expect(answer).toBe(res);
+    expect(put).not.toHaveBeenCalled();
   });
 
-  it.each(['no-cors', 'navigate'])('stores a good response (%s)', async (mode) => {
-    expect(await serve({ ok: true, type: 'basic' }, mode)).toHaveBeenCalledTimes(1);
+  it('stores a good response', async () => {
+    const { put, res, answer } = await serve({ ok: true, type: 'basic' });
+    expect(answer).toBe(res);
+    expect(put).toHaveBeenCalledTimes(1);
   });
 
   // The fonts' stylesheet comes from another site without CORS: its status is hidden
   // and `ok` is always false, but it has to work offline.
   it('stores an opaque response', async () => {
-    expect(await serve({ ok: false, type: 'opaque' })).toHaveBeenCalledTimes(1);
+    expect((await serve({ ok: false, type: 'opaque' })).put).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the API to the network', async () => {
+    const { handled } = await serve({ ok: true, type: 'basic' }, { path: '/api/games' });
+    expect(handled).toBe(false);
+  });
+});
+
+describe('a page of the app', () => {
+  const page = { mode: 'navigate', path: '/s/k3J9xQ2aBc' };
+
+  it('comes from the server when it answers', async () => {
+    const { res, answer } = await serve({ ok: true, type: 'basic', status: 200 }, page);
+    expect(answer).toBe(res);
+  });
+
+  it('opens without a connection, even one never visited', async () => {
+    expect((await serve(null, page)).answer).toBe(SHELL);
+  });
+
+  it('opens while the server is down', async () => {
+    const { answer } = await serve({ ok: false, type: 'basic', status: 502 }, page);
+    expect(answer).toBe(SHELL);
   });
 });
 
@@ -49,11 +88,17 @@ describe('the whistles', () => {
       skipWaiting: () => {},
     };
     const addAll = vi.fn<(urls: string[]) => Promise<void>>(() => Promise.resolve());
+    const add = vi.fn<(request: { url: string; cache: string }) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
     const file = {
       headers: new Headers({ 'Content-Type': 'audio/mpeg' }),
       blob: () => Promise.resolve(new Blob(['0123456789'])),
     };
-    const caches = { open: () => Promise.resolve({ addAll }), match: () => Promise.resolve(file) };
+    const caches = {
+      open: () => Promise.resolve({ add, addAll }),
+      match: () => Promise.resolve(file),
+    };
     // The parts of a Response the worker sets, since jsdom's Blob is not one Node's accepts.
     class FakeResponse {
       status: number;
@@ -66,11 +111,22 @@ describe('the whistles', () => {
         this.headers = new Headers(init.headers);
       }
     }
+    // Node's refuses a relative address, which a worker resolves against its own.
+    class FakeRequest {
+      cache: string;
+      constructor(
+        public url: string,
+        init: { cache: string },
+      ) {
+        this.cache = init.cache;
+      }
+    }
     const offline = () => Promise.reject(new Error('offline'));
-    new Function('self', 'caches', 'fetch', 'Response', source)(
+    new Function('self', 'caches', 'fetch', 'Request', 'Response', source)(
       scope,
       caches,
       offline,
+      FakeRequest,
       FakeResponse,
     );
     const get = async (range?: string) => {
@@ -80,6 +136,7 @@ describe('the whistles', () => {
           method: 'GET',
           cache: 'default',
           mode: 'no-cors',
+          url: 'https://app.test/whistle1.mp3',
           // Not a Headers: jsdom's drops `range` as a header scripts may not set.
           headers: { get: () => range ?? null },
         },
@@ -87,14 +144,15 @@ describe('the whistles', () => {
       });
       return (await answer) as FakeResponse;
     };
-    return { listeners, addAll, file, get };
+    return { listeners, add, addAll, file, get };
   }
 
-  it('are stored when the worker installs', async () => {
-    const { listeners, addAll } = start();
+  it('are stored when the worker installs, with a fresh copy of the page', async () => {
+    const { listeners, add, addAll } = start();
     let installed: Promise<unknown> = Promise.resolve();
     listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
     await installed;
+    expect(add).toHaveBeenCalledWith({ url: './', cache: 'reload' });
     expect(addAll.mock.calls[0][0]).toEqual(
       expect.arrayContaining(['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3']),
     );

@@ -200,20 +200,20 @@ describe('the report text', () => {
 
     state.log = [entry({ type: 'gameStart', atMs: new Date(2026, 10, 22, 9, 5).getTime() })];
 
-    const text = shareMessage(state, t, 'https://example.org/#/s/k3J9xQ2aBc');
+    const text = shareMessage(state, t, 'https://example.org/s/k3J9xQ2aBc');
     // Digits rather than a month name, whatever the app's language: the message
     // is forwarded to people reading in any language. And a blank line before
     // the link, so it stands apart.
     expect(text).toBe(
-      'RAVENS 15 — 12 FOXES\nField 3 · 22/11/2026 09:05\n\nhttps://example.org/#/s/k3J9xQ2aBc',
+      'RAVENS 15 — 12 FOXES\nField 3 · 22/11/2026 09:05\n\nhttps://example.org/s/k3J9xQ2aBc',
     );
   });
 
   it('shares no empty details line for a game with no field and no start', () => {
     const state = baseState();
     state.config.fieldNumber = '';
-    expect(shareMessage(state, t, 'https://x/#/s/1')).toBe(
-      `${state.config.teams.A.name} 0 — 0 ${state.config.teams.B.name}\n\nhttps://x/#/s/1`,
+    expect(shareMessage(state, t, 'https://x/s/1')).toBe(
+      `${state.config.teams.A.name} 0 — 0 ${state.config.teams.B.name}\n\nhttps://x/s/1`,
     );
   });
 });

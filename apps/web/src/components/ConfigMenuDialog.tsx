@@ -37,7 +37,7 @@ export function ConfigMenuDialog({
   /** The game in hand's setup (GameSetupDialog) — offered only over a game being played. */
   onGameSetup?: () => void;
   onPastGames?: () => void;
-  /** The teams saved on this phone (#/teams). */
+  /** The teams saved on this phone (/teams). */
   onTeams?: () => void;
   onGuide?: () => void;
   /**

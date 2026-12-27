@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
 import type { ReducerAction, GameState } from '@scorekeeper/core';
-import { parseRoute, routeHash } from '../state/route';
+import { parseOldHash, parseRoute, routePath } from '../state/route';
 import { decodeGamePayload, encodeGamePayload, payloadFingerprint } from '../state/sharePayload';
 
 /** A short game with a roster, turnovers and named scorers — enough for every part of the report. */
@@ -102,11 +102,20 @@ describe('the shared-game payload', () => {
 
 describe('the shared-game address', () => {
   it('is a page of the app of its own', () => {
-    expect(parseRoute('#/s/k3J9xQ2aBc')).toEqual({ name: 'shared', linkId: 'k3J9xQ2aBc' });
-    expect(routeHash({ name: 'shared', linkId: 'k3J9xQ2aBc' })).toBe('#/s/k3J9xQ2aBc');
-    expect(parseRoute('#/s/')).toEqual({ name: 'setup' });
+    expect(parseRoute('/s/k3J9xQ2aBc')).toEqual({ name: 'shared', linkId: 'k3J9xQ2aBc' });
+    expect(routePath({ name: 'shared', linkId: 'k3J9xQ2aBc' })).toBe('/s/k3J9xQ2aBc');
+    expect(parseRoute('/s/')).toEqual({ name: 'setup' });
     // A malformed escape is a bad address, not a crash.
-    expect(parseRoute('#/s/%')).toEqual({ name: 'setup' });
-    expect(parseRoute('#/history/%')).toEqual({ name: 'setup' });
+    expect(parseRoute('/s/%')).toEqual({ name: 'setup' });
+    expect(parseRoute('/history/%')).toEqual({ name: 'setup' });
+  });
+
+  it('is under the path the app is served from', () => {
+    vi.stubEnv('BASE_URL', '/ultimate-scorekeeper/');
+    const shared = { name: 'shared', linkId: 'k3J9xQ2aBc' } as const;
+    expect(routePath(shared)).toBe('/ultimate-scorekeeper/s/k3J9xQ2aBc');
+    expect(parseRoute('/ultimate-scorekeeper/s/k3J9xQ2aBc')).toEqual(shared);
+    expect(parseOldHash('#/s/k3J9xQ2aBc')).toEqual(shared);
+    vi.unstubAllEnvs();
   });
 });

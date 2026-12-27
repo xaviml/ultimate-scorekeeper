@@ -1332,7 +1332,7 @@ export const en = {
   guideFigRecordAlt: 'The call dialog',
   guideFigRulesAlt: 'The win conditions, half-time and timeout sections of the setup screen',
   guideFigReportAlt: 'The final report screen',
-  // The Teams page (#/teams): the teams saved on this phone, as a list or as YAML.
+  // The Teams page (/teams): the teams saved on this phone, as a list or as YAML.
   teamsTitle: 'Teams',
   teamsViewLabel: 'View',
   teamsViewVisual: 'Visual',

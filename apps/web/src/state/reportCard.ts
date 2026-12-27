@@ -171,7 +171,7 @@ export function reportMeta(state: GameState, t: TFunc): string[] {
  *     RAVENS 15 — 12 FOXES
  *     Field 3 · 22/11/2026 10:00
  *
- *     https://…/#/s/k3J9xQ2a
+ *     https://…/s/k3J9xQ2a
  *
  * The same text whether it goes through the share sheet or is copied.
  */

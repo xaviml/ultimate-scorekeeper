@@ -1,11 +1,11 @@
 /**
- * The app's pages and their addresses.
+ * The app's pages and their addresses, which are paths (`/history`) under the
+ * address the app is built for (Vite's `base`). Whatever serves the app has to
+ * answer a path that is not a file with index.html (apps/server/src/web.ts), and
+ * offline the service worker does (public/sw.js).
  *
- * Hash addresses (`#/history`) rather than paths (`/history`): the app is static
- * files on GitHub Pages behind a service worker, and a path would 404 on a reload
- * there (Pages has no fallback to index.html) and need the worker to answer every
- * navigation offline. A hash never leaves the page, so every address works on a
- * reload, offline and under the Pages base path with nothing else to configure.
+ * They used to be hashes (`#/history`), and links shared then have to open for as
+ * long as they live: see `parseOldHash`.
  */
 export type Route =
   | { name: 'setup' }
@@ -20,7 +20,7 @@ export type Route =
   | { name: 'statsGuide' };
 
 /**
- * decodeURIComponent throws URIError on a malformed escape (`#/s/%`), and the
+ * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and the
  * app has no global error boundary — an uncaught throw here leaves a white
  * screen that survives reloads. A bad address lands on the setup page instead.
  */
@@ -32,45 +32,55 @@ function safeDecode(value: string): string | null {
   }
 }
 
-export function parseRoute(hash: string): Route {
-  const path = hash.replace(/^#/, '').replace(/\/+$/, '') || '/';
-  if (path === '/game') return { name: 'game' };
-  if (path === '/report') return { name: 'report' };
-  if (path === '/history') return { name: 'history' };
-  if (path.startsWith('/history/')) {
-    const id = safeDecode(path.slice('/history/'.length));
+export function parseRoute(pathname: string): Route {
+  const base = import.meta.env.BASE_URL;
+  const path = pathname.startsWith(base) ? pathname.slice(base.length).replace(/\/+$/, '') : '';
+  if (path === 'game') return { name: 'game' };
+  if (path === 'report') return { name: 'report' };
+  if (path === 'history') return { name: 'history' };
+  if (path.startsWith('history/')) {
+    const id = safeDecode(path.slice('history/'.length));
     if (id) return { name: 'historyGame', id };
   }
-  if (path.startsWith('/s/')) {
-    const linkId = safeDecode(path.slice('/s/'.length));
+  if (path.startsWith('s/')) {
+    const linkId = safeDecode(path.slice('s/'.length));
     if (linkId) return { name: 'shared', linkId };
   }
-  if (path === '/teams') return { name: 'teams' };
-  if (path === '/guide') return { name: 'guide' };
-  if (path === '/guide/advanced') return { name: 'statsGuide' };
+  if (path === 'teams') return { name: 'teams' };
+  if (path === 'guide') return { name: 'guide' };
+  if (path === 'guide/advanced') return { name: 'statsGuide' };
   return { name: 'setup' };
 }
 
-export function routeHash(route: Route): string {
+/** The page an address from when pages were hashes (`#/s/<id>`) names, or null for any other hash. */
+export function parseOldHash(hash: string): Route | null {
+  return hash.startsWith('#/') ? parseRoute(import.meta.env.BASE_URL + hash.slice(2)) : null;
+}
+
+export function routePath(route: Route): string {
+  return import.meta.env.BASE_URL + relativePath(route);
+}
+
+function relativePath(route: Route): string {
   switch (route.name) {
     case 'setup':
-      return '#/';
+      return '';
     case 'game':
-      return '#/game';
+      return 'game';
     case 'report':
-      return '#/report';
+      return 'report';
     case 'history':
-      return '#/history';
+      return 'history';
     case 'historyGame':
-      return `#/history/${encodeURIComponent(route.id)}`;
+      return `history/${encodeURIComponent(route.id)}`;
     case 'shared':
-      return `#/s/${encodeURIComponent(route.linkId)}`;
+      return `s/${encodeURIComponent(route.linkId)}`;
     case 'teams':
-      return '#/teams';
+      return 'teams';
     case 'guide':
-      return '#/guide';
+      return 'guide';
     case 'statsGuide':
-      return '#/guide/advanced';
+      return 'guide/advanced';
   }
 }
 

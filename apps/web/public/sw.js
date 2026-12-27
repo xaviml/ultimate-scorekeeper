@@ -14,10 +14,17 @@ const CACHE = 'scorekeeper-__CACHE_VERSION__';
 // The whistles are stored up front, not on first use like everything else: a
 // browser asks for audio in byte ranges, and the partial response (206) that
 // comes back is one the cache refuses to store.
-const PRECACHE = ['./', 'whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3'];
+const WHISTLES = ['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3'];
+
+// The one HTML file, which is every page of the app. It names assets that change
+// with every build, so it is taken past the browser's own cache: an old copy
+// would point at files this build does not have.
+const SHELL = './';
+const precache = (c) =>
+  Promise.all([c.add(new Request(SHELL, { cache: 'reload' })), c.addAll(WHISTLES)]);
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
+  e.waitUntil(caches.open(CACHE).then(precache));
   self.skipWaiting();
 });
 
@@ -56,23 +63,22 @@ self.addEventListener('fetch', (e) => {
   // "not found") would be served forever by the cache-first rule below.
   if (e.request.cache === 'no-store') return;
 
+  // The API is on the app's own address, and its answers are never the app's files.
+  if (new URL(e.request.url).pathname.startsWith('/api/')) return;
+
   // Navigation requests (the app shell) go network-first: the HTML references
   // hashed asset filenames that change every build, so a stale cached shell
   // would point at assets that no longer exist. Hashed assets themselves are
   // safe to serve cache-first below, since a new build never reuses a name.
+  // The stored shell answers for any page when there is no connection, or when the
+  // server is down: a game on this phone needs neither.
   if (e.request.mode === 'navigate') {
+    const shell = () => caches.match(SHELL);
     e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          // Only successful responses are cached: a cached error page (404/500)
-          // would be served forever by the cache-first fallback below.
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(e.request)),
+      fetch(e.request).then(
+        (res) => (res.status >= 500 ? shell().then((hit) => hit || res) : res),
+        shell,
+      ),
     );
     return;
   }
@@ -82,8 +88,8 @@ self.addEventListener('fetch', (e) => {
     caches.match(e.request).then((hit) => {
       if (hit) return range ? partial(range, hit) : hit;
       return fetch(e.request).then((res) => {
-        // Same rule as navigation: never cache a failed response, or the
-        // cache-first rule would keep serving it instead of retrying the network.
+        // Never cache a failed response, or the cache-first rule would keep
+        // serving it instead of retrying the network.
         // An opaque response (the fonts' stylesheet, another site's file asked
         // for without CORS) hides its status and always reads as not ok, so it is
         // let through: refusing it would lose the fonts offline.

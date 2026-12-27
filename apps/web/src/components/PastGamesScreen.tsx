@@ -22,7 +22,7 @@ import { contrastText, teamOutline } from './ui';
 /**
  * The archive of finished games, reached from the setup screen's menu.
  *
- * A page of its own (#/history, and #/history/<id> for one game's report), opened
+ * A page of its own (/history, and /history/<id> for one game's report), opened
  * over the setup screen, which App keeps mounted underneath so the form survives
  * the round trip. The games themselves come from localStorage rather than from the
  * reducer — they are other games, and the one in the reducer is the one being set up.

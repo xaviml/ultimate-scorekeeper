@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { parseRoute, routeHash, type Route } from '../state/route';
+import { parseOldHash, parseRoute, routePath, type Route } from '../state/route';
 
 /**
  * The browser's history is the app's history: every page is an entry, so the phone's
@@ -19,11 +19,27 @@ const notify = () => listeners.forEach((l) => l());
 /** Set by `home()`: the traversal it started should land on the setup page. */
 let homing = false;
 
+/**
+ * Moves an entry at an old hash address (`#/s/<id>`) to the path of the same page.
+ * The app opens on one from a link shared back then, and an open app gets one when
+ * such a link is pasted over its address, which does not load the page again.
+ */
+export function replaceOldHash(): void {
+  const route = parseOldHash(location.hash);
+  if (route) history.replaceState(history.state, '', routePath(route));
+}
+
+function onHashChange() {
+  replaceOldHash();
+  notify();
+}
+
 function onPop() {
+  replaceOldHash();
   if (homing) {
     homing = false;
-    if (location.hash !== routeHash({ name: 'setup' })) {
-      history.replaceState({ idx: 0 }, '', routeHash({ name: 'setup' }));
+    if (location.pathname !== routePath({ name: 'setup' })) {
+      history.replaceState({ idx: 0 }, '', routePath({ name: 'setup' }));
     }
   }
   notify();
@@ -32,19 +48,19 @@ function onPop() {
 function subscribe(listener: () => void) {
   if (listeners.size === 0) {
     window.addEventListener('popstate', onPop);
-    window.addEventListener('hashchange', notify);
+    window.addEventListener('hashchange', onHashChange);
   }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
       window.removeEventListener('popstate', onPop);
-      window.removeEventListener('hashchange', notify);
+      window.removeEventListener('hashchange', onHashChange);
     }
   };
 }
 
-const getHash = () => location.hash;
+const getPath = () => location.pathname;
 
 /** How deep the current entry is in the app's own history (0 = the setup page under everything). */
 function depth(): number {
@@ -53,18 +69,18 @@ function depth(): number {
 }
 
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribe, getHash, getHash);
-  return useMemo(() => parseRoute(hash), [hash]);
+  const path = useSyncExternalStore(subscribe, getPath, getPath);
+  return useMemo(() => parseRoute(path), [path]);
 }
 
 /** Goes to a page, as a new history entry unless `replace`. Going where you already are does nothing. */
 export function navigate(route: Route, { replace = false }: { replace?: boolean } = {}): void {
-  const hash = routeHash(route);
+  const path = routePath(route);
   if (replace) {
-    history.replaceState({ idx: depth() }, '', hash);
+    history.replaceState({ idx: depth() }, '', path);
   } else {
-    if (location.hash === hash) return;
-    history.pushState({ idx: depth() + 1 }, '', hash);
+    if (location.pathname === path) return;
+    history.pushState({ idx: depth() + 1 }, '', path);
   }
   notify();
 }
@@ -111,10 +127,10 @@ export function undoBack(): void {
 export function seedHistory(stack: Route[]): void {
   const start = stack[stack.length - 1] ?? { name: 'setup' };
   if (typeof (history.state as { idx?: unknown } | null)?.idx === 'number') {
-    if (routeHash(parseRoute(location.hash)) !== routeHash(start)) navigate(start);
+    if (routePath(parseRoute(location.pathname)) !== routePath(start)) navigate(start);
     return;
   }
-  history.replaceState({ idx: 0 }, '', routeHash({ name: 'setup' }));
-  stack.forEach((route, i) => history.pushState({ idx: i + 1 }, '', routeHash(route)));
+  history.replaceState({ idx: 0 }, '', routePath({ name: 'setup' }));
+  stack.forEach((route, i) => history.pushState({ idx: i + 1 }, '', routePath(route)));
   notify();
 }

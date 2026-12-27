@@ -43,9 +43,9 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 
 ### Every page has an address
 
-- Pages are hash routes (`#/…`), defined in `state/route.ts`. A new page gets:
+- Pages are paths (`/history`), defined in `state/route.ts`. A new page gets:
   - a `Route` case;
-  - `parseRoute`/`routeHash` entries;
+  - `parseRoute`/`relativePath` entries;
   - a `case` in `App`.
 - **The browser's back button is the page's back.** Moving between pages pushes a history entry, and in-app back buttons call `back(fallback)`.
 - **Leaving the app's flow goes `home()`**, back to the bottom of the history, rather than pushing setup on top.

@@ -23,8 +23,8 @@
     />
     <title>Ultimate Scorekeeper</title>
     <!-- The preview a chat app shows for any link to the app, a shared report
-         included: the part after # never reaches the server, so every link previews
-         the same. The image has to be an absolute address. -->
+         included: every page is this same file, so every link previews the same.
+         The image has to be an absolute address. -->
     <meta name="description" content="Score, time and stats for Ultimate games, on your phone." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Ultimate Scorekeeper" />
@@ -39,10 +39,10 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Relative path so it works both at / and under /ultimate-scorekeeper/ on GitHub Pages.
+      // Vite fills in the base path. A relative address would depend on the page opened.
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () =>
-          navigator.serviceWorker.register('sw.js').catch(() => {}),
+          navigator.serviceWorker.register('%BASE_URL%sw.js').catch(() => {}),
         );
       }
     </script>

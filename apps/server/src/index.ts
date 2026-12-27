@@ -10,7 +10,7 @@ const port = Number(process.env.PORT ?? 3000);
 await connect().execute(sql`select 1`);
 
 // Set in the Docker image. In development, Vite serves the app instead.
-if (process.env.WEB_DIR) app.use(web(process.env.WEB_DIR));
+if (process.env.WEB_DIR) app.route('/', web(process.env.WEB_DIR));
 
 serve({ fetch: app.fetch, port }, () => {
   console.log(`Server listening on http://localhost:${port}`);

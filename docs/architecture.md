@@ -116,7 +116,7 @@ Two limits come from trusting the device's clock. If it is changed in the middle
 
 The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
 
-Match history and `#/s/<id>` links keep the full state of a game instead, because they are only read, never played. Games saved before events existed open with the same report: `gamesBeforeEvents.test.tsx` opens seven of them from both places and compares each report with the one the older version showed.
+Match history and `/s/<id>` links keep the full state of a game instead, because they are only read, never played. Games saved before events existed open with the same report: `gamesBeforeEvents.test.tsx` opens seven of them from both places and compares each report with the one the older version showed.
 
 ## Game control
 
@@ -132,6 +132,17 @@ A device that loses its connection keeps scoring and queues its events:
 - **Someone else took control meanwhile:** the queue is not uploaded. The phone lists what was not sent, so it can be passed on to whoever has control.
 
 [tournament-mode.md](tournament-mode.md#connection-and-game-control) describes the same rules as the user sees them.
+
+## Web app addresses
+
+The server delivers the app at the same address as the API: its files, and `index.html` for every page. Offline, or while the server is down, the service worker answers instead.
+
+- **Routes are real paths** (`/history`, `/s/<id>`), not hashes (`/#/history`).
+- **Links already shared keep opening.** The app moves an old hash address to its path when it opens. The GitHub Pages address will redirect (301) to the new domain for at least two years, which is how long a shared report lives after its last update. Browsers keep the hash through a redirect, so an old link arrives as `/#/s/<id>` and opens the same report.
+- **Today's share server stays as it is.** Moving it into our server is a separate, later step.
+- **Match history and saved teams do not move to the new domain.** Browsers store them per address, and we accept losing them: there is no export tool.
+
+Until our server is deployed, GitHub Pages keeps serving the app. It has no fallback for paths, so the build leaves it a copy of `index.html` as `404.html`.
 
 ## Data model
 
@@ -208,6 +219,4 @@ The main criteria were that anyone can run their own server with `docker compose
 ## Open questions
 
 - **Domain name:** still to be chosen and registered.
-- **Today's share server:** keep it for local games, or fold it into the new server.
-- **Routes:** keep hash routes (`#/...`), or move to real paths once our own server serves the web app.
 - **Transactional email provider:** Brevo or Scaleway.

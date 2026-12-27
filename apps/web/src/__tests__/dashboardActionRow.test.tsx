@@ -833,7 +833,7 @@ describe('the header menu', () => {
     openMenu();
     fireEvent.click(screen.getByText('Start new game'));
     expect(screen.queryByRole('heading', { name: 'Leave the game?' })).toBeNull();
-    await waitFor(() => expect(location.hash).toBe('#/'));
+    await waitFor(() => expect(location.pathname).toBe('/'));
     expect(screen.getByRole('heading', { name: 'Game setup' })).toBeInTheDocument();
   });
 
@@ -871,7 +871,7 @@ describe('the header menu', () => {
     mountApp(liveGame());
     openMenu();
     fireEvent.click(screen.getByText('Report so far'));
-    expect(location.hash).toBe('#/report');
+    expect(location.pathname).toBe('/report');
 
     // The report view, without the words that claim the game is over and
     // without the button that would start a new one.
@@ -883,7 +883,7 @@ describe('the header menu', () => {
     expect(document.querySelector('[data-report-actions]')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Back to the game/ }));
-    await waitFor(() => expect(location.hash).toBe('#/game'));
+    await waitFor(() => expect(location.pathname).toBe('/game'));
     expect(screen.getByRole('button', { name: 'Log' })).toBeInTheDocument();
   });
 
