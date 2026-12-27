@@ -38,7 +38,7 @@ docker compose up -d --wait postgres
 pnpm db:migrate    # creates the tables, and applies new migrations later
 ```
 
-Instead of Docker, `DATABASE_URL` in `.env` can point at a [Neon](https://neon.com) branch of your own. Never develop against production data.
+Instead of Docker, `DATABASE_URL` in `.env` can be the connection URL of any other Postgres. Never develop against production data.
 
 To change the database, edit `apps/server/src/db/schema.ts`, run `pnpm db:generate --name what_changes` and commit the migration it writes.
 

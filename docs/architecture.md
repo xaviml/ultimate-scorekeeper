@@ -18,7 +18,7 @@ flowchart LR
   subgraph Hetzner
     Caddy[Caddy<br/>HTTPS] --> App[Node + Hono<br/>PWA, API, SSE]
   end
-  App --> DB[(Postgres<br/>Neon)]
+  App --> DB[(Postgres)]
 ```
 
 Because the server keeps no data, it can be replaced or multiplied at any time. If a machine dies, we create another and deploy the same image.
@@ -34,7 +34,7 @@ Because the server keeps no data, it can be replaced or multiplied at any time. 
 | Frontend            | React + Vite, the current PWA                                                                                                                     |
 | Server              | Node + Hono, stateless, so instances can be added                                                                                                 |
 | Live updates        | Server-Sent Events (SSE). Between instances, Postgres `LISTEN/NOTIFY`; Redis only if it is ever needed                                            |
-| Database            | Postgres on Neon (Frankfurt), with Drizzle ORM and versioned migrations                                                                           |
+| Database            | Any Postgres, given by its connection URL, with Drizzle ORM and versioned migrations                                                              |
 | Login               | Organizers only, with Better Auth: Google or an email link, no passwords. Passkeys later. The session is an `httpOnly` cookie                     |
 | Links without login | Random tokens, stored as hashes, revocable and rate limited                                                                                       |
 | Hosting             | Hetzner Cloud (CX23, about €6/month) for web and API together, Caddy in front for HTTPS, Cloudflare as CDN                                        |
@@ -172,7 +172,7 @@ One server hosts many tournaments at once, so every table with tournament data c
 ## Local development
 
 - `pnpm dev` at the root starts web and server together. Vite proxies `/api` to the local server, so local works like production: same origin, same cookies.
-- Postgres runs locally with `docker compose up postgres`, or on a Neon branch of your own. Never develop against production data.
+- Postgres runs locally with `docker compose up postgres`, or point `DATABASE_URL` at another one. Never develop against production data.
 - Unfinished tournament screens stay behind the `VITE_TOURNAMENTS` flag, so `main` can always be deployed.
 
 ## CI/CD
@@ -184,10 +184,10 @@ GitHub Actions does everything; nothing is deployed by hand.
 1. Lint and test every package.
 2. Build one Docker image with the PWA and the server.
 3. Push it to GitHub Container Registry.
-4. Run the database migrations on Neon.
+4. Run the database migrations.
 5. Deploy to Hetzner over SSH and restart the container.
 
-**On every pull request:** a preview at `pr-<n>.preview.<domain>` with its own Neon database branch. It is updated on every push and deleted when the PR closes. Previews run on a small server separate from production.
+**On every pull request:** a preview at `pr-<n>.preview.<domain>` with its own database. It is updated on every push and deleted when the PR closes. Previews run on a small server separate from production.
 
 Secrets (database URL, OAuth, SMTP, SSH key) live in GitHub environment secrets and in the server's `.env`, never in the repository.
 

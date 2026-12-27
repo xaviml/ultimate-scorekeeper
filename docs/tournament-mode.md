@@ -116,12 +116,12 @@ The fields of each entity are in the [data model](architecture.md#data-model).
 
 Each phase is made of small pull requests that leave the app working. Phase 2 is the key one: it settles all the infrastructure before any tournament feature is written.
 
-| Phase                   | Scope                                                                                                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0. Prepare              | These two documents, the AGPL-3.0-or-later license, the move to pnpm                                                                                                                             |
-| 1. Monorepo             | Move the app to `apps/web`; extract `packages/core`; games as a list of events; VS Code setup                                                                                                    |
-| 2. End-to-end skeleton  | `apps/server` with Hono and `/health`; Neon and Drizzle with migrations; Dockerfile and `docker compose`; Hetzner, domain and Cloudflare; CI/CD and previews; the web app served from the server |
-| 3. Organizer            | Login (Google and email link), tournaments, divisions, teams and rosters, co-organizers                                                                                                          |
-| 4. Scorekeeper and live | Division links, entry and short setup, events sent to the server, SSE, public page, live panel                                                                                                   |
-| 5. Remaining features   | Taking control, offline queue, preconfigured games, game type and streaming, filter by day, organizer corrections, tournament games in match history                                             |
-| 6. Real-world trial     | Load test (k6: dozens of scorekeepers and about a thousand viewers for an hour) and a pilot at a small tournament                                                                                |
+| Phase                   | Scope                                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Prepare              | These two documents, the AGPL-3.0-or-later license, the move to pnpm                                                                                                                                 |
+| 1. Monorepo             | Move the app to `apps/web`; extract `packages/core`; games as a list of events; VS Code setup                                                                                                        |
+| 2. End-to-end skeleton  | `apps/server` with Hono and `/health`; Postgres and Drizzle with migrations; Dockerfile and `docker compose`; Hetzner, domain and Cloudflare; CI/CD and previews; the web app served from the server |
+| 3. Organizer            | Login (Google and email link), tournaments, divisions, teams and rosters, co-organizers                                                                                                              |
+| 4. Scorekeeper and live | Division links, entry and short setup, events sent to the server, SSE, public page, live panel                                                                                                       |
+| 5. Remaining features   | Taking control, offline queue, preconfigured games, game type and streaming, filter by day, organizer corrections, tournament games in match history                                                 |
+| 6. Real-world trial     | Load test (k6: dozens of scorekeepers and about a thousand viewers for an hour) and a pilot at a small tournament                                                                                    |
