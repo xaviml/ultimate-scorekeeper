@@ -50,13 +50,11 @@ cp "$SSH_KEY.known_hosts" "$PREVIEW_SSH_KEY.known_hosts"
 SSH_KEY=$PREVIEW_SSH_KEY SSH_USER=previews SSH_HOST_KEY_CHECKING=yes on_server "$ip" list >/dev/null
 echo 'The server is ready for the previews'
 
-# One user and password for everybody who tries the previews.
-if on_server "$ip" 'test -e /opt/caddy/previews.env'; then
-  echo 'The previews keep their password: it is in /opt/caddy/previews.env'
-else
-  password=$(openssl rand -hex 16)
-  printf 'PREVIEWS=on\n# base64 of user:password\nPREVIEWS_AUTH=%s\n' "$(printf 'preview:%s' "$password" | base64 -w0)" |
-    on_server "$ip" 'umask 077 && mkdir -p /opt/caddy && cat >/opt/caddy/previews.env'
-  echo "To open a preview: user preview, password $password"
-fi
+# What makes caddy.sh turn the previews' addresses on.
+on_server "$ip" '
+  test -e /opt/caddy/previews.env && exit
+  umask 077
+  mkdir -p /opt/caddy
+  echo PREVIEWS=on >/opt/caddy/previews.env
+'
 echo 'Now run deploy/caddy.sh, which turns their addresses on'

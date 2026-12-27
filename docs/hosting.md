@@ -105,7 +105,7 @@ Every pull request against `main` gets its own copy of the app at `https://pr-<n
 
 - **They run on the production server**, at most three at once. Each one is limited to 256 MB of memory and half a processor, and production goes first for both.
 - **The database** is a branch of a separate [Neon](https://neon.com) project, which has no production data. It takes nothing from the server.
-- **One user and password** opens all of them.
+- **Anyone with the link** can open them: there is no login.
 - **Sharing a report is turned off**, because the share server is production's.
 - **Pull requests from forks and from Dependabot** have no preview: their code does not get to run on the server.
 
@@ -138,7 +138,7 @@ Until the last step, nothing is published and every run of the workflow is skipp
    deploy/previews/setup.sh
    ```
 
-   It creates the key and a `previews` user whose only power is to run one command, `scorekeeper-preview`, and prints the password of the previews. Keep it.
+   It creates the key and a `previews` user whose only power is to run one command, `scorekeeper-preview`.
 
 3. **DNS.** This points every subdomain without a record of its own at the server. Cloudflare's certificate already covers them.
 
@@ -151,7 +151,7 @@ Until the last step, nothing is published and every run of the workflow is skipp
    ```bash
    deploy/caddy.sh
    curl -o /dev/null -w '%{http_code}\n' https://ulti-scorekeeper.app/health         # 200
-   curl -o /dev/null -w '%{http_code}\n' https://pr-1-preview.ulti-scorekeeper.app   # 401, once it has the certificate
+   curl -o /dev/null -w '%{http_code}\n' https://pr-1-preview.ulti-scorekeeper.app   # 502, once it has the certificate: that preview is not running
    curl -o /dev/null -w '%{http_code}\n' https://other.ulti-scorekeeper.app          # 404
    ```
 
@@ -169,7 +169,7 @@ Until the last step, nothing is published and every run of the workflow is skipp
 
 The first preview fails if the server is refused its image: make the package `ultimate-scorekeeper-preview` public, as with [the app's](#github), and run the job again.
 
-After a change in `deploy/previews/server`, run `setup.sh` again; it keeps the key and the password. For a new password, delete `/opt/caddy/previews.env` on the server and run `setup.sh` and `caddy.sh`.
+After a change in `deploy/previews/server`, run `setup.sh` again; it keeps the key and `/opt/caddy/previews.env`.
 
 ### Turn them off
 
@@ -200,7 +200,7 @@ To let people in by email instead of a shared password, put [Cloudflare Access](
 | `/opt/ultiscorekeeper/docker-compose.yml` | A copy of `deploy/app`, with the version that is running. Replaced by every deploy                                            |
 | `/opt/ultiscorekeeper/.env`               | The app's settings ([`.env.example`](../.env.example)), edited by hand. After a change, run `docker compose up -d` next to it |
 | `/opt/caddy`                              | A copy of `deploy/caddy`, replaced by `caddy.sh`                                                                              |
-| `/opt/caddy/previews.env`                 | Turns the previews' addresses on, with their password. Written by `previews/setup.sh`                                         |
+| `/opt/caddy/previews.env`                 | Turns the previews' addresses on. Written by `previews/setup.sh`                                                              |
 | `/opt/previews`                           | A folder for every preview, and a copy of `deploy/previews/server`                                                            |
 | `/opt/caddy/.env`                         | The Cloudflare token and the domain, replaced by `caddy.sh`. Apart from the app, which never sees the token                   |
 
