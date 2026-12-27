@@ -19,6 +19,9 @@ export const fieldLabel = 'block text-xs uppercase tracking-wide text-chalk/60 m
 /** The small print under a field or a switch: what the setting will do. */
 export const hintText = 'text-xs leading-snug text-chalk/50 pt-1';
 
+/** What went wrong with a field, under it. */
+export const errorText = 'text-xs leading-snug text-signal';
+
 export const sectionTitle =
   'font-board text-accent text-sm font-semibold uppercase tracking-widest';
 
