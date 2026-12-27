@@ -1,7 +1,9 @@
 # The app, its server and Postgres. docs/self-hosting.md explains how to run it,
 # and .env.example how to configure it.
 
-x-database-url: &database-url ${DATABASE_URL:-postgresql://scorekeeper:scorekeeper@postgres:5432/scorekeeper}
+# Not DATABASE_URL: in .env that is the address for development, and its localhost
+# is another place inside a container.
+x-database-url: &database-url ${DOCKER_DATABASE_URL:-postgresql://scorekeeper:scorekeeper@postgres:5432/scorekeeper}
 
 services:
   server:

@@ -33,7 +33,7 @@ pnpm build    # production build in apps/web/dist/ and apps/server/dist/
 The app works without the server. The server needs Postgres, which Docker can run:
 
 ```bash
-cp .env.example .env    # then uncomment DATABASE_URL
+cp .env.example .env
 docker compose up -d --wait postgres
 pnpm db:migrate    # creates the tables, and applies new migrations later
 ```

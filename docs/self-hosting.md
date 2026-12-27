@@ -34,7 +34,13 @@ When someone shares a report as a link, the app stores that game on a share serv
 
 ## Use another Postgres
 
-Set `DATABASE_URL` in `.env` to use a database elsewhere, such as [Neon](https://neon.com). The Postgres container still runs, unused. The database may not be newer than Postgres 18, or the backups fail.
+Set `DOCKER_DATABASE_URL` in `.env` to use a database elsewhere, such as [Neon](https://neon.com):
+
+```
+DOCKER_DATABASE_URL=postgresql://user:password@db.example.com/scorekeeper?sslmode=verify-full
+```
+
+The server and the backups then use that one, and the Postgres container still runs, unused. `DATABASE_URL` is a different setting, only for developing the app outside Docker: compose ignores it. The database may not be newer than Postgres 18, or the backups fail.
 
 ## Backups
 
