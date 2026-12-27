@@ -106,7 +106,6 @@ describe('the turnover pickers', () => {
 describe('the scorer and assist pickers', () => {
   const goal = (): LogEntry => ({
     id: 1,
-    wallClock: '10:00:00',
     atMs: 0,
     gameSeconds: 30,
     type: 'goal',

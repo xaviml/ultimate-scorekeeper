@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
-import { playersOnField, rosterTeams } from '@scorekeeper/core';
+import { playersOnField, rosterTeams, uid } from '@scorekeeper/core';
 import type { StoppagePlayer, TeamId } from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import { CheckField } from './CheckField';
@@ -110,7 +110,7 @@ export function InjuryAttributionDialog({
               label={t('addPlayer')}
               players={[]}
               onAdd={(number, name) =>
-                dispatch({ type: 'ADD_PLAYER', team: tracked, number, name })
+                dispatch({ type: 'ADD_PLAYER', team: tracked, id: uid(), number, name })
               }
             />
           )}

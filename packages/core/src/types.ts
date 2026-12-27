@@ -355,8 +355,10 @@ export type LogType =
 
 export interface LogEntry {
   id: number;
-  wallClock: string; // real-world time, e.g. "17:42:05"
-  /** Same instant as wallClock but as an epoch ms, for computing real-world durations without reparsing a locale-formatted string. */
+  /**
+   * When it happened, as epoch ms. Never stored as text: the time of day depends on
+   * the phone's time zone and language, so it is formatted where it is shown.
+   */
   atMs: number;
   gameSeconds: number; // elapsed game clock at the moment of the event
   type: LogType;
@@ -744,7 +746,7 @@ export interface GameState {
    * wall-clock instant the last applied second ended. A `TICK` carrying `now` runs
    * one second of game logic for each whole second between this and `now`, so the
    * clocks follow real time however irregularly the heartbeat fires (a backgrounded
-   * tab, a locked phone, a reload). Null until the first such tick of a game.
+   * tab, a locked phone, a reload). Set by START_GAME; null before it.
    */
   clockAnchorMs: number | null;
   /** Epoch ms of the scheduled kickoff, while status is 'awaitingStart'; null otherwise. */
@@ -839,7 +841,12 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'START_GAME'; config: GameConfig }
+  /**
+   * `startingAtMs` is the scheduled kickoff, absent when there is none. The caller
+   * works it out from `config.startingTime`, because an "HH:MM" only means an instant
+   * on the phone it was typed on.
+   */
+  | { type: 'START_GAME'; config: GameConfig; startingAtMs?: number }
   /** Manual "Start game" tap: opens the pull from 'notStarted', or early from 'awaitingStart' before the scheduled kickoff arrives. */
   | { type: 'BEGIN_PLAY' }
   | { type: 'PULL_THROWN' }
@@ -916,7 +923,8 @@ export type Action =
   /**
    * Correct the field and the teams' names and colours from the game setup dialog.
    * A team in `load` was picked from the saved teams: its roster replaces the one
-   * in play (see `canEditGameInfo` and the reducer for what that costs).
+   * in play (see `canEditGameInfo` and the reducer for what that costs). The caller
+   * gives those players ids of this game's own, never the stored ones.
    */
   | {
       type: 'EDIT_GAME_INFO';
@@ -924,7 +932,8 @@ export type Action =
       teams: Record<TeamId, TeamConfig>;
       load?: Partial<Record<TeamId, { players: PlayerInfo[]; lines: SavedLine[] }>>;
     }
-  | { type: 'ADD_PLAYER'; team: TeamId; number: string; name: string }
+  /** `id` is minted by the caller (`uid`): the reducer never makes anything up. */
+  | { type: 'ADD_PLAYER'; team: TeamId; id: string; number: string; name: string }
   | { type: 'REMOVE_PLAYER'; team: TeamId; id: string }
   /** Mark a roster player MMP/FMP, from the roster editor's gender toggle. */
   | { type: 'SET_PLAYER_GENDER'; team: TeamId; id: string; gender: Gender | null }

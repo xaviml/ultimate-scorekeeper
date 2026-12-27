@@ -1,4 +1,5 @@
 export * from './types';
+export * from './gameEvent';
 export * from './gameReducer';
 export * from './lines';
 export * from './pointStory';

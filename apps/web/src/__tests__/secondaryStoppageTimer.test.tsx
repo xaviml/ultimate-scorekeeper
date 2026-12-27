@@ -77,7 +77,6 @@ describe('the secondary clock while a call, stoppage or SOTG stoppage is open', 
     state.log = [
       {
         id: 1,
-        wallClock: '10:00:00',
         atMs: base,
         gameSeconds: 0,
         type: 'sotgStart',

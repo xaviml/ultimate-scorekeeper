@@ -65,18 +65,54 @@ ultimate-scorekeeper/
 
 This is the central decision of tournament mode. A game is its configuration plus an ordered list of events that only grows. The score, the clocks and the report are calculated from that list by the same code (`packages/core`) on the phone, on the server and on the public page.
 
-- Each event carries an id generated on the client, its order within the game, its timestamp and the control number (see [Game control](#game-control)).
 - Sending the same event twice has no effect.
-- Undoing and editing are new events that cancel or correct earlier ones. A stored event is never modified.
+- Undoing and editing are new events that cancel or correct earlier ones. A stored event is never modified. Correcting a finished game is one more event too.
 - The server stores and distributes events, and checks that the device sending them has control of the game.
 - No derived number (score, holds, breaks) is stored as the source of truth. At most, it is cached.
 
-### Starting point in today's code
+### The event format
 
-The reducer is already pure and the report is already calculated from the game state, which fits this model. Phase 1 has to settle:
+An event is one of the reducer's actions in a versioned envelope. The type and the code that reads and writes it are in [`packages/core/src/gameEvent.ts`](../packages/core/src/gameEvent.ts).
 
-- **What an event is.** The natural candidate is the reducer's actions with a timestamp, except `TICK`, which can be reconstructed from the timestamps. This still has to be designed and tested.
-- **Undo.** Today it is a stack of `GoalSnapshot`s. It becomes an event that cancels an earlier one, and what the user sees must be identical.
+```json
+{
+  "v": 1,
+  "id": "5b0c6a0e-…",
+  "order": 42,
+  "atMs": 1798279200000,
+  "control": 1,
+  "rules": 1,
+  "action": { "type": "UNDO_GOAL", "target": "e91d2f7c-…" }
+}
+```
+
+| Field     | Meaning                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `v`       | Version of this format                                                                                                               |
+| `id`      | Generated on the client. The same id twice is the same event                                                                         |
+| `order`   | Position in the game, from 1 and without gaps                                                                                        |
+| `atMs`    | When it happened, in epoch milliseconds, on the clock of the device that recorded it                                                 |
+| `control` | The control number that device held (see [Game control](#game-control))                                                              |
+| `rules`   | Version of the rules it was recorded under. It goes up when a change to the reducer would turn the same events into a different game |
+| `action`  | What happened. The first one is always `START_GAME`, with the whole configuration                                                    |
+
+The game an event belongs to is not in the event: it is the list the event is in.
+
+- **Which actions are events.** All of them except `TICK`, which the timestamps make redundant, and `BACK_TO_CONFIG`, which leaves the game for a new one instead of changing it.
+- **Corrections name their target.** Undoing a goal, a turnover or a pass, saying who scored, and editing or deleting a row of the log carry the id of the event they correct, never its position in the log. If the target no longer stands, the correction does nothing.
+- **An event says everything the rebuild needs.** The reducer invents nothing: ids of players added during the game and the instant of a scheduled kickoff travel in the event. Times are stored as instants and turned into text only when they are shown, so a phone in another time zone rebuilds the same game.
+- **Rebuilding a game.** Before each event the clock is brought up to the event's `atMs`, which replays the seconds in between, and then the action is applied. The device that scores has to do the same before each action; then every device gets an identical game, down to the second.
+- **What stops a rebuild.** A gap in the order, or an event written by a newer version of the app. Both are errors, never a guess.
+
+`gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
+
+`realGames.test.ts` does the same with five tournament games that were shared from the app. A shared game carries its state but not the taps, so the taps are recovered from the log, mis-taps undone during the game included. Each game is rebuilt identical to what was shared: score, clocks, caps, possession times and log. Those games also show why the clock has to be brought up to date before each action: about three in ten rows had been logged one second behind the device's clock. Roster changes and log corrections made during a game do not appear in them, so only the simulated games cover those.
+
+Two limits come from trusting the device's clock. If it is changed in the middle of a game, the time between the last event and the change can be lost in the rebuild. And a rebuild counts at most six hours between two events, the limit the app already has for a wrong clock.
+
+### Still to do in phase 1
+
+- **Use it.** The app still keeps the game as state and does not record events yet. When it does, it has to bring the clock up to date before each action, as above.
 - **Compatibility.** Match history on the phone and `#/s/<id>` links store the full game state. They must still open.
 
 ## Game control
@@ -107,7 +143,7 @@ A device that loses its connection keeps scoring and queues its events:
 | Scorekeeper link     | token (stored as a hash), division or game, revoked                                                                 | One per division, one per preconfigured game and one per started game     |
 | Game                 | id, tournament, division, teams, game colors, field, start time, type, streaming link, status, starting scorekeeper | Preconfigured by an organizer or created by a scorekeeper                 |
 | Control              | game, device, control number                                                                                        | Who is scoring now                                                        |
-| Event                | id, game, order, timestamp, control number, type, data                                                              | Append-only, organizer corrections included                               |
+| Event                | id, game, order, timestamp, control number, format and rules versions, action                                       | Append-only, organizer corrections included                               |
 
 One server hosts many tournaments at once, so every table with tournament data carries `tournamentId`, and queries and permissions filter by it.
 
@@ -169,7 +205,6 @@ The main criteria were that anyone can run their own server with `docker compose
 ## Open questions
 
 - **Domain name:** still to be chosen and registered.
-- **Event format:** reducer actions with a timestamp, or something else.
 - **Today's share server:** keep it for local games, or fold it into the new server.
 - **Routes:** keep hash routes (`#/...`), or move to real paths once our own server serves the web app.
 - **Transactional email provider:** Brevo or Scaleway.

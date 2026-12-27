@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { canEditGameInfo } from '@scorekeeper/core';
+import { canEditGameInfo, uid } from '@scorekeeper/core';
 import type { GameConfig, SavedTeam, TeamId } from '@scorekeeper/core';
 import { renameTeam } from '../state/rosterStorage';
 
@@ -62,7 +62,12 @@ export function useGameInfoDraft() {
     > = {};
     for (const id of TEAMS) {
       const d = draft.teams[id];
-      if (d.picked) load[id] = { players: d.picked.players, lines: d.picked.lines ?? [] };
+      if (d.picked)
+        load[id] = {
+          // Ids are minted per game, as the setup screen does when loading one.
+          players: d.picked.players.map((p) => ({ ...p, id: uid() })),
+          lines: d.picked.lines ?? [],
+        };
       // A plain rename carries the stored team along. The roster sync in GameContext
       // then writes the game's current values under the new name. Not onto the other
       // team's name, though: swapping the two would chain the moves and the second

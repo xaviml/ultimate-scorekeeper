@@ -23,6 +23,11 @@ export function formatTime(atMs: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** "10:00:42", for the start and finish times, which are read next to a duration in seconds. */
+export function formatTimeWithSeconds(atMs: number): string {
+  return `${formatTime(atMs)}:${pad(new Date(atMs).getSeconds())}`;
+}
+
 /** "22/11/2026 10:00". */
 export const formatDateTime = (atMs: number) => `${formatDate(atMs)} ${formatTime(atMs)}`;
 

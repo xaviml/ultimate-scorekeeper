@@ -13,7 +13,7 @@ const t: TFunc = (key, vars) => {
 
 let nextLogId = 1;
 function entry(type: LogEntry['type'], patch: Partial<LogEntry> = {}): LogEntry {
-  return { id: nextLogId++, wallClock: '10:00:00', atMs: 0, gameSeconds: 0, type, ...patch };
+  return { id: nextLogId++, atMs: 0, gameSeconds: 0, type, ...patch };
 }
 
 function point(patch: Partial<PointRecord> = {}): PointRecord {

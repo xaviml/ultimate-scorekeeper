@@ -222,7 +222,14 @@ describe('the game setup dialog', () => {
     const panel = openSetup(
       game((s) => {
         s.config.startingTime = { enabled: true, time: '17:00' };
-        s.log = [{ id: 1, wallClock: '17:06:12', atMs: 0, gameSeconds: 0, type: 'gameStart' }];
+        s.log = [
+          {
+            id: 1,
+            atMs: new Date(2026, 7, 18, 17, 6, 12).getTime(),
+            gameSeconds: 0,
+            type: 'gameStart',
+          },
+        ];
       }),
     );
 
@@ -328,6 +335,8 @@ describe('correcting the field and the teams from the game setup dialog', () => 
     const s = storedGame();
     expect(s.config.teams.A).toEqual({ name: 'OWLS', color: '#123456' });
     expect(s.config.players.A).toMatchObject([{ number: '5', name: 'Hoot' }]);
+    // Ids are minted for this game, never taken from the store.
+    expect(s.config.players.A[0].id).not.toBe('o1');
     expect(s.removedPlayers.A).toEqual([{ id: 'a1', number: '7', name: 'Alex' }]);
     // The team it replaced stays stored as it was.
     expect(savedTeams().map((t) => t.name)).toEqual(expect.arrayContaining(['RAVENS', 'OWLS']));

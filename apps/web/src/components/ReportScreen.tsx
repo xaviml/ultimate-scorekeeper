@@ -11,6 +11,7 @@ import {
   turnoverPlayersTracked,
 } from '@scorekeeper/core';
 import type { PlayerStatView, TeamId } from '@scorekeeper/core';
+import { formatTimeWithSeconds } from '../state/dateFormat';
 import { formatClock } from '../state/durationFormat';
 import { pointsModel, pointsTextLines } from '../state/pointsModel';
 import { copyText } from '../state/clipboard';
@@ -147,8 +148,9 @@ export default function ReportScreen({
 
     const startEntry = state.log.find((e) => e.type === 'gameStart');
     const endEntry = [...state.log].reverse().find((e) => e.type === 'gameEnd');
-    if (startEntry) lines.push(t('reportStarted', { time: startEntry.wallClock }));
-    if (endEntry) lines.push(t('reportFinished', { time: endEntry.wallClock }));
+    if (startEntry)
+      lines.push(t('reportStarted', { time: formatTimeWithSeconds(startEntry.atMs) }));
+    if (endEntry) lines.push(t('reportFinished', { time: formatTimeWithSeconds(endEntry.atMs) }));
     if (startEntry && endEntry) {
       const durationSeconds = Math.round((endEntry.atMs - startEntry.atMs) / 1000);
       lines.push(t('reportDuration', { duration: formatClock(durationSeconds) }));

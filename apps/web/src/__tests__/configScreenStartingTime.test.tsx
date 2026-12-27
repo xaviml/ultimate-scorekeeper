@@ -85,4 +85,18 @@ describe('config screen starting time refresh', () => {
 
     expect(startingTimeInput().value).toBe('20:45');
   });
+
+  it('starts the game waiting for the scheduled time', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 1, 20, 25, 0));
+
+    renderGameThenBackToConfig('20:45');
+    fireEvent.click(screen.getByText('start game'));
+    fireEvent.click(screen.getByText('back to config'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
+
+    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    expect(stored.status).toBe('awaitingStart');
+    expect(stored.startingAtMs).toBe(new Date(2026, 0, 1, 20, 45, 0).getTime());
+  });
 });

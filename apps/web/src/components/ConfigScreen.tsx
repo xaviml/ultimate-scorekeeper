@@ -77,23 +77,22 @@ function suggestedStartingTime(date: Date = new Date()): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/** Whole minutes from now until a configured "HH:MM" today, rounded up; null if not ahead. */
-function minutesUntil(time: string, nowMs: number): number | null {
+/** The instant a configured "HH:MM" falls on today, on this phone's clock; null if it isn't a time. */
+function todayAt(time: string, nowMs: number): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time);
   if (!match) return null;
-  const d = new Date(nowMs);
-  d.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  const ms = d.getTime() - nowMs;
+  return new Date(nowMs).setHours(Number(match[1]), Number(match[2]), 0, 0);
+}
+
+/** Whole minutes from now until a configured "HH:MM" today, rounded up; null if not ahead. */
+function minutesUntil(time: string, nowMs: number): number | null {
+  const ms = (todayAt(time, nowMs) ?? nowMs) - nowMs;
   return ms > 0 ? Math.ceil(ms / 60000) : null;
 }
 
 /** Whether a configured "HH:MM" starting time is still ahead of the current time (today). */
 function startingTimeIsFuture(time: string): boolean {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time);
-  if (!match) return false;
-  const d = new Date();
-  d.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return d.getTime() > Date.now();
+  return minutesUntil(time, Date.now()) !== null;
 }
 
 function Section({
@@ -1474,7 +1473,15 @@ export default function ConfigScreen() {
           <button
             className="shrink-0 rounded-lg bg-accent px-5 py-3 font-board text-base font-bold text-panel active:scale-[0.99] disabled:opacity-40 disabled:active:scale-100"
             disabled={!canStart}
-            onClick={() => dispatch({ type: 'START_GAME', config: cfg })}
+            onClick={() =>
+              dispatch({
+                type: 'START_GAME',
+                config: cfg,
+                startingAtMs: cfg.startingTime.enabled
+                  ? (todayAt(cfg.startingTime.time, Date.now()) ?? undefined)
+                  : undefined,
+              })
+            }
           >
             {t('startGame')}
           </button>

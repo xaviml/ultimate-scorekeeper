@@ -13,7 +13,7 @@ import { LogEditDialog } from './LogEditDialog';
  *
  * Only the game clock is shown, not the time of day: a volunteer looking for an
  * event thinks in "twelve minutes in", and the report still prints the real start
- * and finish times at the top (the entries keep their `wallClock` for it).
+ * and finish times at the top (the entries keep their `atMs` for it).
  *
  * `editable` adds the actions column, and belongs to the in-game dialog only — the
  * report is a record of a finished game, and "delete the newest entry" has nothing
