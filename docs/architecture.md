@@ -51,7 +51,7 @@ ultimate-scorekeeper/
 │  └─ server/       Hono API, login and live updates
 ├─ packages/
 │  ├─ core/         rules, events, report calculation; no React, no server
-│  └─ contracts/    API types and validation, shared
+│  └─ contracts/    API types and validation, events included, shared
 ├─ worker/          today's share server (Cloudflare), while it is in use
 ├─ docs/
 ├─ docker-compose.yml
@@ -59,7 +59,7 @@ ultimate-scorekeeper/
 └─ pnpm-workspace.yaml
 ```
 
-`core` depends on nothing. It returns data, never text: wording and translations belong to the app that shows them. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
+`core` depends on nothing. It returns data, never text: wording and translations belong to the app that shows them. `contracts` depends on `core`, for the events. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
 
 ## A game is a list of events
 
@@ -105,6 +105,8 @@ The game an event belongs to is not in the event: it is the list the event is in
 - **Rebuilding a game.** Before each event the clock is brought up to the event's `atMs`, which replays the seconds in between, and then the action is applied. The device that scores does the same before each action, so every device gets an identical game, down to the second.
 - **Undoing a goal.** The rebuild keeps, in memory, the game each goal was scored in, and an undo goes back to it for what the goal changed. It is worked out from the events, never stored.
 - **What stops a rebuild.** A gap in the order, or an event written by a newer version of the app. Both are errors, never a guess.
+
+**Checking an event that arrives.** Phones have no account, so the server cannot trust what they send. `parseGameEvent` in [`packages/contracts`](../packages/contracts/src/gameEvent.ts) checks the shape of an event and the size of everything in it, and drops what it does not know. It tells an event from a newer version of the app, which is not an error of the sender, from a malformed one. It does not check whether the action is legal in its game: that is for the rebuild. Nor does it limit how many events or bytes arrive in one request, which is for the endpoint. Nothing calls it yet.
 
 `gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
 
