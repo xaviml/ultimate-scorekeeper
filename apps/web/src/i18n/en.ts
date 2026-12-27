@@ -683,6 +683,7 @@ export const en = {
   reportStarted: 'Started: {time}',
   reportFinished: 'Finished: {time}',
   reportDuration: 'Duration: {duration}',
+  timeInPlace: '{time}, {place} time',
   finalScore: 'Final score',
   statHolds: 'Holds',
   statClean: 'Clean',

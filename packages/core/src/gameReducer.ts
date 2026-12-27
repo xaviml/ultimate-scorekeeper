@@ -1465,6 +1465,7 @@ export function gameReducer(state: GameState, action: ReducerAction): GameState 
         id: state.id,
         phase: 'game',
         clockAnchorMs: now,
+        timeZone: action.timeZone,
       };
       const { startingAtMs } = action;
       // A kickoff time set for the future holds the game at 'awaitingStart' rather

@@ -1480,6 +1480,7 @@ export default function ConfigScreen() {
                 startingAtMs: cfg.startingTime.enabled
                   ? (todayAt(cfg.startingTime.time, Date.now()) ?? undefined)
                   : undefined,
+                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
               })
             }
           >

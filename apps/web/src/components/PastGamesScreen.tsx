@@ -16,7 +16,7 @@ import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { CrossIcon, HistoryIcon } from './icons';
 import { SectionCard } from './SectionCard';
 import ReportScreen from './ReportScreen';
-import { formatDayHeading, formatTime } from '../state/dateFormat';
+import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFormat';
 import { contrastText, teamOutline } from './ui';
 
 /**
@@ -96,7 +96,7 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
         {groups.map((group) => (
           <SectionCard
             key={group.key}
-            title={formatDayHeading(group.atMs, lang)}
+            title={formatDayHeading(group.atMs, lang, group.timeZone)}
             icon={<HistoryIcon size="w-4 h-4" />}
             className="!space-y-0"
           >
@@ -125,7 +125,7 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
                       <div className="flex items-center gap-2 text-xs text-chalk/50">
                         <span className="font-clock text-sm">
                           {/* The day is the card's heading, so a row only needs the time it started. */}
-                          {formatTime(gameStartedAtMs(game))}
+                          {formatInGameZone(formatTime, gameStartedAtMs(game), game.timeZone, t)}
                         </span>
                         {unfinished && (
                           <span

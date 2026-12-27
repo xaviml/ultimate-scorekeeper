@@ -3,7 +3,7 @@
  * score (`reportMeta`) and the message a shared link is sent with (`shareMessage`). Pure and unit-tested; the screen only lays these out.
  */
 import type { TFunc } from '../i18n/useT';
-import { formatDateTime } from './dateFormat';
+import { formatDateTime, formatInGameZone } from './dateFormat';
 import {
   passAverageFor,
   passesFor,
@@ -133,9 +133,9 @@ export function teamStatRows(state: GameState, t: TFunc): StatRow[] {
  * the score and the shared message both say it, with the year, so a report opened
  * weeks later still says when it was played. Null for a game that never started.
  */
-function startedAt(state: GameState): string | null {
+function startedAt(state: GameState, t: TFunc): string | null {
   const start = state.log.find((e) => e.type === 'gameStart');
-  return start ? formatDateTime(start.atMs) : null;
+  return start ? formatInGameZone(formatDateTime, start.atMs, state.timeZone, t) : null;
 }
 
 /** The field as the report names it, or null for one left blank (left out rather than printed empty). */
@@ -153,7 +153,7 @@ export function reportMeta(state: GameState, t: TFunc): string[] {
   const segments: string[] = [];
   const field = fieldLabel(state, t);
   if (field) segments.push(field);
-  const when = startedAt(state);
+  const when = startedAt(state, t);
   if (!when) return segments;
   segments.push(when);
   const start = state.log.find((e) => e.type === 'gameStart')!;
@@ -178,6 +178,6 @@ export function reportMeta(state: GameState, t: TFunc): string[] {
 export function shareMessage(state: GameState, t: TFunc, url: string): string {
   const { A, B } = state.config.teams;
   const score = `${A.name} ${state.scores.A} — ${state.scores.B} ${B.name}`;
-  const details = [fieldLabel(state, t), startedAt(state)].filter(Boolean).join(' · ');
+  const details = [fieldLabel(state, t), startedAt(state, t)].filter(Boolean).join(' · ');
   return [[score, details].filter(Boolean).join('\n'), url].join('\n\n');
 }

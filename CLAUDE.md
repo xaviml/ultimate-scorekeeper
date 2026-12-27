@@ -47,7 +47,7 @@ A single-page PWA with **no server and no router library**. Every page has a has
 
 Guard functions are exported alongside the reducer and reused by the UI to decide what to disable or explain: `canScore`, `canUndo`, `timeoutAvailability`, `pullFromSide`, `leftEndzoneTeam`. Each returns `{ ok, reason? }`, and `reason` is an i18n key suffix (see below) — so a new rejection path needs a matching translation in both dictionaries.
 
-**The reducer reads nothing from the device but `Date.now()`, and that only through `nowMs()`.** A game has to come out identical when its events are replayed on another phone (`gameEvent.ts`, described in `docs/architecture.md`), so ids (`ADD_PLAYER`, the players of an `EDIT_GAME_INFO` load) and the scheduled kickoff's instant (`START_GAME`'s `startingAtMs`) are worked out by whoever dispatches and travel in the action, and `LogEntry.atMs` is formatted where it is shown (`dateFormat.ts`). A new action is automatically an event; `gameEvent.test.ts` fails to compile until it is listed there, and its random games must reach it. A change that makes stored events mean something different bumps `RULES_VERSION`.
+**The reducer reads nothing from the device but `Date.now()`, and that only through `nowMs()`.** A game has to come out identical when its events are replayed on another phone (`gameEvent.ts`, described in `docs/architecture.md`), so ids (`ADD_PLAYER`, the players of an `EDIT_GAME_INFO` load) the scheduled kickoff's instant (`START_GAME`'s `startingAtMs`) and the phone's time zone (its `timeZone`) are worked out by whoever dispatches and travel in the action, and `LogEntry.atMs` is formatted where it is shown (`dateFormat.ts`). A new action is automatically an event; `gameEvent.test.ts` fails to compile until it is listed there, and its random games must reach it. A change that makes stored events mean something different bumps `RULES_VERSION`.
 
 **The game in hand is its list of events, and `GameState` is what they add up to.** `GameContext` holds a `GameReplay` (`gameEvent.ts`): every dispatch but `TICK` and `BACK_TO_CONFIG` goes through `recordAction`, which brings the clock up to the tap's instant, drops what the rules refuse and otherwise appends an event and applies it. The dispatch wrapper supplies the time and the event's id, because a reducer may not make them up. Components still read state and dispatch the same `Action`s. Things to know:
 
@@ -262,6 +262,14 @@ The report is a pure read of a `GameState` — the stat tables, point by point, 
 - **The cap is 50, oldest first.** A stored game is tens of KB and localStorage is ~5 MB for the whole origin (saved teams and UI preferences share it). The write sorts before it slices, so the game just filed can never be the one dropped.
 - **An archived report is read-only structurally, not by convention.** `PastGamesScreen` hands the stored state to `ReportScreen mode="archived"` through `StateCtx`, with a `DispatchCtx` whose dispatch does nothing — so every control that could change a game either isn't rendered in that mode or dispatches into a void, and the game being set up underneath is untouched whatever happens. `ReportScreen`'s `live` prop became that `mode` (`'phase' | 'live' | 'archived'`): `archived` behaves exactly like `live` — a page over another screen, its way back a callback, no "New game" — with one difference, the back button's wording, since "Back to the game" is a lie where there is no game to go back to.
 - **It is a page** (`#/history`, and `#/history/<id>` for one game's report), opened over setup, which stays mounted underneath; the list stays mounted under an open game too, so backing out of a report comes back to the list where it was. An address naming a game the archive does not have falls back to the list.
+
+### A game's times are shown where it was played
+
+`GameState.timeZone` is the IANA zone of the phone that started the game. Every wall-clock time of a game (the report's meta line, the copied text, the shared message, match history, the setup dialog's kickoff) goes through `formatInGameZone` (`dateFormat.ts`), never through a bare format:
+
+- **The label only appears when the reader's clock says something else** ("09:00, Sydney time"). `awayZone` compares the clocks at that instant, not the zone names, so Madrid and Paris are the same and nothing changes on screen.
+- **Match history's day is the game's too** (`groupGamesByDate`), or a labelled 09:00 would sit under the day before.
+- **The field is absent, not null, on a game from before it existed**, which is shown in the reader's time. A zone the browser does not know falls back the same way, since a shared game is input anyone could have written.
 
 ### i18n key conventions
 
