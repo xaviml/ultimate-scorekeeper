@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ultimate Scorekeeper</title>
+    <link rel="canonical" href="https://ulti-scorekeeper.app/" />
+    <script>
+      // Keeps the page asked for, hash included: links to shared reports have to keep opening.
+      location.replace(
+        'https://ulti-scorekeeper.app/' +
+          location.pathname.replace(/^\/ultimate-scorekeeper\/?/, '') +
+          location.search +
+          location.hash,
+      );
+    </script>
+    <noscript
+      ><meta http-equiv="refresh" content="0; url=https://ulti-scorekeeper.app/"
+    /></noscript>
+  </head>
+  <body>
+    <p>
+      Ultimate Scorekeeper is now at
+      <a href="https://ulti-scorekeeper.app/">ulti-scorekeeper.app</a>.
+    </p>
+  </body>
+</html>

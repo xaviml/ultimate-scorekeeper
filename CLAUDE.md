@@ -35,7 +35,7 @@ pnpm --filter @scorekeeper/core test src/__tests__/gameReducer.test.ts  # single
 pnpm test -t "blocks scoring before the pull"     # single test by name
 ```
 
-CI (`.github/workflows/deploy.yml`) runs lint → test → build on PRs and on `main`. On `main` it then builds the Docker image, pushes it to GitHub Container Registry, applies the migrations to the production database and deploys to our server. It also deploys `apps/web/dist/` to GitHub Pages, where the app stays until that address redirects to our own server. A migration runs while the previous version is still serving, so it must not break that version. The Pages build sets `GITHUB_PAGES=true`, which switches Vite `base` to `/ultimate-scorekeeper/`; rename the repo and you must update `vite.config.ts`.
+CI (`.github/workflows/deploy.yml`) runs lint → test → build on PRs and on `main`. On `main` it then builds the Docker image, pushes it to GitHub Container Registry, applies the migrations to the production database and deploys to our server. It also publishes `deploy/pages/` to GitHub Pages, the app's old address: a page that redirects to the same path and hash on our own server. A migration runs while the previous version is still serving, so it must not break that version. Rename the repo and you must update the path that page strips.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ A single-page PWA with **no server and no router library**. Every page has an ad
 
 ### Pages have addresses, and the browser's history is the app's
 
-`/` setup, `/game`, `/report`, `/history`, `/history/<id>`, `/s/<id>` (a shared report, see "Sharing a report is a link"), `/teams`, `/guide`, `/guide/advanced` (`state/route.ts`; `hooks/useRoute.ts` for `useRoute`/`navigate`/`back`/`home`). **Paths, relative to Vite's `base`** (`routePath`/`parseRoute` read `BASE_URL`), so an asset's address must never be relative to the page. Paths need someone to answer them with `index.html`: the server does for anything that is not a file (`apps/server/src/web.ts`), a copy named `404.html` does on GitHub Pages while the app is still there (`deploy.yml`), and the service worker does offline. Things that hold it together:
+`/` setup, `/game`, `/report`, `/history`, `/history/<id>`, `/s/<id>` (a shared report, see "Sharing a report is a link"), `/teams`, `/guide`, `/guide/advanced` (`state/route.ts`; `hooks/useRoute.ts` for `useRoute`/`navigate`/`back`/`home`). **Paths, relative to Vite's `base`** (`routePath`/`parseRoute` read `BASE_URL`), so an asset's address must never be relative to the page. Paths need someone to answer them with `index.html`: the server does for anything that is not a file (`apps/server/src/web.ts`), and the service worker does offline. Things that hold it together:
 
 - **Addresses used to be hashes, and links shared then must keep opening** (`…/#/s/<id>`, and the same after the redirect from GitHub Pages, since a browser keeps the hash through a redirect). `replaceOldHash` rewrites one to its path as the app opens, and when one is pasted over the open app's address, which only fires `hashchange`. Nothing writes hashes any more.
 
