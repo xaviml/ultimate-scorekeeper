@@ -81,7 +81,7 @@ describe('a page of the app', () => {
 
 describe('the whistles', () => {
   /** Runs sw.js with every request already cached as a ten-byte audio file. */
-  function start() {
+  function start(script = source) {
     const listeners: Record<string, (e: unknown) => void> = {};
     const scope = {
       addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
@@ -122,7 +122,7 @@ describe('the whistles', () => {
       }
     }
     const offline = () => Promise.reject(new Error('offline'));
-    new Function('self', 'caches', 'fetch', 'Request', 'Response', source)(
+    new Function('self', 'caches', 'fetch', 'Request', 'Response', script)(
       scope,
       caches,
       offline,
@@ -156,6 +156,19 @@ describe('the whistles', () => {
     expect(addAll.mock.calls[0][0]).toEqual(
       expect.arrayContaining(['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3']),
     );
+  });
+
+  // The first visit fetches them before the worker is in charge, so nothing else
+  // would store them, and the stored page without them is a blank screen.
+  it("are stored along with the build's scripts and styles", async () => {
+    const assets = ['assets/index-abc.js', 'assets/index-def.css'];
+    const { listeners, addAll } = start(
+      source.replace('const ASSETS = [];', `const ASSETS = ${JSON.stringify(assets)};`),
+    );
+    let installed: Promise<unknown> = Promise.resolve();
+    listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
+    await installed;
+    expect(addAll.mock.calls[0][0]).toEqual(expect.arrayContaining(assets));
   });
 
   it.each([

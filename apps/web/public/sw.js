@@ -1,4 +1,5 @@
-// Minimal app-shell service worker. Static assets are cached on first load;
+// Minimal app-shell service worker. What the app needs to open is stored on
+// install, and the other static files the first time they are fetched;
 // game state is intentionally NEVER persisted (in-memory only, per spec).
 //
 // The version placeholder below is stamped in by scripts/stamp-sw-version.mjs
@@ -20,8 +21,19 @@ const WHISTLES = ['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3'];
 // with every build, so it is taken past the browser's own cache: an old copy
 // would point at files this build does not have.
 const SHELL = './';
+
+// The build's scripts and styles, filled in by scripts/stamp-sw-version.mjs. The
+// first visit fetches them before this worker is in charge, so the fetch rule
+// below never sees them, and the stored page without them is a blank screen. They
+// are stored together with the page: if any is missing, the install fails and the
+// browser tries again on a later visit.
+const ASSETS = [];
+
 const precache = (c) =>
-  Promise.all([c.add(new Request(SHELL, { cache: 'reload' })), c.addAll(WHISTLES)]);
+  Promise.all([
+    c.add(new Request(SHELL, { cache: 'reload' })),
+    c.addAll([...ASSETS, ...WHISTLES]),
+  ]);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(precache));
