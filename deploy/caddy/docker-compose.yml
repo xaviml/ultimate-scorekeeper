@@ -1,5 +1,5 @@
-# HTTPS for the app, which docker-compose.yml at the root runs apart. The .env
-# next to this file is written by deploy.sh.
+# HTTPS for the app, which runs apart (../app). The .env next to this file is
+# written by caddy.sh.
 name: caddy
 
 services:

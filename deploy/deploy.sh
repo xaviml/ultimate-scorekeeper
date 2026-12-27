@@ -1,32 +1,27 @@
 #!/usr/bin/env bash
-# Puts what is on main on the server and starts it, with Caddy in front. The
-# first time it also creates the app's .env, which later runs leave alone.
+# Puts a version of the app on the server and waits until it answers. GitHub
+# Actions runs it on every merge, after the migrations, which are not done here.
+#   deploy.sh [commit]   the full hash of a commit on main; without it, the latest
 source "$(dirname "$0")/lib.sh"
 
-: "${CLOUDFLARE_API_TOKEN:?is not set}"
+version=${1:-latest}
 ip=$(server_ip)
 
-echo 'Updating the app…'
-on_server "$ip" "DOMAIN='$DOMAIN' bash -s" <<'REMOTE'
-set -euo pipefail
-app=/opt/ultiscorekeeper
-if [[ ! -d $app ]]; then
-  git clone --quiet https://github.com/xaviml/ultimate-scorekeeper.git "$app"
-fi
-cd "$app"
-git pull --quiet --ff-only
-if [[ ! -f .env ]]; then
-  (umask 077 && echo "PUBLIC_URL=https://$DOMAIN" >.env)
-fi
-docker compose up -d --build --wait --quiet-pull
-git log -1 --format='Running %h: %s'
-REMOTE
-
-echo 'Updating Caddy…'
-tar -C "$(dirname "$0")/caddy" -c . | on_server "$ip" 'mkdir -p /opt/caddy && tar -C /opt/caddy --no-same-owner -x'
-# Through the connection's input, so that the token is not in any command line.
-printf 'CLOUDFLARE_API_TOKEN=%s\nDOMAIN=%s\n' "$CLOUDFLARE_API_TOKEN" "$DOMAIN" |
-  on_server "$ip" 'umask 077 && cat >/opt/caddy/.env'
-on_server "$ip" 'cd /opt/caddy && docker compose up -d --build --wait --quiet-pull && docker image prune -f >/dev/null'
+echo "Deploying $version…"
+# The file only replaces the last one once its image is on the server, so a
+# failed download leaves everything as it was.
+sed "s/:latest$/:$version/" "$(dirname "$0")/app/docker-compose.yml" | on_server "$ip" '
+  set -e
+  cd /opt/ultiscorekeeper
+  if ! grep -q "^DATABASE_URL=." .env; then
+    echo "Error: DATABASE_URL is not set in $PWD/.env" >&2
+    exit 1
+  fi
+  cat >next.yml
+  docker compose -f next.yml pull --quiet
+  mv next.yml docker-compose.yml
+  docker compose up -d --wait --remove-orphans
+  docker image prune --all --force >/dev/null
+'
 
 echo "Done: https://$DOMAIN/health"

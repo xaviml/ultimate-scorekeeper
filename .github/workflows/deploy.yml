@@ -8,8 +8,15 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+# One merge at a time, in order, so an older version never lands on a newer one.
+# A pull request only needs the result of its last push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   test:
@@ -34,13 +41,61 @@ jobs:
         with:
           path: apps/web/dist
 
-  deploy:
+  pages:
     if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  image:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
+      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: docker push --all-tags "$IMAGE"
+
+  # docs/hosting.md lists the environment's secrets.
+  production:
+    needs: image
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://ulti-scorekeeper.app
+    steps:
+      - uses: actions/checkout@v7
+      # From the image, so the migrations are the ones of the code that follows.
+      - name: Migrate the database
+        run: |
+          # These logs are public, and a connection error names the host.
+          host=${DATABASE_URL#*@}
+          echo "::add-mask::${host%%[:/?]*}"
+          docker run --rm --env DATABASE_URL "$IMAGE:$GITHUB_SHA" node server/dist/db/migrate.js
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Deploy to the server
+        run: |
+          (umask 077 && echo "$SSH_PRIVATE_KEY" >"$SSH_KEY")
+          echo "$SSH_KNOWN_HOSTS" >"$SSH_KEY.known_hosts"
+          deploy/deploy.sh "$GITHUB_SHA"
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ runner.temp }}/server_key
+          SSH_HOST_KEY_CHECKING: 'yes'
