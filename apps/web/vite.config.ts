@@ -17,5 +17,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/setupTests.ts',
+    // Node has a localStorage of its own, which would hide the one from jsdom.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
   },
 });

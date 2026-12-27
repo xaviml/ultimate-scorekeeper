@@ -16,7 +16,7 @@ Works on any device with a browser, installs to the home screen, and keeps worki
 
 ## Development
 
-Needs Node.js 20 or later and [pnpm](https://pnpm.io/installation).
+Needs Node.js 26 or later and [pnpm](https://pnpm.io/installation).
 
 ```bash
 pnpm install
