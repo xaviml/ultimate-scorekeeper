@@ -407,9 +407,7 @@ describe('dialogs render through the shared Modal', () => {
     state.points = [
       { scoredBy: 'A', offense: 'A', isBreak: false, durationSeconds: 30, half: 1, turnovers: 0 },
     ];
-    state.log = [
-      { id: 1, wallClock: '10:00:00', atMs: 0, gameSeconds: 30, type: 'goal', team: 'A' },
-    ];
+    state.log = [{ id: 1, atMs: 0, gameSeconds: 30, type: 'goal', team: 'A' }];
     state.nextLogId = 2;
     sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
   }

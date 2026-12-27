@@ -9,6 +9,7 @@ import {
   timeoutsConfigured,
 } from '@scorekeeper/core';
 import type { Division, EndCapRule, GameConfig, Gender, LogEntry, TeamId } from '@scorekeeper/core';
+import { formatTimeWithSeconds } from '../state/dateFormat';
 import { useGameInfoDraft } from '../hooks/useGameInfoDraft';
 import { GameInfoFields, GameInfoSaveBar } from './GameInfoEditor';
 import { Modal } from './Modal';
@@ -285,7 +286,8 @@ function breakDuration(totalSeconds: number, unitSec: string): string {
 
 /** The wall-clock time play actually began, from the log's own gameStart entry. */
 function startedAt(log: LogEntry[]): string | undefined {
-  return log.find((e) => e.type === 'gameStart')?.wallClock;
+  const start = log.find((e) => e.type === 'gameStart');
+  return start && formatTimeWithSeconds(start.atMs);
 }
 
 /**

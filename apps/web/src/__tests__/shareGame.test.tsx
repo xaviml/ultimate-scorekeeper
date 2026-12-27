@@ -48,7 +48,7 @@ function installServer() {
 const writes = () => requests.filter((r) => r.method !== 'GET');
 
 function entry(type: LogEntry['type'], atMs: number, id: number): LogEntry {
-  return { id, wallClock: '10:00:00', atMs, gameSeconds: 0, type };
+  return { id, atMs, gameSeconds: 0, type };
 }
 
 function finishedGame(): GameState {

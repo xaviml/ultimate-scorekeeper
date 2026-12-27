@@ -150,22 +150,29 @@ const PROLONGED_STOPPAGE_SECONDS = 2 * 60;
 const MAX_CATCH_UP_SECONDS = 6 * 60 * 60;
 
 /**
- * The instant a second being replayed by a catch-up TICK actually ended, while one
- * is running; null otherwise. Set and cleared only by TICK, around its loop. It is
- * what lets an entry logged inside that loop — a cap, a stoppage auto-stopping the
- * clock — carry the time it happened rather than the time the volunteer came back.
+ * The instant being replayed, while one is; null when "now" is the device's own
+ * clock. Set only by `atInstant`. It is what lets an entry logged inside a catch-up
+ * TICK — a cap, a stoppage auto-stopping the clock — carry the time it happened
+ * rather than the time the volunteer came back, and what makes a stored event give
+ * the same game on every device (see gameEvent.ts).
  */
 let replayNowMs: number | null = null;
 const nowMs = () => replayNowMs ?? Date.now();
 
-function wallClock(): string {
-  return new Date(nowMs()).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    // 24-hour whatever the phone's locale: a tournament schedule is written that way.
-    hourCycle: 'h23',
-  });
+/** Runs `step` as if it were `ms` now. */
+function atInstant<T>(ms: number, step: () => T): T {
+  const outer = replayNowMs;
+  replayNowMs = ms;
+  try {
+    return step();
+  } finally {
+    replayNowMs = outer;
+  }
+}
+
+/** `gameReducer` as it would have run at `atMs`, whatever the device's clock says. */
+export function gameReducerAt(state: GameState, action: Action, atMs: number): GameState {
+  return atInstant(atMs, () => gameReducer(state, action));
 }
 
 function log(
@@ -193,7 +200,6 @@ function log(
       ...state.log,
       {
         id: state.nextLogId,
-        wallClock: wallClock(),
         atMs: nowMs(),
         gameSeconds: state.gameSeconds,
         type,
@@ -1230,16 +1236,6 @@ function finishGame(state: GameState): GameState {
   return { ...s, status: 'finished', secondary: null, assist: 'gameOver' };
 }
 
-/** Epoch ms for a configured kickoff time (today, local), or null if none is set. */
-function startingTimeMs(config: GameConfig): number | null {
-  if (!config.startingTime.enabled) return null;
-  const match = /^(\d{1,2}):(\d{2})$/.exec(config.startingTime.time);
-  if (!match) return null;
-  const d = new Date();
-  d.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return d.getTime();
-}
-
 /**
  * Stops the clock, the one thing every pause has in common: an SOTG stoppage, the
  * manual pause button, or leaving the game for the report (END_GAME). The caller
@@ -1494,15 +1490,22 @@ function endExpiredBreak(s: GameState): GameState {
 export function gameReducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'START_GAME': {
-      const init: GameState = { ...createInitialState(action.config), phase: 'game' };
-      const startingAtMs = startingTimeMs(action.config);
+      const now = nowMs();
+      const init: GameState = {
+        ...createInitialState(action.config),
+        // The game was given its identity when its setup began (see GameState.id).
+        id: state.id,
+        phase: 'game',
+        clockAnchorMs: now,
+      };
+      const { startingAtMs } = action;
       // A kickoff time set for the future holds the game at 'awaitingStart' rather
       // than opening the pull right away; TICK below promotes it once the wall
       // clock actually reaches it (or BEGIN_PLAY promotes it early, on a manual tap).
-      if (startingAtMs !== null && startingAtMs > Date.now()) {
+      if (startingAtMs !== undefined && startingAtMs > now) {
         // A kickoff already under a minute away is too soon for the one-minute-to-start
         // whistle (scenario 1a) to be meaningful — seed startWarned so it never fires.
-        const startWarned = startingAtMs - Date.now() <= 60_000;
+        const startWarned = startingAtMs - now <= 60_000;
         return {
           ...init,
           status: 'awaitingStart',
@@ -2294,9 +2297,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // (a pause, a stoppage, an open call), and every threshold crossed in the gap
       // still fires, in order and at the right game second.
       const anchor = state.clockAnchorMs;
-      // The first heartbeat of a game only sets the anchor. So does a device clock
-      // set back behind it: there is no negative time to replay, and waiting for the
-      // clock to catch up with the old anchor would freeze the game until it did.
+      // START_GAME sets the anchor; a state saved before it did has none, so its first
+      // heartbeat only sets it. A device clock set back behind the anchor moves it too:
+      // there is no negative time to replay, and waiting for the clock to catch up with
+      // the old anchor would freeze the game until it did.
       if (anchor === null || action.now < anchor) return { ...state, clockAnchorMs: action.now };
       const due = Math.floor((action.now - anchor) / 1000);
       if (due === 0) return state;
@@ -2304,13 +2308,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // a limit only a wildly wrong device clock should ever reach.
       const seconds = Math.min(due, MAX_CATCH_UP_SECONDS);
       let s = state;
-      try {
-        for (let i = 1; i <= seconds; i++) {
-          replayNowMs = anchor + i * 1000;
-          s = tickOnce(s);
-        }
-      } finally {
-        replayNowMs = null;
+      for (let i = 1; i <= seconds; i++) {
+        s = atInstant(anchor + i * 1000, () => tickOnce(s));
       }
       // The anchor moves by whole seconds, so the fraction left over carries into the
       // next tick instead of being dropped — otherwise a heartbeat firing at 1.2 s
@@ -2407,8 +2406,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
             ...next.config,
             players: {
               ...next.config.players,
-              // Ids are minted per game, as the setup screen does when loading one.
-              [team]: load.players.map((p) => ({ ...p, id: uid() })),
+              [team]: load.players,
             },
             // The predefined lines come with the roster they are made of — only for
             // the followed team, since config holds that one team's list.
@@ -2427,7 +2425,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       const number = action.number.trim();
       const name = action.name.trim();
       if (!number && !name) return state;
-      const player = { id: uid(), number, name };
+      const player = { id: action.id, number, name };
       return {
         ...state,
         config: {

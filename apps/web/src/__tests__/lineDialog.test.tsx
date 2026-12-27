@@ -702,7 +702,6 @@ describe('the line sheet', () => {
     state.log = [
       {
         id: 1,
-        wallClock: '',
         atMs: 0,
         gameSeconds: 0,
         type: 'turnover',

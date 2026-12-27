@@ -1319,7 +1319,13 @@ describe('physical endzone sides', () => {
 
 describe('player tracking', () => {
   it('adds a player to the right team roster', () => {
-    const s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
+    const s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
     expect(s.config.players.A).toHaveLength(1);
     expect(s.config.players.A[0]).toMatchObject({ number: '7', name: 'Alex' });
     expect(s.config.players.B).toHaveLength(0);
@@ -1327,14 +1333,26 @@ describe('player tracking', () => {
 
   it('ignores an add-player call with no number and no name', () => {
     const before = live();
-    const s = gameReducer(before, { type: 'ADD_PLAYER', team: 'A', number: '  ', name: '' });
+    const s = gameReducer(before, {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a',
+      number: '  ',
+      name: '',
+    });
     expect(s.config.players.A).toHaveLength(0);
   });
 
   it('removes a player from the roster without touching the other team', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', number: '9', name: 'Sam' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', number: '3', name: 'Jo' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
+    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
+    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Jo' });
     const removedId = s.config.players.A[0].id;
 
     s = gameReducer(s, { type: 'REMOVE_PLAYER', team: 'A', id: removedId });
@@ -1345,7 +1363,13 @@ describe('player tracking', () => {
   });
 
   it('keeps a scored goal log entry after the scorer is removed from the roster', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
     const scorerId = s.config.players.A[0].id;
     s = gameReducer(s, { type: 'GOAL', team: 'A' });
     s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
@@ -1364,6 +1388,7 @@ describe('player tracking', () => {
     const before = gameReducer(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
+      id: 'a7',
       number: '7',
       name: 'Alex',
     });
@@ -1372,8 +1397,14 @@ describe('player tracking', () => {
   });
 
   it('records scorer and assist on the last point and the matching goal log entry', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', number: '9', name: 'Sam' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
+    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
     const scorerId = s.config.players.A[0].id;
     const assistId = s.config.players.A[1].id;
 
@@ -1389,8 +1420,14 @@ describe('player tracking', () => {
   // clears the assist rather than sitting beside a stale one, on the point and
   // the log entry alike.
   it('a Callahan clears the assist on both the point and the goal entry', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', number: '9', name: 'Sam' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
+    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
     const scorerId = s.config.players.A[0].id;
     const assistId = s.config.players.A[1].id;
 
@@ -1405,7 +1442,13 @@ describe('player tracking', () => {
   });
 
   it('unticking the Callahan lets the assist be recorded again', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '9', name: 'Sam' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a9',
+      number: '9',
+      name: 'Sam',
+    });
     const assistId = s.config.players.A[0].id;
     s = gameReducer(s, { type: 'GOAL', team: 'A' });
     s = gameReducer(s, {
@@ -1422,7 +1465,13 @@ describe('player tracking', () => {
   });
 
   it('does nothing if the team does not match the most recent scorer', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'B', number: '3', name: 'Jo' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'B',
+      id: 'b3',
+      number: '3',
+      name: 'Jo',
+    });
     const assistId = s.config.players.B[0].id;
     s = gameReducer(s, { type: 'GOAL', team: 'A' }); // A scored, not B
     s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'B', scorerId: null, assistId });
@@ -1430,7 +1479,13 @@ describe('player tracking', () => {
   });
 
   it('undo removes the attributed point along with the score', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
     const scorerId = s.config.players.A[0].id;
     s = gameReducer(s, { type: 'GOAL', team: 'A' });
     s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
@@ -1471,8 +1526,14 @@ describe('turnovers', () => {
   });
 
   it('records the attacker and defender on the log entry', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', number: '3', name: 'Sam' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
+    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Sam' });
     const turnoverId = s.config.players.A[0].id;
     const defenseId = s.config.players.B[0].id;
 
@@ -2455,16 +2516,18 @@ describe('a stoppage raised over whatever else was running', () => {
 
 describe('scheduled kickoff', () => {
   afterEach(() => vi.useRealTimers());
+  /** 10:05, the kickoff every test here schedules. */
+  const startingAtMs = new Date('2024-06-01T10:05:00').getTime();
 
   it('holds the game at awaitingStart until the scheduled time, then opens the pull on its own', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
 
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.phase).toBe('game');
     expect(s.status).toBe('awaitingStart');
-    expect(s.startingAtMs).toBe(new Date('2024-06-01T10:05:00').getTime());
+    expect(s.startingAtMs).toBe(startingAtMs);
     expect(canScore(s).reason).toBe('gameNotStarted');
     expect(canRecordEvent(s).reason).toBe('gameNotStarted');
     expect(canUndo(s, 'A').reason).toBe('gameNotStarted');
@@ -2490,7 +2553,7 @@ describe('scheduled kickoff', () => {
     vi.setSystemTime(new Date('2024-06-01T10:10:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
 
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('notStarted');
     expect(s.startingAtMs).toBeNull();
 
@@ -2520,7 +2583,7 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('awaitingStart');
 
     // Tapped well before the scheduled time — opens the pull right away instead of
@@ -2540,7 +2603,7 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.startWarned).toBe(false);
 
     // More than a minute out: no warning yet.
@@ -2566,7 +2629,7 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:04:30')); // 30 s before 10:05
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('awaitingStart');
     expect(s.startWarned).toBe(true); // seeded — too close for a one-minute warning
 
@@ -3490,7 +3553,13 @@ describe('editing the field and the teams mid-game', () => {
   });
 
   it('loads a picked roster, keeping the outgoing players named on what they did', () => {
-    let s = gameReducer(live(), { type: 'ADD_PLAYER', team: 'A', number: '7', name: 'Alex' });
+    let s = gameReducer(live(), {
+      type: 'ADD_PLAYER',
+      team: 'A',
+      id: 'a7',
+      number: '7',
+      name: 'Alex',
+    });
     const scorerId = s.config.players.A[0].id;
     s = run(
       s,
@@ -3501,14 +3570,12 @@ describe('editing the field and the teams mid-game', () => {
     s = gameReducer(
       s,
       edit('RAVENS', 'Team 2', {
-        load: { A: { players: [{ id: 'stored', number: '12', name: 'Kim' }], lines: [] } },
+        load: { A: { players: [{ id: 'kim', number: '12', name: 'Kim' }], lines: [] } },
       }),
     );
 
     expect(s.config.players.A).toHaveLength(1);
     expect(s.config.players.A[0]).toMatchObject({ number: '12', name: 'Kim' });
-    // Ids are minted for this game, never taken from the store.
-    expect(s.config.players.A[0].id).not.toBe('stored');
     expect(s.removedPlayers.A).toEqual([{ id: scorerId, number: '7', name: 'Alex' }]);
     expect(s.points[0].scorerId).toBe(scorerId);
   });

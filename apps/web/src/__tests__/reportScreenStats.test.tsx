@@ -25,7 +25,6 @@ let nextLogId = 1;
 function goalEntry(patch: Partial<LogEntry> = {}): LogEntry {
   return {
     id: nextLogId++,
-    wallClock: '10:00:00',
     atMs: 0,
     gameSeconds: 0,
     type: 'goal',

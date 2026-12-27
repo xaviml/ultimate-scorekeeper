@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import { findGamePlayer, onFieldIds, playerLabel, playersOnField } from '@scorekeeper/core';
+import { findGamePlayer, onFieldIds, playerLabel, playersOnField, uid } from '@scorekeeper/core';
 import type { PlayerInfo, TeamId } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerPicker, PlayerSortToggle } from './PlayerPicker';
@@ -149,7 +149,7 @@ export function GoalPlayersDialog({
         <PlayerRosterEditor
           label={t('addPlayer')}
           players={[]}
-          onAdd={(number, name) => dispatch({ type: 'ADD_PLAYER', team, number, name })}
+          onAdd={(number, name) => dispatch({ type: 'ADD_PLAYER', team, id: uid(), number, name })}
         />
       )}
     </Modal>

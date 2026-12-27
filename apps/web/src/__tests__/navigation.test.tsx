@@ -23,7 +23,7 @@ function game(patch: Partial<GameState> = {}): GameState {
   state.config.teams.A.name = 'FOXES';
   state.config.teams.B.name = 'RAVENS';
   state.scores = { A: 3, B: 1 };
-  state.log = [{ id: 1, wallClock: '10:00:00', atMs: 1, gameSeconds: 0, type: 'gameStart' }];
+  state.log = [{ id: 1, atMs: 1, gameSeconds: 0, type: 'gameStart' }];
   return { ...state, ...patch };
 }
 
@@ -301,7 +301,6 @@ describe('page headers', () => {
       log: [
         {
           id: 1,
-          wallClock: '18:30:00',
           atMs: new Date(2026, 7, 18, 18, 30).getTime(),
           gameSeconds: 0,
           type: 'gameStart' as const,

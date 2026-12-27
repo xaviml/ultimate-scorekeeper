@@ -14,7 +14,7 @@ import type { GameState, LogEntry } from '@scorekeeper/core';
 const HISTORY_KEY = 'ultimate-scorekeeper:game-history';
 
 function startEntry(atMs: number): LogEntry {
-  return { id: 1, wallClock: '10:00:00', atMs, gameSeconds: 0, type: 'gameStart' };
+  return { id: 1, atMs, gameSeconds: 0, type: 'gameStart' };
 }
 
 /** See reportScreenStats.test.tsx: defaultConfig is a shared singleton, so it is cloned. */

@@ -28,7 +28,6 @@ let nextLogId = 1;
 function entry(patch: Partial<LogEntry> = {}): LogEntry {
   return {
     id: nextLogId++,
-    wallClock: '10:00:00',
     atMs: 0,
     gameSeconds: 0,
     type: 'goal',
@@ -172,8 +171,8 @@ describe('the report text', () => {
     state.config.fieldNumber = '3';
     const start = new Date(2026, 6, 30, 9, 0).getTime();
     state.log = [
-      entry({ type: 'gameStart', wallClock: '11:00:00', atMs: start }),
-      entry({ type: 'gameEnd', wallClock: '12:07:30', atMs: start + 4050_000 }),
+      entry({ type: 'gameStart', atMs: start }),
+      entry({ type: 'gameEnd', atMs: start + 4050_000 }),
     ];
 
     const meta = reportMeta(state, t);

@@ -146,7 +146,6 @@ describe('lineRotation', () => {
     state.log = [
       {
         id: 1,
-        wallClock: '',
         atMs: 0,
         gameSeconds: 0,
         type: 'turnover',
@@ -155,7 +154,6 @@ describe('lineRotation', () => {
       },
       {
         id: 2,
-        wallClock: '',
         atMs: 0,
         gameSeconds: 0,
         type: 'turnover',

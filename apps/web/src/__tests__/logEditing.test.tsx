@@ -10,6 +10,7 @@ import {
   gameReducer,
   logEditKind,
 } from '@scorekeeper/core';
+import { formatTimeWithSeconds } from '../state/dateFormat';
 import type { Action, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
@@ -386,7 +387,7 @@ describe('the log dialog', () => {
 
     expect(screen.getByText('Clock')).toBeInTheDocument();
     expect(screen.queryByText('Time')).toBeNull();
-    expect(screen.queryByText(s.log[0].wallClock)).toBeNull();
+    expect(screen.queryByText(formatTimeWithSeconds(s.log[0].atMs))).toBeNull();
   });
 
   it('puts a pencil on the rows that can be fixed and a bin on the newest only', () => {

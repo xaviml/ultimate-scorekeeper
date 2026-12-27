@@ -21,7 +21,6 @@ const t: TFunc = (key, vars) => {
 
 const entry = (patch: Partial<LogEntry>): LogEntry => ({
   id: 1,
-  wallClock: '10:00:00',
   atMs: 0,
   gameSeconds: 0,
   type: 'stoppage',
@@ -119,7 +118,6 @@ it('still names a player removed from the roster mid-game', () => {
 describe('goalPassLine', () => {
   const goal = (patch: Partial<LogEntry>): LogEntry => ({
     id: 99,
-    wallClock: '',
     atMs: 0,
     gameSeconds: 0,
     type: 'goal',

@@ -323,9 +323,7 @@ describe('the possession rule', () => {
     liveGame({
       possessionTeam: 'A',
       pointTurnovers: 1,
-      log: [
-        { id: 1, wallClock: '17:00:00', atMs: 0, gameSeconds: 10, type: 'turnover', team: 'B' },
-      ],
+      log: [{ id: 1, atMs: 0, gameSeconds: 10, type: 'turnover', team: 'B' }],
       ...overrides,
     });
 
@@ -376,8 +374,8 @@ describe('the possession rule', () => {
           possessionTeam: 'B',
           pointTurnovers: 2,
           log: [
-            { id: 1, wallClock: '17:00:00', atMs: 0, gameSeconds: 10, type: 'turnover', team: 'B' },
-            { id: 2, wallClock: '17:00:20', atMs: 0, gameSeconds: 30, type: 'turnover', team: 'A' },
+            { id: 1, atMs: 0, gameSeconds: 10, type: 'turnover', team: 'B' },
+            { id: 2, atMs: 0, gameSeconds: 30, type: 'turnover', team: 'A' },
           ],
         }),
       );

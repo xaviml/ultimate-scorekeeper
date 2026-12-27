@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import { rosterTeams } from '@scorekeeper/core';
+import { rosterTeams, uid } from '@scorekeeper/core';
 import type { TeamId } from '@scorekeeper/core';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import { Modal } from './Modal';
@@ -30,7 +30,9 @@ export function PlayersDialog({ onClose }: { onClose: () => void }) {
           key={id}
           label={state.config.teams[id].name}
           players={state.config.players[id]}
-          onAdd={(number, name) => dispatch({ type: 'ADD_PLAYER', team: id, number, name })}
+          onAdd={(number, name) =>
+            dispatch({ type: 'ADD_PLAYER', team: id, id: uid(), number, name })
+          }
           onRemove={(playerId) => dispatch({ type: 'REMOVE_PLAYER', team: id, id: playerId })}
           removeNote={t('confirmRemovePlayerInGame')}
           onSetGender={(playerId, gender) =>

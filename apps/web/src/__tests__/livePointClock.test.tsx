@@ -92,7 +92,7 @@ describe('the secondary clock while the disc is live', () => {
 
   it('comes back on the reading it was left on', () => {
     const state = liveGame({ possessionSeconds: { A: 25, B: 70 } });
-    state.log = [{ id: 1, wallClock: '10:00:00', atMs: 1_000, gameSeconds: 0, type: 'gameStart' }];
+    state.log = [{ id: 1, atMs: 1_000, gameSeconds: 0, type: 'gameStart' }];
     const view = mount(state);
     fireEvent.click(toggle() as HTMLElement);
     expect(screen.getByText('Point clock')).toBeInTheDocument();

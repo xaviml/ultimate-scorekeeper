@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
+import { uid } from '@scorekeeper/core';
 import type { PlayerInfo, TeamId } from '@scorekeeper/core';
 import { Modal } from './Modal';
 import { PlayerMultiPicker, PlayerPicker, PlayerSortToggle } from './PlayerPicker';
@@ -118,7 +119,7 @@ export function PlayerSelectDialog({
                   label={t('addPlayer')}
                   players={[]}
                   onAdd={(number, name) =>
-                    dispatch({ type: 'ADD_PLAYER', team: section.team, number, name })
+                    dispatch({ type: 'ADD_PLAYER', team: section.team, id: uid(), number, name })
                   }
                 />
               ))}
