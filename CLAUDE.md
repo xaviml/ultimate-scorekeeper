@@ -20,7 +20,7 @@ pnpm is the package manager, pinned by `packageManager` in `package.json` (CI ru
 - **`backup/`** is the optional container that uploads a nightly `pg_dump` to S3-compatible storage (compose's `backup` profile). Its Postgres version follows the one in `docker-compose.yml`.
 - **`worker/`** is the share server. It is not a workspace package: it has no dependencies and deploys with `npx wrangler`. It imports the payload format from `apps/web/src`.
 
-**Paths in this file are relative to `apps/web`** (`src/…`, `public/…`, `scripts/…`, `vite.config.ts`, `index.html`), except `packages/`, `deploy/`, `backup/`, `worker/`, `docs/`, `.github/` and the root's own files. These modules are in `packages/core/src`, whatever screen the text around them is about: `types.ts`, `gameReducer.ts`, `gameEvent.ts`, `lines.ts`, `stats.ts`, `pointStory.ts`, `rotation.ts`, `whistleSignal.ts`, `teamName.ts` and `uid.ts`.
+**Paths in this file are relative to `apps/web`** (`src/…`, `public/…`, `scripts/…`, `vite.config.ts`, `index.html`), except `packages/`, `deploy/`, `backup/`, `worker/`, `docs/`, `.github/` and the root's own files. These modules are in `packages/core/src`, whatever screen the text around them is about: `types.ts`, `gameReducer.ts`, `gameEvent.ts`, `followGame.ts`, `lines.ts`, `stats.ts`, `pointStory.ts`, `rotation.ts`, `whistleSignal.ts`, `teamName.ts` and `uid.ts`.
 
 ```bash
 pnpm dev                              # Vite on :5173 and the server on :3000
@@ -68,6 +68,13 @@ Guard functions are exported alongside the reducer and reused by the UI to decid
 - **Corrections add events; nothing in the list changes.** See "Undo" below for how the one that needs an earlier state gets it.
 - **A tab last loaded by an older build has a state and no events.** `loadLegacyGame` starts the list from that state (`replayFrom`), its old undo stack included, and what follows is events. The tests that mount the app over a hand-made state go in through the same door (`storeGame` in `gameStorage.ts`); `storedGame` reads back what a reload would.
 - Match history and shared links still store the whole state (see their sections): they are a finished report, read and never played. `gamesBeforeEvents.test.tsx` holds games saved by the last build before events, with the report that build showed for each. Its fixture is a record, never regenerated: a failure there means old games read differently now.
+
+**Following a game another device scores is a second copy, never the replay itself** (`followGame.ts` in core, `hooks/useFollowedGame.ts` in the app). **No screen uses it yet**: it is the half of live updates that needs no server. Things that hold it together:
+
+- **The confirmed replay is moved only by events; the state on screen is a copy of it advanced to now.** An event always arrives after its own `atMs`, so advancing the replay itself would apply the event to a game that has already counted those seconds, or fired a cap that the goal in it came before.
+- `receiveEvents(confirmed, events)` takes any order and any repeats, and never guesses: at a gap it returns `missingFrom`, and at an event from a newer version `newerVersion`, with the game confirmed so far still usable. Events after a gap are not kept, so the caller passes them again. The hook takes every event received so far, which does that by itself.
+- `gameOnScreen(confirmed, atMs)` never shows a game earlier than its last event, however far behind the clock is. Event times are on the scorekeeper's clock, so the hook takes `clockOffsetMs` from its caller.
+- **It has no side effects**: hand its state to a screen through `StateCtx` with a no-op dispatch, like `SharedGameScreen`. The heartbeat is `hooks/useHeartbeat.ts`, shared with `GameContext`.
 
 Things that are easy to get wrong and are already decided in the reducer:
 

@@ -172,6 +172,11 @@ export function createEvent(
   };
 }
 
+/** Whether only a newer version of the app knows what this event means. */
+export function isFromNewerVersion({ v, rules }: GameEvent): boolean {
+  return v > EVENT_FORMAT || rules > RULES_VERSION;
+}
+
 /**
  * Adds an event to the game. One already in it changes nothing, so sending twice is
  * harmless. Throws when the game cannot be told correctly from here: an event is
@@ -179,7 +184,7 @@ export function createEvent(
  */
 export function applyEvent(replay: GameReplay, event: GameEvent): GameReplay {
   if (replay.events.some((e) => e.id === event.id)) return replay;
-  if (event.v > EVENT_FORMAT || event.rules > RULES_VERSION)
+  if (isFromNewerVersion(event))
     throw new Error(`Event ${event.id} was written by a newer version`);
   const expected = replay.events.length + 1;
   if (event.order !== expected)
