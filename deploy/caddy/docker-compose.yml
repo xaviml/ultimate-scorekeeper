@@ -1,0 +1,17 @@
+# HTTPS for the app, which docker-compose.yml at the root runs apart. The .env
+# next to this file is written by deploy.sh.
+name: caddy
+
+services:
+  caddy:
+    build: .
+    restart: unless-stopped
+    # The app only listens on the server's own localhost.
+    network_mode: host
+    env_file: .env
+    volumes:
+      # The certificates: without them every restart would ask for new ones.
+      - data:/data
+
+volumes:
+  data:

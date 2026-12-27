@@ -1,0 +1,7 @@
+#cloud-config
+# What the server runs once, on its first boot. Security updates need nothing
+# here: Ubuntu installs them by itself.
+package_update: true
+package_upgrade: true
+packages: [docker.io, docker-buildx, docker-compose-v2, git]
+ssh_pwauth: false

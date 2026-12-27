@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, only answers `/health` and is not deployed yet. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, only answers `/health`. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -38,7 +38,7 @@ Because the server keeps no data, it can be replaced or multiplied at any time. 
 | Login               | Organizers only, with Better Auth: Google or an email link, no passwords. Passkeys later. The session is an `httpOnly` cookie                     |
 | Links without login | Random tokens, stored as hashes, revocable and rate limited                                                                                       |
 | Hosting             | Hetzner Cloud (CX23, about €6/month) for web and API together, Caddy in front for HTTPS, Cloudflare as CDN                                        |
-| Domain              | Registered at Cloudflare. The app at the root, previews at `pr-<n>.preview.<domain>`                                                              |
+| Domain              | `ulti-scorekeeper.app`, registered at Cloudflare. The app at the root, previews at `pr-<n>.preview.<domain>`                                      |
 | Email               | Receiving: Cloudflare Email Routing. Sending: a transactional provider over SMTP, with SPF, DKIM and DMARC                                        |
 | License             | AGPL-3.0-or-later for the whole repository. The change from MIT is a separate step of phase 0; versions already published under MIT stay under it |
 
@@ -142,7 +142,7 @@ The server delivers the app at the same address as the API: its files, and `inde
 - **Today's share server stays as it is.** Moving it into our server is a separate, later step.
 - **Match history and saved teams do not move to the new domain.** Browsers store them per address, and we accept losing them: there is no export tool.
 
-Until our server is deployed, GitHub Pages keeps serving the app. It has no fallback for paths, so the build leaves it a copy of `index.html` as `404.html`.
+Until that redirect exists, GitHub Pages keeps serving the app too. It has no fallback for paths, so the build leaves it a copy of `index.html` as `404.html`.
 
 ## Data model
 
@@ -218,5 +218,4 @@ The main criteria were that anyone can run their own server with `docker compose
 
 ## Open questions
 
-- **Domain name:** still to be chosen and registered.
 - **Transactional email provider:** Brevo or Scaleway.

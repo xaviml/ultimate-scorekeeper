@@ -1,0 +1,26 @@
+{
+	admin off
+	# Not the usual challenge: with Cloudflare's proxy in front, Let's Encrypt
+	# never reaches this server.
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	# No HTTP/3: it needs UDP, which the firewall does not let in.
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	encode
+	reverse_proxy 127.0.0.1:3000
+
+	# Only /assets has names that change with every version. Cloudflare would
+	# tell browsers to keep the other files for four hours, and phones would
+	# stay on an old version.
+	@named not path /assets/*
+	header @named Cloudflare-CDN-Cache-Control no-store
+}
+
+# One address only: the browser keeps games and teams per address.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
