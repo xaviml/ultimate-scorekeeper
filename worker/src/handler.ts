@@ -1,8 +1,7 @@
 /**
  * The share server: a Cloudflare Worker that keeps shared games in Workers KV, so a
- * report can be sent as a short link (`…/ultimate-scorekeeper/#/s/<id>`) instead of
- * a picture. The app is still static files on GitHub Pages; this is only where the
- * shared copies live. See README.md in this folder for setting it up.
+ * report can be sent as a short link (`…/s/<id>`) instead of a picture. This is
+ * only where the shared copies live. See README.md in this folder for setting it up.
  *
  *   POST   /games       body: payload            → 201 { id, token }
  *   PUT    /games/:id   body: payload + token    → 204   (the sharing phone only)

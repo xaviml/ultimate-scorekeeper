@@ -981,7 +981,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
   const [showPlayers, setShowPlayers] = useState(false);
   const [showLine, setShowLine] = useState(false);
   // The header menu and the dialogs behind it. The guide and the report so far are
-  // pages of their own (#/guide, #/report), opened over this screen, which App keeps
+  // pages of their own (/guide, /report), opened over this screen, which App keeps
   // mounted underneath — nothing about the game pauses for them.
   const [showMenu, setShowMenu] = useState(false);
   const [showSetup, setShowSetup] = useState(false);

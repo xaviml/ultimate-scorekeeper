@@ -27,6 +27,8 @@ jobs:
       - run: pnpm build
         env:
           GITHUB_PAGES: 'true'
+      # Pages answers with this file any path that is not one, such as /history.
+      - run: cp apps/web/dist/index.html apps/web/dist/404.html
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

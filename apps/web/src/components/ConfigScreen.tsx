@@ -254,7 +254,7 @@ export default function ConfigScreen() {
     window.scrollTo(0, 0);
   }, []);
   const [savedTeams, setSavedTeams] = useState<SavedTeam[]>(() => loadSavedTeams());
-  // The Teams page (#/teams) writes the store while this screen sits mounted under it,
+  // The Teams page (/teams) writes the store while this screen sits mounted under it,
   // so the combobox's list follows every write, and a replace from that page also
   // brings the form's own saved teams up to date (see syncFormTeams). The same sync
   // runs once on mount, for edits made there while this screen was not mounted.
@@ -267,7 +267,7 @@ export default function ConfigScreen() {
     });
   }, []);
   // The header menu. Match history and the guides behind it are pages of their own
-  // (#/history, #/guide, #/guide/advanced) that App opens over this screen, keeping it
+  // (/history, /guide, /guide/advanced) that App opens over this screen, keeping it
   // mounted underneath so everything already typed into the form is still there when
   // the volunteer comes back.
   const [showMenu, setShowMenu] = useState(false);

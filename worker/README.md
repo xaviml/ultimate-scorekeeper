@@ -2,7 +2,7 @@
 
 A Cloudflare Worker that stores shared reports in Workers KV. When a scorekeeper
 taps **Share** on a finished game, the app uploads the game here and sends a short
-link to the app itself — `https://xaviml.github.io/ultimate-scorekeeper/#/s/k3J9xQ2aBc`
+link to the app itself — `https://scorekeeper.example.com/s/k3J9xQ2aBc`
 — which fetches the game back from this server and shows the report.
 
 It runs on Cloudflare's free plan. The app works without it; sharing is simply not

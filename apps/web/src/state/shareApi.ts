@@ -11,6 +11,7 @@
  */
 import { decodeGamePayload } from './sharePayload';
 import { reviveGameState } from './persistence';
+import { routePath } from './route';
 import type { GameState } from '@scorekeeper/core';
 
 export function shareApiUrl(): string {
@@ -21,7 +22,7 @@ export const shareConfigured = () => shareApiUrl() !== '';
 
 /** Where a shared game opens: this app, at its own address. */
 export function sharedGameUrl(linkId: string): string {
-  return `${location.origin}${location.pathname}#/s/${linkId}`;
+  return location.origin + routePath({ name: 'shared', linkId });
 }
 
 export class ShareError extends Error {

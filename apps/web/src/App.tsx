@@ -8,7 +8,15 @@ import ReportScreen from './components/ReportScreen';
 import SharedGameScreen from './components/SharedGameScreen';
 import StatsGuideScreen from './components/StatsGuideScreen';
 import TeamsScreen from './components/TeamsScreen';
-import { back, home, navigate, seedHistory, undoBack, useRoute } from './hooks/useRoute';
+import {
+  back,
+  home,
+  navigate,
+  replaceOldHash,
+  seedHistory,
+  undoBack,
+  useRoute,
+} from './hooks/useRoute';
 import { usePreservedScroll } from './hooks/usePreservedScroll';
 import { useGame, useGameDispatch } from './state/gameHooks';
 import { parseRoute, phaseRoute, type Route } from './state/route';
@@ -53,7 +61,8 @@ export default function App() {
   const state = useGame();
   const dispatch = useGameDispatch();
   useState(() => {
-    const start = startRoute(parseRoute(location.hash), state.phase);
+    replaceOldHash();
+    const start = startRoute(parseRoute(location.pathname), state.phase);
     // The report of the game in hand is reached from the game, so the game page goes
     // under it: back from a report opened directly is back to the game.
     seedHistory(

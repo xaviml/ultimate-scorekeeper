@@ -7,11 +7,11 @@ import { loadSavedTeams, saveTeam } from '../state/rosterStorage';
 import { holdTeamsDraft } from '../state/teamsDraft';
 
 /**
- * The Teams page (#/teams): the saved teams as a list or as YAML, both views editing
+ * The Teams page (/teams): the saved teams as a list or as YAML, both views editing
  * one unsaved draft that only Save writes back.
  */
 
-function renderApp(address = '#/teams') {
+function renderApp(address = '/teams') {
   history.replaceState(null, '', address);
   return render(
     <I18nProvider>
@@ -61,10 +61,10 @@ beforeEach(() => {
 
 describe('the Teams page', () => {
   it('is reached from the setup screen menu', () => {
-    renderApp('#/');
+    renderApp('/');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Teams' }));
-    expect(location.hash).toBe('#/teams');
+    expect(location.pathname).toBe('/teams');
     expect(screen.getByRole('heading', { name: 'Teams', level: 1 })).toBeInTheDocument();
   });
 
@@ -169,7 +169,7 @@ describe('the Teams page', () => {
   });
 
   it('asks before the back arrow or the back gesture discards unsaved work', async () => {
-    renderApp('#/');
+    renderApp('/');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Teams' }));
     const row = () => document.querySelector('[data-team-row="FOXES"]') as HTMLElement;
@@ -181,7 +181,7 @@ describe('the Teams page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await pressBack();
-    await waitFor(() => expect(location.hash).toBe('#/teams'));
+    await waitFor(() => expect(location.pathname).toBe('/teams'));
     expect(screen.getByRole('heading', { name: 'Leave without saving?' })).toBeInTheDocument();
     // The draft survived the round trip.
     expect(row()).toBeNull();
@@ -189,7 +189,7 @@ describe('the Teams page', () => {
     const confirm = screen.getByRole('heading', { name: 'Leave without saving?' }).parentElement!
       .parentElement!;
     fireEvent.click(within(confirm).getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(location.hash).toBe('#/'));
+    await waitFor(() => expect(location.pathname).toBe('/'));
     expect(
       loadSavedTeams()
         .map((t) => t.name)
@@ -198,7 +198,7 @@ describe('the Teams page', () => {
   });
 
   it('brings the setup form up to date with a team edited here', async () => {
-    renderApp('#/');
+    renderApp('/');
     fireEvent.focus(screen.getByLabelText('Team 1'));
     fireEvent.click(screen.getByRole('button', { name: 'RAVENS' }));
 
@@ -215,7 +215,7 @@ describe('the Teams page', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Save' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(location.hash).toBe('#/'));
+    await waitFor(() => expect(location.pathname).toBe('/'));
     fireEvent.click(document.querySelector('[data-roster-team="A"]') as HTMLElement);
     expect(screen.getByText('#99 New')).toBeInTheDocument();
     expect(screen.queryByText('#12 Marc')).toBeNull();

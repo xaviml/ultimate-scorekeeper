@@ -136,7 +136,7 @@ describe('sharing a report', () => {
     expect(details).toBe('Field 3 · 22/11/2026 10:00');
     expect(blank).toBe('');
     const linkId = loadSharedLink(game.id)!.linkId;
-    expect(link).toBe(`${location.origin}${location.pathname}#/s/${linkId}`);
+    expect(link).toBe(`${location.origin}/s/${linkId}`);
     expect(writes()).toEqual([{ method: 'POST', path: '/games' }]);
   });
 
@@ -197,7 +197,7 @@ describe('sharing a report', () => {
 
     const text = writeText.mock.calls[0][0] as string;
     expect(text.split('\n')[0]).toBe('RAVENS 15 — 12 FOXES');
-    expect(text).toMatch(/#\/s\/[0-9A-Za-z]{10}$/);
+    expect(text).toMatch(/\/s\/[0-9A-Za-z]{10}$/);
   });
 
   it('offers Share with a share sheet, and Copy link in its place without one, beside Copy', async () => {
@@ -350,7 +350,7 @@ async function handleCreate(game: GameState) {
 }
 
 function openLink(linkId: string) {
-  history.replaceState(null, '', `#/s/${linkId}`);
+  history.replaceState(null, '', `/s/${linkId}`);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -385,7 +385,7 @@ describe('opening a shared link', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect((share.mock.calls[0][0] as { text: string }).text).toMatch(new RegExp(`#/s/${linkId}$`));
+    expect((share.mock.calls[0][0] as { text: string }).text).toMatch(new RegExp(`/s/${linkId}$`));
     expect(writes()).toEqual([]);
     await settle();
   });

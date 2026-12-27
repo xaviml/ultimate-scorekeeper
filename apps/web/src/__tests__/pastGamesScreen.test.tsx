@@ -30,14 +30,14 @@ const AUG_18 = new Date(2026, 7, 18, 18, 30).getTime();
 const AUG_18_LATER = new Date(2026, 7, 18, 20, 15).getTime();
 const AUG_17 = new Date(2026, 7, 17, 9, 0).getTime();
 
-/** The screen as App shows it: the list at #/history, one game's report at #/history/<id>. */
+/** The screen as App shows it: the list at /history, one game's report at /history/<id>. */
 function Routed() {
   const route = useRoute();
   return <PastGamesScreen openId={route.name === 'historyGame' ? route.id : null} />;
 }
 
 function renderScreen() {
-  history.replaceState(null, '', '#/history');
+  history.replaceState(null, '', '/history');
   return render(
     <I18nProvider>
       <GameProvider>
@@ -135,7 +135,7 @@ describe('the past-games screen', () => {
 
     fireEvent.click(container.querySelector('[data-past-game]') as HTMLElement);
     // Its own address, so the browser's back comes back to the list.
-    expect(location.hash).toMatch(/^#\/history\/.+/);
+    expect(location.pathname).toMatch(/^\/history\/.+/);
     // The report, with the archive's way out rather than the game's — and without
     // the one button that discards a game.
     expect(screen.getByText('Point by point')).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('the past-games screen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(await screen.findByRole('heading', { name: 'Match history' })).toBeInTheDocument();
-    expect(location.hash).toBe('#/history');
+    expect(location.pathname).toBe('/history');
   });
 });
 
