@@ -2,11 +2,9 @@
  * The YAML half of the Teams page, loaded on demand.
  *
  * js-yaml is only needed by the Teams page's YAML view, so it lives in a chunk of
- * its own rather than in the bundle every game loads. The catch is offline use: the
- * service worker caches a file the first time it is fetched, so a chunk fetched only
- * when the YAML view opens would be missing the first time that happens without
- * signal. `prefetchTeamsYaml` (called from main.tsx once the app is idle) fetches it
- * in the background on every start, so it is already cached by then.
+ * its own rather than in the bundle every game loads. `prefetchTeamsYaml` (called
+ * from main.tsx once the app is idle) fetches it in the background on every start, so
+ * the view opens without a wait.
  */
 type TeamsYamlModule = typeof import('./teamsYaml');
 

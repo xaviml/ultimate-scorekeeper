@@ -81,7 +81,7 @@ describe('a page of the app', () => {
 
 describe('the whistles', () => {
   /** Runs sw.js with every request already cached as a ten-byte audio file. */
-  function start() {
+  function start(script = source) {
     const listeners: Record<string, (e: unknown) => void> = {};
     const scope = {
       addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
@@ -122,7 +122,7 @@ describe('the whistles', () => {
       }
     }
     const offline = () => Promise.reject(new Error('offline'));
-    new Function('self', 'caches', 'fetch', 'Request', 'Response', source)(
+    new Function('self', 'caches', 'fetch', 'Request', 'Response', script)(
       scope,
       caches,
       offline,
@@ -147,15 +147,17 @@ describe('the whistles', () => {
     return { listeners, add, addAll, file, get };
   }
 
-  it('are stored when the worker installs, with a fresh copy of the page', async () => {
-    const { listeners, add, addAll } = start();
+  // Left to the first time each is used, a file not used yet would be missing offline.
+  it('are stored when the worker installs, with a fresh page and the rest of the build', async () => {
+    const files = ['assets/index-abc.js', 'signals/goal.png', 'whistle1.mp3'];
+    const { listeners, add, addAll } = start(
+      source.replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`),
+    );
     let installed: Promise<unknown> = Promise.resolve();
     listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
     await installed;
     expect(add).toHaveBeenCalledWith({ url: './', cache: 'reload' });
-    expect(addAll.mock.calls[0][0]).toEqual(
-      expect.arrayContaining(['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3']),
-    );
+    expect(addAll).toHaveBeenCalledWith(files);
   });
 
   it.each([
