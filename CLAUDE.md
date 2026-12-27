@@ -8,18 +8,20 @@ pnpm is the package manager, pinned by `packageManager` in `package.json` (CI ru
 
 - **`apps/web`** (package `web`) is the app, with its own dependencies, Vite/Tailwind/TypeScript config, `.env.production` and `scripts/`.
 - **`packages/core`** (package `@scorekeeper/core`) is the game itself: the rules and the calculation of the report, with their tests. It depends on nothing, and its `tsconfig.json` has neither DOM nor Node types, so browser or server code in it is a type error. It returns data, never text: what puts a report into words (`logText.ts`, `pointsModel.ts`, `reportCard.ts`) needs the dictionaries and lives in the app. There is no build step — `exports` points at the TypeScript source, which the app's Vite compiles — so `pnpm build` type-checks it on its own first. Import it as `@scorekeeper/core`, never by path.
-- **The root** holds what every package shares: ESLint, Prettier, husky, lint-staged and the VS Code setup (`.vscode/`, for the root opened as one folder; its Vitest extension finds a package by its Vite or Vitest config, so every package with tests needs one). Its scripts are the ones below, and they run the app's; run them from the root.
+- **`apps/server`** (package `server`) is the tournament mode server: Node + Hono, planned in `docs/architecture.md` and not deployed yet. The app does not call it, and local use must never need it. It is **stateless**: nothing is kept in memory or on disk between requests, so any instance can answer any of them. Routes live in `src/app.ts`, which tests call through `app.request()` without opening a port; `src/index.ts` only listens (`PORT`, 3000 by default). `/health` is at the root and the API goes under `/api`, which Vite proxies in development with the path unchanged.
+- **`packages/contracts`** (package `@scorekeeper/contracts`) is the API's types and validation (Zod), shared by the server and the app: a type is inferred from its schema, never written twice. Like core, it has no build step and neither DOM nor Node types.
+- **The root** holds what every package shares: ESLint, Prettier, husky, lint-staged and the VS Code setup (`.vscode/`, for the root opened as one folder; its Vitest extension finds a package by its Vite or Vitest config, so every package with tests needs one). Its scripts are the ones below; run them from the root. They find packages by folder, so a new one is linted, type-checked (its `typecheck` script) and tested, in CI too, without being listed.
 - **`worker/`** is the share server. It is not a workspace package: it has no dependencies and deploys with `npx wrangler`. It imports the payload format from `apps/web/src`.
 
 **Paths in this file are relative to `apps/web`** (`src/…`, `public/…`, `scripts/…`, `vite.config.ts`, `index.html`), except `packages/`, `worker/`, `docs/`, `.github/` and the root's own files. These modules are in `packages/core/src`, whatever screen the text around them is about: `types.ts`, `gameReducer.ts`, `gameEvent.ts`, `lines.ts`, `stats.ts`, `pointStory.ts`, `rotation.ts`, `whistleSignal.ts`, `teamName.ts` and `uid.ts`.
 
 ```bash
-pnpm dev                              # Vite dev server on :5173
-pnpm build                            # type-check core, then tsc -b && vite build → apps/web/dist/
+pnpm dev                              # Vite on :5173 and the server on :3000
+pnpm build                            # type-check the other packages, then tsc -b && vite build → apps/web/dist/
 pnpm test                             # vitest run, in every package
 pnpm test:watch
-pnpm lint                             # eslint on apps/web/src and packages/core/src
-pnpm format                           # prettier --write on the same two
+pnpm lint                             # eslint on every package's src
+pnpm format                           # prettier --write on the same
 
 pnpm --filter @scorekeeper/core test src/__tests__/gameReducer.test.ts  # single file (--filter web for the app's)
 pnpm test -t "blocks scoring before the pull"     # single test by name
