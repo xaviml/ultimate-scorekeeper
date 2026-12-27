@@ -100,7 +100,7 @@ jobs:
           deploy/previews/deploy.sh "$PR"
           deploy/previews/comment.sh "$PR" "**Preview:** https://pr-$PR-preview.ulti-scorekeeper.app
 
-          It has $(git rev-parse HEAD^2) and a database of its own, and asks for the previews' user and password. Sharing a report is turned off in it."
+          It has $(git rev-parse HEAD^2) and a database of its own. Anyone with the link can open it, without logging in; Cloudflare does not cache it and search engines are told not to list it. Sharing a report is turned off in it."
       - name: Say that it failed
         if: failure() && steps.checkout.outcome == 'success'
         run: deploy/previews/comment.sh "$PR" "**The preview could not be updated.** [What happened]($RUN_URL)"

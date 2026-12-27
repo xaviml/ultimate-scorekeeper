@@ -122,7 +122,7 @@ Every pull request against `main` gets its own copy of the app at `https://pr-<n
 Under Actions → **Preview** → **Run workflow**, with the number of a pull request, you can:
 
 - Try again, when it found no place.
-- **Start again with a new database.** It is also what to do after editing a migration that the preview had already applied. This works once the workflow is on `main`.
+- **Start again with a new database.** It is also what to do after editing a migration that the preview had already applied.
 
 A pull request with conflicts is not updated until they are solved, because the preview is of the result of merging it.
 
@@ -213,5 +213,4 @@ cd /opt/ultiscorekeeper && docker compose logs server    # or /opt/caddy, and ca
 
 ## Pending
 
-- **SSL/TLS mode.** The current token cannot change it. In Cloudflare, under SSL/TLS → Overview, choose **Full (strict)**, or give the token **Zone Settings: Edit** and run `deploy/cloudflare.sh ssl`. Cloudflare already connects to the server over HTTPS; strict makes it check the certificate too.
-- **Receiving email.** Cloudflare Email Routing is not on: the token has no access to it, and the address that will receive the mail is still to be decided. In Cloudflare, under Email → Email Routing, add that address, confirm it from the message it receives, create the route and accept the DNS records Cloudflare proposes.
+- **Receiving email.** Cloudflare Email Routing is on and its DNS records are in place. What is left is to check, in Cloudflare under Email → Email Routing, that the address that receives the mail is confirmed and has an active route, and to send a test message.
