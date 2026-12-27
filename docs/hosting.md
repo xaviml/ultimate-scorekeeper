@@ -8,8 +8,10 @@ flowchart LR
   CF -->|HTTPS| Caddy
   subgraph Hetzner[Hetzner Cloud, CX23 in Falkenstein]
     Caddy --> App[App and server<br/>localhost:3000]
+    Caddy -.-> Previews[Up to three<br/>previews]
   end
   App --> DB[(Managed<br/>Postgres)]
+  Previews -.-> Neon[(Neon project<br/>for previews)]
 ```
 
 - **The server** runs Ubuntu 24.04 and Docker. Its firewall only lets in SSH, HTTP and HTTPS, and SSH only accepts our key.
@@ -97,6 +99,100 @@ deploy/deploy.sh <commit>
 
 Changes to `deploy/caddy` are not deployed by the workflow, because GitHub does not have the Cloudflare token. Run `deploy/caddy.sh` after merging them.
 
+## Previews
+
+Every pull request against `main` gets its own copy of the app at `https://pr-<n>-preview.ulti-scorekeeper.app`, with its own database. A comment on the pull request has the link.
+
+- **They run on the production server**, at most three at once. Each one is limited to 256 MB of memory and half a processor, and production goes first for both.
+- **The database** is a branch of a separate [Neon](https://neon.com) project, which has no production data. It takes nothing from the server.
+- **One user and password** opens all of them.
+- **Sharing a report is turned off**, because the share server is production's.
+- **Pull requests from forks and from Dependabot** have no preview: their code does not get to run on the server.
+
+### What happens to a pull request
+
+| When                    | What                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| It is opened or updated | It takes one of the three places, the image is built, the database branch is created if it is new, the migrations are applied and the app starts |
+| There is no place left  | Nothing is created. A comment says which pull requests have the places, and the run ends well                                                    |
+| It is closed or merged  | The app, the database branch and the image are deleted                                                                                           |
+| Every day, at 04:23 UTC | Whatever a failed run left behind is deleted                                                                                                     |
+| Something fails         | A comment links to the run, and the Preview check is red. The CI & Deploy checks are separate. It keeps its place until it closes                |
+
+Under Actions → **Preview** → **Run workflow**, with the number of a pull request, you can:
+
+- Try again, when it found no place.
+- **Start again with a new database.** It is also what to do after editing a migration that the preview had already applied. This works once the workflow is on `main`.
+
+A pull request with conflicts is not updated until they are solved, because the preview is of the result of merging it.
+
+### Set them up
+
+Until the last step, nothing is published and every run of the workflow is skipped. Only step 4 touches what production uses: it restarts Caddy, and the site is down for a few seconds.
+
+1. **Neon.** Create a project only for the previews, apart from any other, in the server's region or near it. Then create an API key for **that project only** (organization settings → API keys → Project-scoped): a personal key would reach production's database too.
+2. **The server.** With the variables of [What you need](#what-you-need), and the path of a new key, only for the previews:
+
+   ```bash
+   export PREVIEW_SSH_KEY=~/.ssh/ultiscorekeeper-previews
+   deploy/previews/setup.sh
+   ```
+
+   It creates the key and a `previews` user whose only power is to run one command, `scorekeeper-preview`, and prints the password of the previews. Keep it.
+
+3. **DNS.** This points every subdomain without a record of its own at the server. Cloudflare's certificate already covers them.
+
+   ```bash
+   deploy/cloudflare.sh previews
+   ```
+
+4. **Caddy.** It gets a wildcard certificate and starts to answer for the previews, and with a 404 for any other subdomain. A configuration with errors is refused before the restart.
+
+   ```bash
+   deploy/caddy.sh
+   curl -o /dev/null -w '%{http_code}\n' https://ulti-scorekeeper.app/health         # 200
+   curl -o /dev/null -w '%{http_code}\n' https://pr-1-preview.ulti-scorekeeper.app   # 401, once it has the certificate
+   curl -o /dev/null -w '%{http_code}\n' https://other.ulti-scorekeeper.app          # 404
+   ```
+
+5. **GitHub.** Under Settings → Secrets and variables → Actions, add these **repository** secrets:
+
+   | Secret                    | What it is                                     |
+   | ------------------------- | ---------------------------------------------- |
+   | `PREVIEW_SERVER_IP`       | The server's IP address                        |
+   | `PREVIEW_SSH_PRIVATE_KEY` | The contents of `$PREVIEW_SSH_KEY`             |
+   | `PREVIEW_SSH_KNOWN_HOSTS` | The contents of `$PREVIEW_SSH_KEY.known_hosts` |
+   | `PREVIEW_NEON_API_KEY`    | The key of the Neon project for previews       |
+   | `PREVIEW_NEON_PROJECT_ID` | Its ID, under the project's settings           |
+
+6. **Turn them on**, with a repository **variable** in the same place: `PREVIEWS_ENABLED`, set to `true`.
+
+The first preview fails if the server is refused its image: make the package `ultimate-scorekeeper-preview` public, as with [the app's](#github), and run the job again.
+
+After a change in `deploy/previews/server`, run `setup.sh` again; it keeps the key and the password. For a new password, delete `/opt/caddy/previews.env` on the server and run `setup.sh` and `caddy.sh`.
+
+### Turn them off
+
+If production needs the server for itself, for example during a tournament:
+
+1. Set `PREVIEWS_ENABLED` to `false`, so that no more are created.
+2. Under Actions → **Preview cleanup** → **Run workflow**, tick the box to delete also those of open pull requests.
+
+Or, on the server and without GitHub:
+
+```bash
+for n in $(scorekeeper-preview list); do scorekeeper-preview remove "$n"; done
+```
+
+### Demo data
+
+The databases start empty. Next, in a later change:
+
+- Made-up tournaments in the default branch of the Neon project, which every new preview copies. The option to start again with a new database already goes back to them.
+- An optional scenario of its own for a pull request.
+
+To let people in by email instead of a shared password, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/) in front of `*-preview.ulti-scorekeeper.app`. It needs a Zero Trust account.
+
 ## On the server
 
 | Where                                     | What                                                                                                                          |
@@ -104,6 +200,8 @@ Changes to `deploy/caddy` are not deployed by the workflow, because GitHub does 
 | `/opt/ultiscorekeeper/docker-compose.yml` | A copy of `deploy/app`, with the version that is running. Replaced by every deploy                                            |
 | `/opt/ultiscorekeeper/.env`               | The app's settings ([`.env.example`](../.env.example)), edited by hand. After a change, run `docker compose up -d` next to it |
 | `/opt/caddy`                              | A copy of `deploy/caddy`, replaced by `caddy.sh`                                                                              |
+| `/opt/caddy/previews.env`                 | Turns the previews' addresses on, with their password. Written by `previews/setup.sh`                                         |
+| `/opt/previews`                           | A folder for every preview, and a copy of `deploy/previews/server`                                                            |
 | `/opt/caddy/.env`                         | The Cloudflare token and the domain, replaced by `caddy.sh`. Apart from the app, which never sees the token                   |
 
 To look around:
