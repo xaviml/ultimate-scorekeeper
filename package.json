@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "build": "pnpm -r typecheck && pnpm --filter web build",
+    "build": "pnpm -r typecheck && pnpm -r build",
     "preview": "pnpm --filter web preview",
     "test": "pnpm -r test",
     "test:watch": "pnpm -r --parallel test:watch",

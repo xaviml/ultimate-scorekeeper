@@ -1,7 +1,42 @@
-# Postgres for local development. Its password is not a secret: only this machine can reach it.
+# The app, its server and Postgres. docs/self-hosting.md explains how to run it,
+# and .env.example how to configure it.
+
+# Not DATABASE_URL: in .env that is the address for development, and its localhost
+# is another place inside a container.
+x-database-url: &database-url ${DOCKER_DATABASE_URL:-postgresql://scorekeeper:scorekeeper@postgres:5432/scorekeeper}
+
 services:
+  server:
+    build:
+      context: .
+      args:
+        - VITE_SHARE_API_URL
+    # Brings the database up to date before starting.
+    command: sh -c "node server/dist/db/migrate.js && exec node server/dist/index.js"
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: *database-url
+      PORT: 3000
+    ports:
+      - '127.0.0.1:${PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: >-
+        node -e "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1))"
+      interval: 5s
+      retries: 10
+
+  # Also the database for development. Its password is not a secret: only this
+  # machine can reach it.
   postgres:
     image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_USER: scorekeeper
       POSTGRES_PASSWORD: scorekeeper
@@ -11,9 +46,30 @@ services:
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: pg_isready -U scorekeeper
+      # Over TCP, which Postgres only opens once a new database is ready.
+      test: pg_isready -h localhost -U scorekeeper
       interval: 2s
       retries: 15
+
+  # Optional: COMPOSE_PROFILES=backup in .env turns it on.
+  backup:
+    build: backup
+    profiles: [backup]
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      BACKUP_S3_BUCKET:
+      RCLONE_S3_PROVIDER: Other
+      RCLONE_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_S3_REGION: ${BACKUP_S3_REGION:-}
+      RCLONE_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      RCLONE_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      # The keys only need access to the bucket, not permission to create it.
+      RCLONE_S3_NO_CHECK_BUCKET: 'true'
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres:

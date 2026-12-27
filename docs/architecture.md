@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, only answers `/health` and is not deployed yet. Today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, only answers `/health` and is not deployed yet. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -161,7 +161,7 @@ One server hosts many tournaments at once, so every table with tournament data c
 ## Local development
 
 - `pnpm dev` at the root starts web and server together. Vite proxies `/api` to the local server, so local works like production: same origin, same cookies.
-- Postgres runs locally with `docker compose`, or on a Neon branch of your own. Never develop against production data.
+- Postgres runs locally with `docker compose up postgres`, or on a Neon branch of your own. Never develop against production data.
 - Unfinished tournament screens stay behind the `VITE_TOURNAMENTS` flag, so `main` can always be deployed.
 
 ## CI/CD
@@ -182,7 +182,7 @@ Secrets (database URL, OAuth, SMTP, SSH key) live in GitHub environment secrets 
 
 ## Self-hosting
 
-Anyone can run their own instance on any machine:
+Anyone can run their own instance on any machine. [self-hosting.md](self-hosting.md) explains how:
 
 - `docker compose up` starts the server and Postgres, with an optional container for nightly backups (`pg_dump`) to object storage.
 - All configuration is in `.env`, documented in `.env.example`: database URL, public URL, SMTP and, optionally, Google keys. Without Google keys, organizers sign in by email link only.
