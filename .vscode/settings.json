@@ -1,0 +1,17 @@
+{
+  // The same files, fixed and formatted the same way, as lint-staged in package.json.
+  "[css][json][jsonc][markdown][typescript][typescriptreact]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+
+  // The repository's TypeScript rather than the one bundled with VS Code.
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+
+  // Tailwind's own at-rules (@tailwind, @apply) are not known to the CSS checker.
+  "css.lint.unknownAtRules": "ignore"
+}
