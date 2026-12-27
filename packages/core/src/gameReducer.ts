@@ -1,15 +1,14 @@
 import { teamNameCase, withTeamNameCase } from './teamName';
 import type {
-  Action,
   GameConfig,
   GameState,
   Gender,
-  GoalSnapshot,
   LinePlayer,
   LogEdit,
   LogEntry,
   LogType,
   PassRun,
+  ReducerAction,
   StoppagePlayer,
   TeamId,
   TimeoutConfig,
@@ -171,7 +170,7 @@ function atInstant<T>(ms: number, step: () => T): T {
 }
 
 /** `gameReducer` as it would have run at `atMs`, whatever the device's clock says. */
-export function gameReducerAt(state: GameState, action: Action, atMs: number): GameState {
+export function gameReducerAt(state: GameState, action: ReducerAction, atMs: number): GameState {
   return atInstant(atMs, () => gameReducer(state, action));
 }
 
@@ -331,7 +330,6 @@ export function createInitialState(config: GameConfig = defaultConfig): GameStat
     pendingStoppage: null,
     points: [],
     log: [],
-    history: [],
     nextLogId: 1,
     assist: 'welcome',
     ratioSignalId: 0,
@@ -794,7 +792,7 @@ export function logEditAllowsNoTeam(entry: LogEntry): boolean {
  * - a travel or a note — bookkeeping with no state behind it at all.
  *
  * Everything else keeps its row. A goal is undone with a long-press on the score,
- * which is a rule with a snapshot behind it; a stoppage, a timeout or a break moves
+ * which rewinds the whole point; a stoppage, a timeout or a break moves
  * the clock and the status, and rewinding those from the log is where the corner
  * cases live. Restricting deletion to the newest entry is what keeps this list
  * short: nothing has happened since, so there is nothing to reconcile.
@@ -867,10 +865,10 @@ export function canUndo(state: GameState, team: TeamId): { ok: boolean; reason?:
   if (state.status === 'paused') return { ok: false, reason: 'gamePaused' };
   if (state.status === 'timeout') return { ok: false, reason: 'timeoutActive' };
   if (state.scores[team] <= 0) return { ok: false, reason: 'minScoreZero' }; // never below 0
-  if (state.history.length === 0) return { ok: false, reason: 'nothingToUndo' };
-  const last = state.history[state.history.length - 1];
+  if (state.points.length === 0) return { ok: false, reason: 'nothingToUndo' };
   // Only the goal most recently scored can be undone; it must belong to `team`.
-  if (state.scores[team] === last.scores[team]) return { ok: false, reason: 'notLastScorer' };
+  if (state.points[state.points.length - 1].scoredBy !== team)
+    return { ok: false, reason: 'notLastScorer' };
   return { ok: true };
 }
 
@@ -966,36 +964,6 @@ export function timeoutAvailability(
 /** Order-preserving de-dupe, so a line is never able to count the same player twice. */
 function dedupeIds(ids: string[]): string[] {
   return [...new Set(ids)];
-}
-
-function snapshot(state: GameState): GoalSnapshot {
-  return {
-    scores: { ...state.scores },
-    ratio: state.ratio,
-    nextRatio: state.nextRatio,
-    pullingTeam: state.pullingTeam,
-    offenseTeam: state.offenseTeam,
-    possessionTeam: state.possessionTeam,
-    pointTurnovers: state.pointTurnovers,
-    passRuns: state.passRuns.map((r) => ({ ...r })),
-    possessionSeconds: { ...state.possessionSeconds },
-    aliveSeconds: state.aliveSeconds,
-    status: state.status,
-    half: state.half,
-    pointStartSeconds: state.pointStartSeconds,
-    cappedTarget: state.cappedTarget,
-    halfCappedTarget: state.halfCappedTarget,
-    halftimePlayed: state.halftimePlayed,
-    waterBreaksTaken: [...state.waterBreaksTaken],
-    halfAnnounced: state.halfAnnounced,
-    gameAnnounced: state.gameAnnounced,
-    line: [...state.line],
-    pointLine: state.pointLine.map((p) => ({ ...p })),
-    nextLine: state.nextLine
-      ? { ...state.nextLine, playerIds: [...state.nextLine.playerIds] }
-      : null,
-    lineName: state.lineName,
-  };
 }
 
 /**
@@ -1487,7 +1455,7 @@ function endExpiredBreak(s: GameState): GameState {
   return s;
 }
 
-export function gameReducer(state: GameState, action: Action): GameState {
+export function gameReducer(state: GameState, action: ReducerAction): GameState {
   switch (action.type) {
     case 'START_GAME': {
       const now = nowMs();
@@ -1567,9 +1535,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'GOAL': {
       if (!canScore(state).ok) return state;
       const team = action.team;
-      let s: GameState = { ...state, history: [...state.history, snapshot(state)] };
-      const newScore = s.scores[team] + 1;
-      s = { ...s, scores: { ...s.scores, [team]: newScore } };
+      const newScore = state.scores[team] + 1;
+      let s: GameState = { ...state, scores: { ...state.scores, [team]: newScore } };
 
       // Undefined rather than 0 when the point has no recorded start: the log
       // prints nothing for it, instead of claiming the point lasted no time.
@@ -1794,7 +1761,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
     case 'UNDO_GOAL': {
       if (!canUndo(state, action.team).ok) return state;
-      const prev = state.history[state.history.length - 1];
+      // Only what the goal changed goes back. What has happened since and is not the
+      // goal's doing (the clock, a timeout, a roster edit) stays.
+      const { before } = action;
       // A goal that reaches the half appends a 'halftimeStart' entry, one that reaches
       // a hydration-break score appends a 'waterBreakStart', and one that finishes the
       // game appends a 'gameEnd' — all three are automatic side effects of the goal,
@@ -1815,44 +1784,38 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // correction entry instead.
       const s =
         goalLog !== undefined && goalLog.type === 'goal' && goalLog.team === action.team
-          ? { ...state, history: state.history.slice(0, -1), log: state.log.slice(0, goalLogIdx) }
-          : log(
-              { ...state, history: state.history.slice(0, -1) },
-              'undo',
-              action.team,
-              `${prev.scores.A}-${prev.scores.B}`,
-            );
+          ? { ...state, log: state.log.slice(0, goalLogIdx) }
+          : log(state, 'undo', action.team, `${before.scores.A}-${before.scores.B}`);
       return {
         ...s,
-        scores: { ...prev.scores },
-        ratio: prev.ratio,
-        nextRatio: prev.nextRatio,
-        pullingTeam: prev.pullingTeam,
-        offenseTeam: prev.offenseTeam,
-        possessionTeam: prev.possessionTeam,
-        pointTurnovers: prev.pointTurnovers,
-        passRuns: prev.passRuns.map((r) => ({ ...r })),
-        possessionSeconds: { ...prev.possessionSeconds },
-        aliveSeconds: prev.aliveSeconds,
-        half: prev.half,
-        // A goal appends exactly one point, so dropping the last entry rewinds it.
+        scores: before.scores,
+        ratio: before.ratio,
+        nextRatio: before.nextRatio,
+        pullingTeam: before.pullingTeam,
+        offenseTeam: before.offenseTeam,
+        possessionTeam: before.possessionTeam,
+        pointTurnovers: before.pointTurnovers,
+        passRuns: before.passRuns,
+        possessionSeconds: before.possessionSeconds,
+        aliveSeconds: before.aliveSeconds,
+        half: before.half,
+        // A goal appends exactly one point, so dropping the last entry rewinds it, and
+        // keeps an attribution corrected on an earlier one since.
         points: state.points.slice(0, -1),
-        cappedTarget: prev.cappedTarget,
-        halfCappedTarget: prev.halfCappedTarget,
-        halftimePlayed: prev.halftimePlayed,
-        waterBreaksTaken: prev.waterBreaksTaken,
-        halfAnnounced: prev.halfAnnounced,
-        gameAnnounced: prev.gameAnnounced,
-        status: prev.status,
-        pointStartSeconds: prev.pointStartSeconds,
+        cappedTarget: before.cappedTarget,
+        halfCappedTarget: before.halfCappedTarget,
+        halftimePlayed: before.halftimePlayed,
+        waterBreaksTaken: before.waterBreaksTaken,
+        halfAnnounced: before.halfAnnounced,
+        gameAnnounced: before.gameAnnounced,
+        status: before.status,
+        pointStartSeconds: before.pointStartSeconds,
         // The line comes back with the point it was played by. The sliced PointRecord
         // above took its own copy away, so there is nothing to reconcile.
-        line: [...prev.line],
-        pointLine: prev.pointLine.map((p) => ({ ...p })),
-        nextLine: prev.nextLine
-          ? { ...prev.nextLine, playerIds: [...prev.nextLine.playerIds] }
-          : null,
-        lineName: prev.lineName,
+        line: before.line,
+        pointLine: before.pointLine,
+        nextLine: before.nextLine,
+        lineName: before.lineName,
         secondary: null,
         assist: 'undoDone',
       };
@@ -2371,8 +2334,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'BACK_TO_CONFIG':
       return createInitialState(state.config);
 
-    // A correction, not an event: nothing is logged and nothing is snapshotted, so
-    // undoing a goal never undoes a rename. Everything that shows a team name or
+    // A correction, not an event: nothing is logged, and undoing a goal never
+    // undoes a rename. Everything that shows a team name or
     // colour reads it from config when it is drawn, so the log and the report follow.
     case 'EDIT_GAME_INFO': {
       if (state.phase !== 'game' || !canEditGameInfo(action.teams).ok) return state;

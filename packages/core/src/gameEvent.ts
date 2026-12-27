@@ -5,7 +5,7 @@ import {
   gameReducerAt,
   logEditKind,
 } from './gameReducer';
-import type { Action, GameState, LogEdit } from './types';
+import type { Action, GameState, LogEdit, ReducerAction, TeamId } from './types';
 import { uid } from './uid';
 
 /**
@@ -47,9 +47,11 @@ export type CorrectionAction =
  * Every reducer action but two: `TICK`, which the timestamps make redundant, and
  * `BACK_TO_CONFIG`, which leaves this game for a new one rather than changing it.
  */
+export type RecordableAction = Exclude<Action, { type: 'TICK' | 'BACK_TO_CONFIG' }>;
+
+/** A recordable action as an event says it: the corrections name what they correct. */
 export type GameEventAction =
-  | Exclude<Action, { type: 'TICK' | 'BACK_TO_CONFIG' | CorrectionAction['type'] }>
-  | CorrectionAction;
+  Exclude<RecordableAction, { type: CorrectionAction['type'] }> | CorrectionAction;
 
 export interface GameEvent {
   /** `EVENT_FORMAT` when it was written. */
@@ -77,21 +79,71 @@ export interface GameReplay {
   readonly standing: readonly Standing[];
 }
 
-interface Standing {
-  kind: 'goal' | 'turnover' | 'pass';
-  event: string;
-}
+type Standing =
+  | { kind: 'turnover' | 'pass'; event: string }
+  /**
+   * `before` is the game the goal was scored in, which undoing it goes back to. Like
+   * the rest of a replay it comes out of the events and is never stored. Missing only
+   * for a goal whose stored game did not say (see `replayFrom`).
+   */
+  | { kind: 'goal'; event: string; before?: GameState };
 
 const UNDOES = { UNDO_GOAL: 'goal', UNDO_TURNOVER: 'turnover', UNDO_PASS: 'pass' } as const;
 
 /** A game with no events yet. Its first one is `START_GAME`. */
 export function emptyReplay(gameId: string): GameReplay {
+  return replayFrom({ ...createInitialState(), id: gameId });
+}
+
+/**
+ * A list of events that starts from `state` rather than from nothing: the setup of a
+ * new game, or a game under way that was stored as state, before games were lists of
+ * events. `beforeGoals` is such a game just before each of its goals. What it already
+ * has gets made-up event ids, the same ones every time, so it can still be corrected.
+ */
+export function replayFrom(state: GameState, beforeGoals: readonly GameState[] = []): GameReplay {
+  let n = 0;
+  const event = () => `start-${++n}`;
+  /** What was tapped in a point before this moment of it. */
+  const tapped = ({ pointTurnovers, passRuns }: GameState): Standing[] =>
+    Array.from({ length: pointTurnovers + 1 }, (_, i): Standing[] => [
+      ...(i > 0 ? [{ kind: 'turnover' as const, event: event() }] : []),
+      ...Array.from({ length: passRuns[i]?.passes ?? 0 }, () => ({
+        kind: 'pass' as const,
+        event: event(),
+      })),
+    ]).flat();
   return {
-    state: { ...createInitialState(), id: gameId },
+    state,
     events: [],
-    rowEvents: {},
-    standing: [],
+    rowEvents: Object.fromEntries(state.log.map((row) => [row.id, `start-row-${row.id}`])),
+    standing: [
+      ...state.points.flatMap((_, i): Standing[] => {
+        const before = beforeGoals[i] as GameState | undefined;
+        return [...(before ? tapped(before) : []), { kind: 'goal', event: event(), before }];
+      }),
+      ...tapped(state),
+    ],
   };
+}
+
+/**
+ * One tap on the device that scores: the clock is brought up to date and the action
+ * goes into the list as an event, unless the rules refuse it.
+ */
+export function recordAction(
+  replay: GameReplay,
+  action: RecordableAction,
+  meta: { atMs: number; control: number; id?: string },
+): GameReplay {
+  const event = createEvent(replay, action, meta);
+  return event ? applyEvent(replay, event) : advanceClock(replay, meta.atMs);
+}
+
+/** The game at `atMs` with nothing new in it: the heartbeat, which is not an event. */
+export function advanceClock(replay: GameReplay, atMs: number): GameReplay {
+  const state = syncClock(replay.state, atMs);
+  return state === replay.state ? replay : { ...replay, state };
 }
 
 /**
@@ -101,11 +153,12 @@ export function emptyReplay(gameId: string): GameReplay {
  */
 export function createEvent(
   replay: GameReplay,
-  action: Exclude<Action, { type: 'TICK' | 'BACK_TO_CONFIG' }>,
+  action: RecordableAction,
   { atMs, control, id = uid() }: { atMs: number; control: number; id?: string },
 ): GameEvent | null {
-  const now = { ...replay, state: syncClock(replay.state, atMs) };
-  if (gameReducerAt(now.state, action, atMs) === now.state) return null;
+  const now = advanceClock(replay, atMs);
+  const tapped = action.type === 'UNDO_GOAL' ? undoGoal(now, action.team) : action;
+  if (tapped === null || gameReducerAt(now.state, tapped, atMs) === now.state) return null;
   const eventAction = toEventAction(now, action);
   if (eventAction === null) return null;
   return {
@@ -134,8 +187,9 @@ export function applyEvent(replay: GameReplay, event: GameEvent): GameReplay {
 
   const events = [...replay.events, event];
   // The clock first, so the action finds the game exactly where the scorekeeper did.
-  const before = syncClock(replay.state, event.atMs);
-  const action = toReducerAction({ ...replay, state: before }, event.action);
+  const now = advanceClock(replay, event.atMs);
+  const before = now.state;
+  const action = toReducerAction(now, event.action);
   if (action === null) return { ...replay, state: before, events };
   const state = gameReducerAt(before, action, event.atMs);
 
@@ -159,10 +213,19 @@ function syncClock(state: GameState, atMs: number): GameState {
   return gameReducer(state, { type: 'TICK', now: atMs });
 }
 
-function lastStanding(replay: GameReplay, kind: Standing['kind']): string | null {
-  for (let i = replay.standing.length - 1; i >= 0; i--)
-    if (replay.standing[i].kind === kind) return replay.standing[i].event;
+function lastStanding<K extends Standing['kind']>(
+  { standing }: GameReplay,
+  kind: K,
+): Extract<Standing, { kind: K }> | null {
+  for (let i = standing.length - 1; i >= 0; i--)
+    if (standing[i].kind === kind) return standing[i] as Extract<Standing, { kind: K }>;
   return null;
+}
+
+/** The reducer's own undo of the last goal, or null when there is none to go back over. */
+function undoGoal(replay: GameReplay, team: TeamId): ReducerAction | null {
+  const before = lastStanding(replay, 'goal')?.before;
+  return before ? { type: 'UNDO_GOAL', team, before } : null;
 }
 
 /**
@@ -177,9 +240,10 @@ function nextStanding(
 ): readonly Standing[] {
   const undone = (kind: Standing['kind']) =>
     standing.slice(0, standing.map((s) => s.kind).lastIndexOf(kind));
-  const added = (kind: Standing['kind']) => [...standing, { kind, event: event.id }];
+  const added = (kind: 'turnover' | 'pass') => [...standing, { kind, event: event.id }];
 
-  if (after.points.length > before.points.length) return added('goal');
+  if (after.points.length > before.points.length)
+    return [...standing, { kind: 'goal', event: event.id, before }];
   if (after.points.length < before.points.length) return undone('goal');
   // Read off the state rather than the action: an accepted stall-out is a turnover
   // too, and deleting a turnover's row undoes it.
@@ -190,22 +254,19 @@ function nextStanding(
   return standing;
 }
 
-function toEventAction(
-  replay: GameReplay,
-  action: Exclude<Action, { type: 'TICK' | 'BACK_TO_CONFIG' }>,
-): GameEventAction | null {
+function toEventAction(replay: GameReplay, action: RecordableAction): GameEventAction | null {
   const { log } = replay.state;
   switch (action.type) {
     case 'UNDO_GOAL':
     case 'UNDO_TURNOVER':
     case 'UNDO_PASS': {
-      const target = lastStanding(replay, UNDOES[action.type]);
-      return target === null ? null : { type: action.type, target };
+      const target = lastStanding(replay, UNDOES[action.type])?.event;
+      return target === undefined ? null : { type: action.type, target };
     }
     case 'SET_GOAL_PLAYERS': {
-      const target = lastStanding(replay, 'goal');
+      const target = lastStanding(replay, 'goal')?.event;
       const { type, scorerId, assistId, callahan } = action;
-      return target === null ? null : { type, target, scorerId, assistId, callahan };
+      return target === undefined ? null : { type, target, scorerId, assistId, callahan };
     }
     case 'DELETE_LOG_ENTRY': {
       const target = replay.rowEvents[action.id];
@@ -226,20 +287,20 @@ function toEventAction(
 }
 
 /** The reducer's own form of an event's action, or null when its target no longer stands. */
-function toReducerAction(replay: GameReplay, action: GameEventAction): Action | null {
+function toReducerAction(replay: GameReplay, action: GameEventAction): ReducerAction | null {
   const { log, points } = replay.state;
   switch (action.type) {
     case 'UNDO_GOAL':
-      return lastStanding(replay, 'goal') === action.target
-        ? { type: action.type, team: points[points.length - 1].scoredBy }
+      return lastStanding(replay, 'goal')?.event === action.target
+        ? undoGoal(replay, points[points.length - 1].scoredBy)
         : null;
     case 'UNDO_TURNOVER':
     case 'UNDO_PASS':
-      return lastStanding(replay, UNDOES[action.type]) === action.target
+      return lastStanding(replay, UNDOES[action.type])?.event === action.target
         ? { type: action.type }
         : null;
     case 'SET_GOAL_PLAYERS': {
-      if (lastStanding(replay, 'goal') !== action.target) return null;
+      if (lastStanding(replay, 'goal')?.event !== action.target) return null;
       const { type, scorerId, assistId, callahan } = action;
       return { type, team: points[points.length - 1].scoredBy, scorerId, assistId, callahan };
     }

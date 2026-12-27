@@ -10,8 +10,8 @@ import { createInitialState, defaultConfig } from '@scorekeeper/core';
 import type { GameState, LogEntry } from '@scorekeeper/core';
 import { loadSharedLink, saveSharedLink } from '../state/sharedLinks';
 import { encodeGamePayload } from '../state/sharePayload';
+import { storeGame } from './gameStorage';
 
-const GAME_KEY = 'ultimate-scorekeeper:game-state';
 const API = 'https://share.test';
 
 /**
@@ -67,7 +67,7 @@ function finishedGame(): GameState {
 }
 
 function renderReport(state: GameState = finishedGame()) {
-  sessionStorage.setItem(GAME_KEY, JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -261,7 +261,7 @@ describe('sharing a report', () => {
     const playing = finishedGame();
     playing.phase = 'game';
     playing.status = 'live';
-    sessionStorage.setItem(GAME_KEY, JSON.stringify(playing));
+    storeGame(playing);
     render(
       <I18nProvider>
         <GameProvider>

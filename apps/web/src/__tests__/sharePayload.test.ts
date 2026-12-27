@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, defaultConfig, gameReducer } from '@scorekeeper/core';
-import type { Action, GameState } from '@scorekeeper/core';
+import type { ReducerAction, GameState } from '@scorekeeper/core';
 import { parseRoute, routeHash } from '../state/route';
 import { decodeGamePayload, encodeGamePayload, payloadFingerprint } from '../state/sharePayload';
 
@@ -22,7 +22,7 @@ function playedGame(): GameState {
     players: { A: players('a'), B: players('b') },
   };
   let s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
-  const d = (a: Action) => (s = gameReducer(s, a));
+  const d = (a: ReducerAction) => (s = gameReducer(s, a));
   d({ type: 'BEGIN_PLAY' });
   for (let k = 0; k < 5; k++) {
     for (let i = 0; i < 5; i++) d({ type: 'TICK' });
@@ -49,20 +49,12 @@ async function payloadFor(text: string): Promise<string> {
 }
 
 describe('the shared-game payload', () => {
-  it('carries the same game, minus the undo stack', async () => {
+  it('carries the same game', async () => {
     const game = playedGame();
-    expect(game.history.length).toBeGreaterThan(0);
-
     const result = await decodeGamePayload(await encodeGamePayload(game));
 
     if (!result.ok) throw new Error(result.reason);
-    expect(result.game.id).toBe(game.id);
-    expect(result.game.scores).toEqual(game.scores);
-    expect(result.game.points).toEqual(game.points);
-    expect(result.game.log).toEqual(game.log);
-    expect(result.game.config).toEqual(game.config);
-    // A shared game is read, never played.
-    expect('history' in result.game).toBe(false);
+    expect(result.game).toEqual(JSON.parse(JSON.stringify(game)));
   });
 
   it('is a format version and base64url', async () => {

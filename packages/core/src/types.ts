@@ -594,40 +594,6 @@ export interface PointRecord {
   lineName?: string;
 }
 
-/**
- * Snapshot pushed before each goal so undo restores everything, ratio included.
- *
- * `points` is deliberately NOT stored: a goal appends exactly one PointRecord, so
- * undo reconstructs the list by dropping the last entry. Storing it here instead
- * would serialize a full copy of the point list per snapshot, making the persisted
- * payload grow quadratically over a game.
- */
-export interface GoalSnapshot {
-  scores: Record<TeamId, number>;
-  ratio: Gender | null;
-  nextRatio: Gender | null;
-  pullingTeam: TeamId;
-  offenseTeam: TeamId;
-  possessionTeam: TeamId | null;
-  pointTurnovers: number;
-  passRuns: PassRun[];
-  possessionSeconds: Record<TeamId, number>;
-  aliveSeconds: number;
-  status: GameStatus;
-  half: 1 | 2;
-  pointStartSeconds: number | null;
-  cappedTarget: number | null;
-  halfCappedTarget: number | null;
-  halftimePlayed: boolean;
-  halfAnnounced: boolean;
-  gameAnnounced: boolean;
-  waterBreaksTaken: number[];
-  line: string[];
-  pointLine: LinePlayer[];
-  nextLine: PendingLine | null;
-  lineName: string | null;
-}
-
 export interface GameState {
   /**
    * Identity of this game, minted once by `createInitialState` and carried for the
@@ -703,8 +669,8 @@ export interface GameState {
   /**
    * Completed passes by each team over the whole game, net of any undo — the
    * lifetime figure the stats grid and the report's Passes row read. Never reset
-   * per point, and, like `turnoversCommitted`, deliberately absent from
-   * GoalSnapshot: UNDO_GOAL rewinds the goal, not the passes already thrown
+   * per point, and, like `turnoversCommitted`, deliberately not restored by
+   * UNDO_GOAL, which rewinds the goal, not the passes already thrown
    * earlier in the point it puts you back into.
    *
    * A team this game does not follow is rendered as "—" rather than as a real
@@ -715,7 +681,7 @@ export interface GameState {
    * Seconds each team has held the disc during the point in progress, accumulated
    * in TICK from `possessionTeam`. Reset to 0 at PULL_THROWN alongside
    * `pointTurnovers`, written into the PointRecord at GOAL, and restored by
-   * UNDO_GOAL from the GoalSnapshot — exactly like `pointTurnovers`.
+   * UNDO_GOAL — exactly like `pointTurnovers`.
    *
    * Only meaningful when `turnoversTracked(config)`: without the Turn button
    * `possessionTeam` never changes hands, and this would credit the entire point
@@ -725,7 +691,7 @@ export interface GameState {
   /**
    * Seconds the disc has been live during the point in progress, accumulated in
    * TICK. Reset at PULL_THROWN, written into the PointRecord at GOAL and restored
-   * by UNDO_GOAL from the GoalSnapshot, exactly like `possessionSeconds` — but
+   * by UNDO_GOAL, exactly like `possessionSeconds` — but
    * counted in every game, not only where turnovers are tracked, since it
    * attributes to nobody. See `PointRecord.aliveSeconds`.
    */
@@ -735,8 +701,8 @@ export interface GameState {
    * long-press on Turn decrements whichever team gets the disc back, exactly
    * mirroring `pointTurnovers`. Unlike that counter this never resets per point:
    * it's what the report's lifetime Turnovers stat reads. Break chances are a
-   * separate computation (see `teamStats` in stats.ts) — it needs no entry in
-   * GoalSnapshot — UNDO_GOAL only rewinds the goal itself, not the turnovers
+   * separate computation (see `teamStats` in stats.ts) — UNDO_GOAL does
+   * not restore it, since it only rewinds the goal itself, not the turnovers
    * already played out earlier in the same, still-in-progress point.
    */
   turnoversCommitted: Record<TeamId, number>;
@@ -797,7 +763,7 @@ export interface GameState {
    * the game has already reached too — otherwise the automatic one would fire again
    * on the very next goal, right after the teams came back from drinking.
    *
-   * Restored by UNDO_GOAL from the GoalSnapshot, like every other goal-driven field.
+   * Restored by UNDO_GOAL, like every other goal-driven field.
    */
   waterBreaksTaken: number[];
   /** Open call awaiting an accepted/contested/retracted answer, or null. */
@@ -806,7 +772,6 @@ export interface GameState {
   pendingStoppage: PendingStoppage | null;
   points: PointRecord[];
   log: LogEntry[];
-  history: GoalSnapshot[]; // undo stack for goals
   nextLogId: number;
   /** Transient hint key for the Assistance Message Bar. */
   assist: string;
@@ -834,8 +799,8 @@ export interface GameState {
    * Players taken off the roster mid-game (REMOVE_PLAYER), kept so that what they
    * already did still carries a name: the log and the report look an id up here when
    * the roster no longer has it (see `findGamePlayer`). No picker ever reads it —
-   * removing someone is exactly "stop offering them" — and it does not ride
-   * GoalSnapshot, since undoing a goal is not undoing a roster edit.
+   * removing someone is exactly "stop offering them" — and UNDO_GOAL
+   * leaves it alone, since undoing a goal is not undoing a roster edit.
    */
   removedPlayers: Record<TeamId, PlayerInfo[]>;
 }
@@ -972,3 +937,11 @@ export type Action =
    * of types whose state can be rewound completely (see `canDeleteLogEntry`).
    */
   | { type: 'DELETE_LOG_ENTRY'; id: number };
+
+/**
+ * What the reducer itself runs. Undoing a goal goes back to the game as it was just
+ * before it, which the state does not keep: the list of events does (see gameEvent.ts),
+ * and hands it over as `before`.
+ */
+export type ReducerAction =
+  Exclude<Action, { type: 'UNDO_GOAL' }> | { type: 'UNDO_GOAL'; team: TeamId; before: GameState };

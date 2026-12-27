@@ -12,11 +12,11 @@ import {
   capTargetOptions,
   createInitialState,
   defaultConfig,
-  gameReducer,
   logEditKind,
   rosterTeams,
 } from '../gameReducer';
 import type { Action, CallKind, GameConfig, GameState, LogEdit, LogEntry, TeamId } from '../types';
+import { play as gameReducer } from './play';
 
 const T0 = Date.UTC(2026, 11, 26, 10, 0);
 const GAMES = 60;

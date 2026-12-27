@@ -5,6 +5,7 @@ import { GameProvider } from '../state/GameContext';
 import { createInitialState } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
+import { storeGame } from './gameStorage';
 
 /** A game with player tracking on, sitting where a goal has just been scored. */
 function midGameState(): GameState {
@@ -50,13 +51,13 @@ beforeEach(() => sessionStorage.clear());
 
 describe('the who-scored prompt survives a mid-game reload', () => {
   it('has no way to dismiss it unanswered', () => {
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(midGameState()));
+    storeGame(midGameState());
     mountApp();
     expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
   });
 
   it('does not ask again about a point that was already resolved', () => {
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(midGameState()));
+    storeGame(midGameState());
 
     mountApp();
     // A prompt beside the pull controls, not a dialog over them.
@@ -72,7 +73,7 @@ describe('the who-scored prompt survives a mid-game reload', () => {
   });
 
   it('keeps asking when the dialog is closed without an answer', () => {
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(midGameState()));
+    storeGame(midGameState());
     const { container } = mountApp();
 
     fireEvent.click(prompt()!);
@@ -86,7 +87,7 @@ describe('the who-scored prompt survives a mid-game reload', () => {
   });
 
   it('still asks for a point scored after the reload', () => {
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(midGameState()));
+    storeGame(midGameState());
     mountApp();
     skipPrompt();
     cleanup();
@@ -97,14 +98,14 @@ describe('the who-scored prompt survives a mid-game reload', () => {
       ...next.points,
       { scoredBy: 'B', offense: 'B', isBreak: false, durationSeconds: 20, half: 1, turnovers: 0 },
     ];
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(next));
+    storeGame(next);
 
     mountApp();
     expect(prompt()).toBeInTheDocument();
   });
 
   it('forgets the counter when a new game starts', () => {
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(midGameState()));
+    storeGame(midGameState());
     mountApp();
     skipPrompt();
     cleanup();
@@ -113,7 +114,7 @@ describe('the who-scored prompt survives a mid-game reload', () => {
     const fresh = midGameState();
     fresh.scores = { A: 0, B: 0 };
     fresh.points = [];
-    sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(fresh));
+    storeGame(fresh);
 
     mountApp();
     expect(Number(sessionStorage.getItem('ultimate-scorekeeper:assist-dismissed-up-to'))).toBe(0);

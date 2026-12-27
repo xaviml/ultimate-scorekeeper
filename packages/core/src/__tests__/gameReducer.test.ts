@@ -17,7 +17,6 @@ import {
   defaultConfig,
   gameHasEnded,
   gameLoser,
-  gameReducer,
   halfTargetApplies,
   isUniversePoint,
   leftEndzoneTeam,
@@ -36,22 +35,23 @@ import {
 } from '../gameReducer';
 import { currentWhistle } from '../whistleSignal';
 import type { Action, GameConfig, GameState } from '../types';
+import { play } from './play';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 
 function run(state: GameState, ...actions: Action[]): GameState {
-  return actions.reduce(gameReducer, state);
+  return actions.reduce(play, state);
 }
 function started(config = cfg()): GameState {
-  const s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
-  return gameReducer(s, { type: 'BEGIN_PLAY' });
+  const s = play(createInitialState(config), { type: 'START_GAME', config });
+  return play(s, { type: 'BEGIN_PLAY' });
 }
 function live(config = cfg()): GameState {
   return run(started(config), { type: 'PULL_THROWN' });
 }
 function ticks(state: GameState, n: number): GameState {
   let s = state;
-  for (let i = 0; i < n; i++) s = gameReducer(s, { type: 'TICK' });
+  for (let i = 0; i < n; i++) s = play(s, { type: 'TICK' });
   return s;
 }
 
@@ -59,56 +59,56 @@ describe('score validation', () => {
   it('blocks scoring before the game starts', () => {
     const s = createInitialState(cfg());
     expect(canScore(s).ok).toBe(false);
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
   });
 
   it('blocks scoring before the pull is thrown', () => {
     const s = started();
     expect(s.status).toBe('awaitingPull');
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
   });
 
   it('allows scoring once the pull is thrown', () => {
-    const s = gameReducer(live(), { type: 'GOAL', team: 'A' });
+    const s = play(live(), { type: 'GOAL', team: 'A' });
     expect(s.scores.A).toBe(1);
     expect(s.status).toBe('awaitingPull'); // next point frozen until next pull
   });
 
   it('blocks scoring while paused, in timeout, and during half-time', () => {
-    const sotg = gameReducer(live(), { type: 'SOTG_TOGGLE' });
-    expect(gameReducer(sotg, { type: 'GOAL', team: 'B' }).scores.B).toBe(0);
+    const sotg = play(live(), { type: 'SOTG_TOGGLE' });
+    expect(play(sotg, { type: 'GOAL', team: 'B' }).scores.B).toBe(0);
 
-    const to = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
+    const to = play(live(), { type: 'TIMEOUT_START', team: 'A' });
     expect(to.status).toBe('timeout');
-    expect(gameReducer(to, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(to, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
 
-    const half = gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
+    const half = play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(half.status).toBe('halftime');
-    expect(gameReducer(half, { type: 'GOAL', team: 'B' }).scores.B).toBe(0);
+    expect(play(half, { type: 'GOAL', team: 'B' }).scores.B).toBe(0);
   });
 
   it('blocks scoring after a goal until the next pull is thrown', () => {
-    let s = gameReducer(live(), { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    let s = play(live(), { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.scores.A).toBe(1);
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.scores.A).toBe(2);
   });
 
   it('blocks scoring and turnovers while a call is unresolved, and unblocks on resolution', () => {
-    const s = gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
+    const s = play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
     expect(canScore(s).ok).toBe(false);
     expect(canScore(s).reason).toBe('callPending');
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
 
     expect(canTurnover(s).ok).toBe(false);
     expect(canTurnover(s).reason).toBe('callPending');
-    expect(gameReducer(s, { type: 'TURNOVER' }).possessionTeam).toBe(s.possessionTeam);
+    expect(play(s, { type: 'TURNOVER' }).possessionTeam).toBe(s.possessionTeam);
 
-    const resolved = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+    const resolved = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
     expect(canScore(resolved).ok).toBe(true);
-    expect(gameReducer(resolved, { type: 'GOAL', team: 'A' }).scores.A).toBe(1);
+    expect(play(resolved, { type: 'GOAL', team: 'A' }).scores.A).toBe(1);
   });
 });
 
@@ -116,14 +116,14 @@ describe('late pull', () => {
   it('logs nothing when the pull is thrown within 75s', () => {
     let s = started();
     s = ticks(s, 74);
-    s = gameReducer(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'PULL_THROWN' });
     expect(s.log.some((e) => e.type === 'latePull')).toBe(false);
   });
 
   it('logs a latePull entry with the team and how long it took once past 75s', () => {
     let s = started(cfg({ startingOffense: 'A' })); // B pulls first
     s = ticks(s, 82);
-    s = gameReducer(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'PULL_THROWN' });
     expect(s.log[s.log.length - 1]).toMatchObject({
       type: 'latePull',
       team: 'B',
@@ -134,14 +134,14 @@ describe('late pull', () => {
   it('a pull exactly at 75s is not late', () => {
     let s = started();
     s = ticks(s, 75);
-    s = gameReducer(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'PULL_THROWN' });
     expect(s.log.some((e) => e.type === 'latePull')).toBe(false);
   });
 });
 
 describe('undo', () => {
   it('never lets a score go below 0', () => {
-    const s = gameReducer(live(), { type: 'UNDO_GOAL', team: 'A' });
+    const s = play(live(), { type: 'UNDO_GOAL', team: 'A' });
     expect(s.scores.A).toBe(0);
   });
 
@@ -149,10 +149,10 @@ describe('undo', () => {
     const config = cfg({ division: 'mixed', mixedRule: 'A', startingRatio: 'female' });
     let s = live(config);
     const ratioBefore = s.ratio;
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.nextRatio).not.toBeNull();
     // Undo works right away, before the next pull is thrown.
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.scores.A).toBe(0);
     expect(s.ratio).toBe(ratioBefore);
     expect(s.pullingTeam).toBe('B'); // back to pre-goal puller
@@ -160,10 +160,10 @@ describe('undo', () => {
 
   it('allows undoing a goal before the next pull is thrown', () => {
     const before = live();
-    let s = gameReducer(before, { type: 'GOAL', team: 'A' });
+    let s = play(before, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('awaitingPull');
     expect(canUndo(s, 'A').ok).toBe(true);
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.scores.A).toBe(0);
     // Undo rewinds to the live point that was in progress right before the
     // goal, not to the post-goal awaitingPull state — no pull to re-throw.
@@ -181,37 +181,37 @@ describe('undo', () => {
       { type: 'PULL_THROWN' },
     );
     // TEAM A did not score last: undo on A does nothing.
-    const afterWrongUndo = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    const afterWrongUndo = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(afterWrongUndo.scores).toEqual({ A: 1, B: 1 });
     // Undo on B (last scorer) works.
-    const afterUndo = gameReducer(s, { type: 'UNDO_GOAL', team: 'B' });
+    const afterUndo = play(s, { type: 'UNDO_GOAL', team: 'B' });
     expect(afterUndo.scores).toEqual({ A: 1, B: 0 });
   });
 
   it('removes the goal entry outright when nothing was logged since the goal', () => {
-    let s = gameReducer(live(), { type: 'GOAL', team: 'A' });
+    let s = play(live(), { type: 'GOAL', team: 'A' });
     expect(s.log.some((e) => e.type === 'goal')).toBe(true);
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.log.some((e) => e.type === 'goal')).toBe(false);
     expect(s.log.some((e) => e.type === 'undo')).toBe(false);
   });
 
   it('logs a correction entry instead when something was recorded after the goal', () => {
-    let s = gameReducer(live(), { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'NOTE', text: 'checked in with captains' });
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    let s = play(live(), { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'NOTE', text: 'checked in with captains' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.log.some((e) => e.type === 'goal')).toBe(true);
     expect(s.log.some((e) => e.type === 'undo')).toBe(true);
   });
 
   it('allows undoing the goal that just reached half-time by score', () => {
     const config = cfg({ halfScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
     expect(s.halftimePlayed).toBe(true);
     expect(canUndo(s, 'A').ok).toBe(true);
 
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.scores.A).toBe(0);
     expect(s.status).toBe('live');
     expect(s.half).toBe(1);
@@ -227,18 +227,18 @@ describe('undo', () => {
 
   it('re-triggers half-time once the corrected goal is replayed', () => {
     const config = cfg({ halfScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // mis-tap
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // actual scorer
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // mis-tap
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'B' }); // actual scorer
     expect(s.status).toBe('halftime');
     expect(s.scores).toEqual({ A: 0, B: 1 });
   });
 
   it('undoes the goal cleanly when nothing was recorded during the break', () => {
     const config = cfg({ halfScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.log.some((e) => e.type === 'goal')).toBe(false);
     expect(s.log.some((e) => e.type === 'halftimeStart')).toBe(false);
     expect(s.log.some((e) => e.type === 'undo')).toBe(false);
@@ -248,14 +248,14 @@ describe('undo', () => {
 
   it('falls back to a visible correction when a note was written during the break', () => {
     const config = cfg({ halfScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
     // A note is the one thing recordable during a break — the volunteer has a
     // free hand exactly then, so it must not be swallowed.
-    s = gameReducer(s, { type: 'NOTE', text: 'checked in with captains' });
+    s = play(s, { type: 'NOTE', text: 'checked in with captains' });
     expect(s.log.some((e) => e.type === 'note')).toBe(true);
 
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     // Something was logged in between, so this is no longer a silent mis-tap fix:
     // the goal stays and the undo is recorded on top of it, the same fallback a
     // timeout called after the goal already produces.
@@ -287,17 +287,17 @@ describe('SHOW_RATIO_SIGNAL', () => {
     const config = cfg({ division: 'mixed', mixedRule: 'A', startingRatio: 'female' });
     const before = live(config);
     const idBefore = before.ratioSignalId;
-    let s = gameReducer(before, { type: 'SHOW_RATIO_SIGNAL' });
+    let s = play(before, { type: 'SHOW_RATIO_SIGNAL' });
     expect(s.assist).toBe('nextRatio');
     expect(s.ratioSignalId).toBe(idBefore + 1);
     // Tapping again while assist is already 'nextRatio' still bumps the id.
-    s = gameReducer(s, { type: 'SHOW_RATIO_SIGNAL' });
+    s = play(s, { type: 'SHOW_RATIO_SIGNAL' });
     expect(s.ratioSignalId).toBe(idBefore + 2);
   });
 
   it('is a no-op when the division has no active ratio', () => {
     const config = cfg({ division: 'open' });
-    const s = gameReducer(live(config), { type: 'SHOW_RATIO_SIGNAL' });
+    const s = play(live(config), { type: 'SHOW_RATIO_SIGNAL' });
     expect(s.assist).not.toBe('nextRatio');
     expect(s.ratioSignalId).toBe(0);
   });
@@ -313,7 +313,7 @@ describe('caps', () => {
     expect(s.cappedTarget).toBeNull();
     expect(s.assist).toBe('capPending');
     // That point finishes 2-0, so the game lands on the leader (2) plus the cap.
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.cappedTarget).toBe(3);
     expect(s.assist).toBe('capReached');
     expect(s.status).not.toBe('finished');
@@ -338,7 +338,7 @@ describe('caps', () => {
     expect(s.scores).toEqual({ A: 9, B: 9 });
     s = ticks(s, 60); // horn sounds mid-point
     expect(s.cappedTarget).toBeNull();
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // point finishes 9-10
+    s = play(s, { type: 'GOAL', team: 'B' }); // point finishes 9-10
     expect(s.cappedTarget).toBe(11);
     expect(s.status).not.toBe('finished');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 9-11 wins it
@@ -348,7 +348,7 @@ describe('caps', () => {
   it('never caps the game beyond the configured target score', () => {
     const config = cfg({ timeLimitMinutes: 1, endCap: { kind: 'cap', plus: 1 }, targetScore: 1 });
     let s = ticks(live(config), 60); // horn during the opening point, still 0-0
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // leader 1 + 1 = 2, clamped to 1
+    s = play(s, { type: 'GOAL', team: 'A' }); // leader 1 + 1 = 2, clamped to 1
     expect(s.cappedTarget).toBe(1);
     expect(s.status).toBe('finished');
   });
@@ -357,7 +357,7 @@ describe('caps', () => {
     const config = cfg({ timeLimitMinutes: 1, endCap: { kind: 'none' } });
     let s = ticks(live(config), 60);
     expect(s.timeCapReached).toBe(true);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
+    s = play(s, { type: 'GOAL', team: 'B' });
     expect(s.status).toBe('finished');
     expect(s.scores.B).toBe(1);
   });
@@ -376,13 +376,13 @@ describe('caps', () => {
       { type: 'PULL_THROWN' },
     );
     s = ticks(s, 60);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
 
     // Case 2: tied 1-1 after the point -> diff 0, not > 1 -> capped target set, play on.
     let s2 = run(live(config), { type: 'GOAL', team: 'A' }, { type: 'PULL_THROWN' });
     s2 = ticks(s2, 60);
-    s2 = gameReducer(s2, { type: 'GOAL', team: 'B' });
+    s2 = play(s2, { type: 'GOAL', team: 'B' });
     expect(s2.status).not.toBe('finished');
     expect(s2.cappedTarget).toBe(2); // max(1,1)+1
   });
@@ -400,7 +400,7 @@ describe('caps', () => {
     expect(s.halfCappedTarget).toBeNull();
     expect(s.assist).toBe('halfCapPending');
     // That point finishes 2-0, so the half lands on the leader (2) plus the cap.
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.halfCappedTarget).toBe(3);
     expect(s.assist).toBe('halfCapReached');
     expect(s.status).not.toBe('halftime');
@@ -425,7 +425,7 @@ describe('caps', () => {
     expect(s.scores).toEqual({ A: 4, B: 5 });
     s = ticks(s, 60); // horn sounds mid-point
     expect(s.halfCappedTarget).toBeNull();
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // point finishes 4-6
+    s = play(s, { type: 'GOAL', team: 'B' }); // point finishes 4-6
     expect(s.halfCappedTarget).toBe(7);
     expect(s.status).not.toBe('halftime');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 4-7 reaches it
@@ -439,7 +439,7 @@ describe('caps', () => {
       halfScore: 1,
     });
     let s = ticks(live(config), 60); // horn during the opening point, still 0-0
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // leader 1 + 1 = 2, clamped to 1
+    s = play(s, { type: 'GOAL', team: 'A' }); // leader 1 + 1 = 2, clamped to 1
     expect(s.halfCappedTarget).toBe(1);
     expect(s.status).toBe('halftime');
   });
@@ -484,15 +484,15 @@ describe('naming a capped target by hand', () => {
     expect(pendingCapOutcomes(s, 'half')).toEqual([7]);
     // 6 stays on offer: the goal that tied it may have come after the horn.
     expect(capTargetOptions(s, 'half')).toEqual([6, 7]);
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).halfCappedTarget).toBe(7);
-    expect(gameReducer(s, { type: 'GOAL', team: 'B' }).halfCappedTarget).toBe(7);
+    expect(play(s, { type: 'GOAL', team: 'A' }).halfCappedTarget).toBe(7);
+    expect(play(s, { type: 'GOAL', team: 'B' }).halfCappedTarget).toBe(7);
   });
 
   it('names both targets an untied point can resolve to', () => {
     const s = ticks(at5_3(), 60);
     expect(pendingCapOutcomes(s, 'half')).toEqual([6, 7]);
     // Nothing pending once it has resolved.
-    expect(pendingCapOutcomes(gameReducer(s, { type: 'GOAL', team: 'B' }), 'half')).toEqual([]);
+    expect(pendingCapOutcomes(play(s, { type: 'GOAL', team: 'B' }), 'half')).toEqual([]);
   });
 
   it('names one target from a tie for the end cap too', () => {
@@ -511,7 +511,7 @@ describe('naming a capped target by hand', () => {
     // horn, so the point it interrupted is the one already over and the half is 6 —
     // not "6 or 7, we'll see".
     let s = ticks(at5_3(), 60);
-    s = gameReducer(s, { type: 'SET_CAP_TARGET', which: 'half', target: 6 });
+    s = play(s, { type: 'SET_CAP_TARGET', which: 'half', target: 6 });
     expect(s.halfCappedTarget).toBe(6);
     expect(s.halfAnnounced).toBe(true);
     // Silent: a correction to the bookkeeping, not a second cap to announce.
@@ -520,7 +520,7 @@ describe('naming a capped target by hand', () => {
     expect(s.log[s.log.length - 1]).toMatchObject({ type: 'capTargetSet', detail: 'half:6' });
     // GOAL resolves a cap only while its target is null, so the point that finishes
     // after the pick leaves the named number alone rather than recomputing 6 or 7.
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 5-4
+    s = play(s, { type: 'GOAL', team: 'B' }); // 5-4
     expect(s.halfCappedTarget).toBe(6);
     expect(s.status).not.toBe('halftime');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 6-4 reaches it
@@ -529,12 +529,12 @@ describe('naming a capped target by hand', () => {
 
   it('keeps the number movable by one after it has resolved', () => {
     let s = ticks(at5_3(), 60);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 5-4, half resolves to 6
+    s = play(s, { type: 'GOAL', team: 'B' }); // 5-4, half resolves to 6
     expect(s.halfCappedTarget).toBe(6);
     // The mirror mistake — that goal was scored before the horn too, so the point the
     // horn landed in is still being played and the half is one higher.
     expect(capTargetOptions(s, 'half')).toEqual([6, 7]);
-    s = gameReducer(s, { type: 'SET_CAP_TARGET', which: 'half', target: 7 });
+    s = play(s, { type: 'SET_CAP_TARGET', which: 'half', target: 7 });
     expect(s.halfCappedTarget).toBe(7);
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 6-4
     expect(s.status).not.toBe('halftime');
@@ -545,10 +545,10 @@ describe('naming a capped target by hand', () => {
     for (const target of [5, 8, 0, 6.5]) {
       // 5 is already on the board, 8 is two points of doubt away, and the configured
       // half score is the ceiling.
-      expect(gameReducer(s, { type: 'SET_CAP_TARGET', which: 'half', target })).toBe(s);
+      expect(play(s, { type: 'SET_CAP_TARGET', which: 'half', target })).toBe(s);
     }
     // No cap on that side of the game at all.
-    expect(gameReducer(s, { type: 'SET_CAP_TARGET', which: 'game', target: 6 })).toBe(s);
+    expect(play(s, { type: 'SET_CAP_TARGET', which: 'game', target: 6 })).toBe(s);
   });
 
   it('offers nothing when the bounds leave a single number', () => {
@@ -573,12 +573,12 @@ describe('naming a capped target by hand', () => {
     let s = ticks(at5_3(config), 60);
     expect(s.timeCapReached).toBe(true);
     expect(capTargetOptions(s, 'game')).toEqual([6, 7]);
-    s = gameReducer(s, { type: 'SET_CAP_TARGET', which: 'game', target: 6 });
+    s = play(s, { type: 'SET_CAP_TARGET', which: 'game', target: 6 });
     expect(s.cappedTarget).toBe(6);
     expect(s.gameAnnounced).toBe(true);
     expect(s.assist).toBe('capTargetSet');
     expect(currentWhistle(s)).toBeNull();
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 6-3 ends it
+    s = play(s, { type: 'GOAL', team: 'A' }); // 6-3 ends it
     expect(s.status).toBe('finished');
   });
 
@@ -595,16 +595,16 @@ describe('naming a capped target by hand', () => {
     });
     s = ticks(at5_3(conditional), 60);
     expect(capTargetOptions(s, 'game')).toEqual([]);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 5-4, diff 1: game to 6
+    s = play(s, { type: 'GOAL', team: 'B' }); // 5-4, diff 1: game to 6
     expect(s.cappedTarget).toBe(6);
     expect(capTargetOptions(s, 'game')).toEqual([6, 7]);
   });
 
   it('lets undo take back a hand-named target with the goal it was named over', () => {
     let s = ticks(at5_3(), 60);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 5-4, half resolves to 6
-    s = gameReducer(s, { type: 'SET_CAP_TARGET', which: 'half', target: 7 });
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'B' });
+    s = play(s, { type: 'GOAL', team: 'B' }); // 5-4, half resolves to 6
+    s = play(s, { type: 'SET_CAP_TARGET', which: 'half', target: 7 });
+    s = play(s, { type: 'UNDO_GOAL', team: 'B' });
     expect(s.scores).toEqual({ A: 5, B: 3 });
     // Back to the horn's own state: pending, with both numbers on offer again.
     expect(s.halfCappedTarget).toBeNull();
@@ -613,7 +613,7 @@ describe('naming a capped target by hand', () => {
 
   it('offers nothing once the cap has been spent', () => {
     let s = ticks(at5_3(), 60);
-    s = gameReducer(s, { type: 'SET_CAP_TARGET', which: 'half', target: 6 });
+    s = play(s, { type: 'SET_CAP_TARGET', which: 'half', target: 6 });
     s = run(s, { type: 'GOAL', team: 'A' }); // 6-3 reaches the half
     expect(s.status).toBe('halftime');
     expect(capTargetOptions(s, 'half')).toEqual([]);
@@ -623,7 +623,7 @@ describe('naming a capped target by hand', () => {
 describe('game target announcement', () => {
   it('names where the game ends the first time a team is one goal short', () => {
     const config = cfg({ targetScore: 3, halfScore: 99, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     expect(s.gameAnnounced).toBe(false);
     expect(s.assist).toBe('goalScored');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0, one short of 3
@@ -634,7 +634,7 @@ describe('game target announcement', () => {
 
   it('announces it only once, even when both teams get one short', () => {
     const config = cfg({ targetScore: 3, halfScore: 99, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0
     expect(s.assist).toBe('gameAt');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 2-1
@@ -648,7 +648,7 @@ describe('game target announcement', () => {
     // The chip keys off gameAnnounced, so it must be set whenever the target becomes
     // known — including when "Universe point!" is what actually gets shouted.
     const config = cfg({ targetScore: 3, halfScore: 99, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 1-1
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 1-2, B one short
     expect(s.gameAnnounced).toBe(true);
@@ -659,19 +659,19 @@ describe('game target announcement', () => {
     let s = run(live(config), { type: 'GOAL', team: 'A' }, { type: 'PULL_THROWN' }); // 1-0
     s = ticks(s, 60);
     expect(s.gameAnnounced).toBe(false);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-0, game capped to 3
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-0, game capped to 3
     expect(s.assist).toBe('capReached');
     expect(s.gameAnnounced).toBe(true);
   });
 
   it('undoing the announcing goal lets it be announced again', () => {
     const config = cfg({ targetScore: 3, halfScore: 99, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0
     expect(s.gameAnnounced).toBe(true);
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.gameAnnounced).toBe(false);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.assist).toBe('gameAt');
   });
 });
@@ -682,7 +682,7 @@ describe('half target applies', () => {
   });
 
   it('is false once half has been played', () => {
-    const s = gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
+    const s = play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(s.halftimePlayed).toBe(true);
     expect(halfTargetApplies(s)).toBe(false);
   });
@@ -703,7 +703,7 @@ describe('half target applies', () => {
     let s = run(live(config), { type: 'GOAL', team: 'A' }, { type: 'PULL_THROWN' }); // 1-0
     expect(halfTargetApplies(s)).toBe(true);
     s = ticks(s, 60);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-0 -> game capped to 3
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-0 -> game capped to 3
     expect(s.cappedTarget).toBe(3);
     // Half was at 8; the game now ends at 3, so naming the half score is meaningless.
     expect(halfTargetApplies(s)).toBe(false);
@@ -732,15 +732,15 @@ describe('universe point', () => {
     expect(isUniversePoint(s)).toBe(false);
     s = run(s, { type: 'GOAL', team: 'B' }, { type: 'PULL_THROWN' }); // 1-1, not yet at target-1
     expect(isUniversePoint(s)).toBe(false);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-1, not tied
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-1, not tied
     expect(isUniversePoint(s)).toBe(false);
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 2-2, tied one below target 3
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'B' }); // 2-2, tied one below target 3
     expect(s.assist).toBe('universePoint');
     expect(isUniversePoint(s)).toBe(true);
     // The next goal, by either team, ends the game outright.
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
   });
 
@@ -755,7 +755,7 @@ describe('universe point', () => {
     expect(s.timeCapReached).toBe(true);
     expect(s.cappedTarget).toBeNull();
     expect(isUniversePoint(s)).toBe(false);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-2 -> target = 2 + 1 = 3
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-2 -> target = 2 + 1 = 3
     expect(s.cappedTarget).toBe(3);
     expect(isUniversePoint(s)).toBe(true);
     // Universe point outranks the cap announcement: it is the more urgent thing to shout.
@@ -764,7 +764,7 @@ describe('universe point', () => {
 
   it('is false once the game has finished', () => {
     const config = cfg({ targetScore: 1 });
-    const s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    const s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
     expect(isUniversePoint(s)).toBe(false);
   });
@@ -773,14 +773,14 @@ describe('universe point', () => {
 describe('game finish', () => {
   it('stays in phase game, status finished, once the target is reached', () => {
     const config = cfg({ targetScore: 1 });
-    const s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    const s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.phase).toBe('game');
     expect(s.status).toBe('finished');
   });
 
   it('blocks scoring, timeouts and record events once finished', () => {
     const config = cfg({ targetScore: 1 });
-    const s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    const s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(canScore(s).reason).toBe('gameFinished');
     expect(canRecordEvent(s).reason).toBe('gameFinished');
     expect(timeoutAvailability(s, 'A').ok).toBe(false);
@@ -789,7 +789,7 @@ describe('game finish', () => {
 
   it('keeps the game clock running underneath while finished, but stops applying caps', () => {
     const config = cfg({ targetScore: 1, timeLimitMinutes: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
     const before = s.gameSeconds;
     s = ticks(s, 60);
@@ -801,11 +801,11 @@ describe('game finish', () => {
 
   it('allows undoing the goal that finished the game, resuming with the elapsed clock', () => {
     const config = cfg({ targetScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
     expect(canUndo(s, 'A').ok).toBe(true);
     s = ticks(s, 10); // reviewing the finished screen for a while
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.phase).toBe('game');
     expect(s.status).toBe('live');
     expect(s.scores.A).toBe(0);
@@ -820,20 +820,20 @@ describe('game finish', () => {
 
   it('re-finishes once the corrected goal is replayed', () => {
     const config = cfg({ targetScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // mis-tap
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // actual scorer
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // mis-tap
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'B' }); // actual scorer
     expect(s.status).toBe('finished');
     expect(s.scores).toEqual({ A: 0, B: 1 });
   });
 
   it('OPEN_REPORT only moves to the report phase once the game has finished', () => {
     let s = live(cfg({ targetScore: 1 }));
-    s = gameReducer(s, { type: 'OPEN_REPORT' });
+    s = play(s, { type: 'OPEN_REPORT' });
     expect(s.phase).toBe('game'); // no-op: game not finished yet
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
-    s = gameReducer(s, { type: 'OPEN_REPORT' });
+    s = play(s, { type: 'OPEN_REPORT' });
     expect(s.phase).toBe('report');
   });
 
@@ -844,7 +844,7 @@ describe('game finish', () => {
       { type: 'OPEN_REPORT' },
     );
     expect(s.phase).toBe('report');
-    s = gameReducer(s, { type: 'BACK_TO_GAME' });
+    s = play(s, { type: 'BACK_TO_GAME' });
     // Still finished, which is what puts "Open report" back on the action row.
     expect(s.phase).toBe('game');
     expect(s.status).toBe('finished');
@@ -854,14 +854,14 @@ describe('game finish', () => {
     // Leaving a game in progress is an interruption, not a result: the report is a
     // layer over it, so the clock stops the way the pause button stops it and the
     // dashboard is waiting on "Resume game" if the volunteer comes back.
-    const s = gameReducer(live(), { type: 'END_GAME' });
+    const s = play(live(), { type: 'END_GAME' });
     expect(s.phase).toBe('report');
     expect(s.status).toBe('paused');
     expect(s.statusBeforePause).toBe('live');
     // The 'gameEnd' entry is still written — it is what gives the report a finish
     // time and a duration.
     expect(s.log[s.log.length - 1].type).toBe('gameEnd');
-    expect(gameReducer(s, { type: 'BACK_TO_GAME' })).toMatchObject({
+    expect(play(s, { type: 'BACK_TO_GAME' })).toMatchObject({
       phase: 'game',
       status: 'paused',
     });
@@ -871,7 +871,7 @@ describe('game finish', () => {
     let s = ticks(live(), 5);
     s = run(s, { type: 'END_GAME' }, { type: 'BACK_TO_GAME' });
     const stoppedAt = s.gameSeconds;
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
     expect(s.status).toBe('live');
     expect(s.log.some((e) => e.type === 'gameEnd')).toBe(false);
     // The pause it opened is closed like any other: 'pauseStart' then 'pauseEnd'.
@@ -889,7 +889,7 @@ describe('game finish', () => {
       { type: 'BACK_TO_GAME' },
       { type: 'NOTE', text: 'x' },
     );
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
     expect(s.log.filter((e) => e.type === 'gameEnd').length).toBe(1);
   });
 
@@ -904,10 +904,10 @@ describe('timeouts', () => {
   it('enforces the per-half allowance', () => {
     const config = cfg({ timeouts: { ...defaultConfig.timeouts, perHalf: 1 } });
     const s = run(live(config), { type: 'TIMEOUT_START', team: 'A' }, { type: 'TIMEOUT_END' });
-    const blocked = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    const blocked = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(blocked.status).not.toBe('timeout');
     // Other team still has theirs.
-    const okB = gameReducer(s, { type: 'TIMEOUT_START', team: 'B' });
+    const okB = play(s, { type: 'TIMEOUT_START', team: 'B' });
     expect(okB.status).toBe('timeout');
   });
 
@@ -915,7 +915,7 @@ describe('timeouts', () => {
     const config = cfg({ timeouts: { ...defaultConfig.timeouts, perHalf: null, perGame: null } });
     expect(timeoutsConfigured(config.timeouts)).toBe(false);
     const s = live(config);
-    const blocked = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    const blocked = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(blocked.status).not.toBe('timeout');
     expect(blocked.timeoutsUsed.A.half1).toBe(0);
   });
@@ -925,7 +925,7 @@ describe('timeouts', () => {
       timeouts: { ...defaultConfig.timeouts, enabled: false, perHalf: 2, perGame: null },
     });
     expect(timeoutsConfigured(config.timeouts)).toBe(false);
-    const blocked = gameReducer(live(config), { type: 'TIMEOUT_START', team: 'A' });
+    const blocked = play(live(config), { type: 'TIMEOUT_START', team: 'A' });
     expect(blocked.status).not.toBe('timeout');
   });
 
@@ -935,43 +935,43 @@ describe('timeouts', () => {
       timeouts: { ...defaultConfig.timeouts, disallowLastFiveMinutes: true },
     });
     const s = ticks(live(config), 5 * 60 + 1); // inside the last 5 minutes
-    const blocked = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    const blocked = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(blocked.status).not.toBe('timeout');
   });
 
   it('blocks a timeout while a call is unresolved', () => {
-    const s = gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
+    const s = play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
     expect(timeoutAvailability(s, 'A').ok).toBe(false);
     expect(timeoutAvailability(s, 'A').reason).toBe('callPending');
-    const blocked = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    const blocked = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(blocked.status).not.toBe('timeout');
 
-    const resolved = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+    const resolved = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
     expect(timeoutAvailability(resolved, 'A').ok).toBe(true);
   });
 
   it('keeps the game clock running during a regular timeout, but not during SOTG', () => {
-    let s = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
+    let s = play(live(), { type: 'TIMEOUT_START', team: 'A' });
     expect(s.status).toBe('timeout');
     s = ticks(s, 10);
     expect(s.gameSeconds).toBe(10);
 
-    const sotg = gameReducer(live(), { type: 'SOTG_TOGGLE' });
+    const sotg = play(live(), { type: 'SOTG_TOGGLE' });
     expect(ticks(sotg, 10).gameSeconds).toBe(0);
   });
 
   it('restarts the pull clock at 0 after a before-pull timeout ends', () => {
-    let s = gameReducer(live(), { type: 'GOAL', team: 'A' }); // back to awaitingPull, pull clock at 0
+    let s = play(live(), { type: 'GOAL', team: 'A' }); // back to awaitingPull, pull clock at 0
     expect(s.status).toBe('awaitingPull');
     s = ticks(s, 27);
     expect(s.secondary).toMatchObject({ kind: 'pull', seconds: 27 });
 
-    s = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    s = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(s.status).toBe('timeout');
     // Before the pull, the timeout runs its plain configured duration (no +15).
     expect(s.secondary).toMatchObject({ kind: 'timeout', afterPull: false, total: 75 });
 
-    s = gameReducer(s, { type: 'TIMEOUT_END' });
+    s = play(s, { type: 'TIMEOUT_END' });
     expect(s.status).toBe('awaitingPull');
     expect(s.assist).toBe('timeoutOver');
     // The pull count restarts from 0 (WFDF: the standard pre-pull limits recommence),
@@ -982,7 +982,7 @@ describe('timeouts', () => {
   });
 
   it('runs an after-pull timeout for duration + 15 and restarts play live', () => {
-    let s = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
+    let s = play(live(), { type: 'TIMEOUT_START', team: 'A' });
     expect(s.status).toBe('timeout');
     // After the pull, the disc stays dead for the configured duration plus a 15 s
     // "offence set" window before it goes live again (a 75 s timeout → 90 s).
@@ -1002,9 +1002,9 @@ describe('timeouts', () => {
 describe('halves and pulls', () => {
   it('reaching the half score triggers half-time and the second half swaps the pull', () => {
     const config = cfg({ halfScore: 1, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'B' });
+    let s = play(live(config), { type: 'GOAL', team: 'B' });
     expect(s.status).toBe('halftime');
-    s = gameReducer(s, { type: 'HALFTIME_END' });
+    s = play(s, { type: 'HALFTIME_END' });
     expect(s.half).toBe(2);
     expect(s.pullingTeam).toBe('A'); // A received first, so A pulls the second half
     expect(s.status).toBe('awaitingPull');
@@ -1012,9 +1012,9 @@ describe('halves and pulls', () => {
 
   it('second-half message: no physical swap after an odd number of first-half points', () => {
     const config = cfg({ halfScore: 1, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1 point (odd)
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1 point (odd)
     expect(s.assist).toBe('goHalftime');
-    s = gameReducer(s, { type: 'HALFTIME_END' });
+    s = play(s, { type: 'HALFTIME_END' });
     expect(s.assist).toBe('secondHalfNoSwap');
   });
 
@@ -1028,13 +1028,13 @@ describe('halves and pulls', () => {
     );
     expect(s.status).toBe('halftime');
     expect(s.assist).toBe('goHalftime');
-    s = gameReducer(s, { type: 'HALFTIME_END' });
+    s = play(s, { type: 'HALFTIME_END' });
     expect(s.assist).toBe('secondHalfPull');
   });
 
   it('keeps the game clock running during halftime', () => {
     const config = cfg({ halfScore: 1, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'B' });
+    let s = play(live(config), { type: 'GOAL', team: 'B' });
     expect(s.status).toBe('halftime');
     const before = s.gameSeconds;
     s = ticks(s, 10);
@@ -1043,15 +1043,15 @@ describe('halves and pulls', () => {
 
   it('names where half is the first time a team is one goal short', () => {
     const config = cfg({ halfScore: 3, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     expect(s.assist).toBe('goalScored');
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-0, one short of halfScore 3
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-0, one short of halfScore 3
     expect(s.assist).toBe('halfAt');
     expect(s.halfAnnounced).toBe(true);
     expect(s.status).not.toBe('halftime');
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 3-0 reaches half
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'A' }); // 3-0 reaches half
     expect(s.assist).toBe('goHalftime');
     expect(s.status).toBe('halftime');
   });
@@ -1059,7 +1059,7 @@ describe('halves and pulls', () => {
   it('announces where half is only once, even when both teams get one short', () => {
     // 2-0 announces it; 2-2 must not, or the same fact is shouted twice a game.
     const config = cfg({ halfScore: 3, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0
     expect(s.assist).toBe('halfAt');
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'B' }); // 2-1
@@ -1069,12 +1069,12 @@ describe('halves and pulls', () => {
 
   it('undoing the announcing goal lets it be announced again', () => {
     const config = cfg({ halfScore: 3, startingOffense: 'A' });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' }); // 1-0
+    let s = play(live(config), { type: 'GOAL', team: 'A' }); // 1-0
     s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0
     expect(s.halfAnnounced).toBe(true);
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' }); // back to 1-0
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' }); // back to 1-0
     expect(s.halfAnnounced).toBe(false);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // 2-0 again
+    s = play(s, { type: 'GOAL', team: 'A' }); // 2-0 again
     expect(s.assist).toBe('halfAt');
   });
 
@@ -1086,7 +1086,7 @@ describe('halves and pulls', () => {
     });
     let s = run(live(config), { type: 'GOAL', team: 'A' }, { type: 'PULL_THROWN' }); // 1-0
     s = ticks(s, 60);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' }); // 1-1, half capped to 2
+    s = play(s, { type: 'GOAL', team: 'B' }); // 1-1, half capped to 2
     expect(s.halfCappedTarget).toBe(2);
     // The cap message already says "half at 2", so it stands in for the one-time
     // call-out rather than being followed by it.
@@ -1110,7 +1110,7 @@ describe('halves and pulls', () => {
     expect(s.halfCappedTarget).toBeNull(); // no cap: the half target is untouched
     expect(s.status).not.toBe('halftime'); // the point in progress must finish first
     // The next goal (finishing the current point) sends the game to half-time.
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
     expect(s.scores).toEqual({ A: 2, B: 1 });
   });
@@ -1124,9 +1124,9 @@ describe('halves and pulls', () => {
     expect(s.halfTimeCapReached).toBe(true);
     expect(s.status).toBe('awaitingPull'); // no half yet — a point must still be played
     // Play out the ensuing point; only when it finishes does half apply.
-    s = gameReducer(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'PULL_THROWN' });
     expect(s.status).toBe('live');
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
+    s = play(s, { type: 'GOAL', team: 'B' });
     expect(s.status).toBe('halftime');
   });
 
@@ -1135,7 +1135,7 @@ describe('halves and pulls', () => {
       cfg({ halfTimeEnabled: false, halfScore: 2, startingOffense: 'A', ...patch });
 
     it('plays straight past the half score, with no call-out and no break', () => {
-      let s = gameReducer(live(noHalf()), { type: 'GOAL', team: 'A' }); // 1-0, one short
+      let s = play(live(noHalf()), { type: 'GOAL', team: 'A' }); // 1-0, one short
       expect(s.assist).toBe('goalScored');
       expect(s.halfAnnounced).toBe(false);
       s = run(s, { type: 'PULL_THROWN' }, { type: 'GOAL', team: 'A' }); // 2-0
@@ -1150,7 +1150,7 @@ describe('halves and pulls', () => {
       let s = ticks(live(noHalf({ halfTimeLimitMinutes: 1, halfScore: 8 })), 120);
       expect(s.halfTimeCapReached).toBe(false);
       expect(s.log.some((e) => e.type === 'halfTimeCap')).toBe(false);
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'GOAL', team: 'A' });
       expect(s.status).toBe('awaitingPull');
       expect(s.halfCappedTarget).toBeNull();
       expect(capTargetOptions(s, 'half')).toEqual([]);
@@ -1181,7 +1181,7 @@ describe('halves and pulls', () => {
       });
 
     it('plays straight past the target score, with no game point and no universe point', () => {
-      let s = gameReducer(live(noLimit()), { type: 'GOAL', team: 'A' }); // 1-0, one short
+      let s = play(live(noLimit()), { type: 'GOAL', team: 'A' }); // 1-0, one short
       expect(s.assist).toBe('goalScored');
       expect(s.gameAnnounced).toBe(false);
       s = run(
@@ -1202,7 +1202,7 @@ describe('halves and pulls', () => {
       const s = ticks(live(noLimit()), 120);
       expect(s.timeCapReached).toBe(false);
       expect(s.log.some((e) => e.type === 'timeCap')).toBe(false);
-      expect(gameReducer(s, { type: 'GOAL', team: 'A' }).status).toBe('awaitingPull');
+      expect(play(s, { type: 'GOAL', team: 'A' }).status).toBe('awaitingPull');
     });
 
     it('has no last five minutes to refuse a timeout in', () => {
@@ -1230,14 +1230,14 @@ describe('halves and pulls', () => {
     });
 
     it('ends only from the menu, and counts as ended there', () => {
-      const s = gameReducer(gameReducer(live(noLimit()), { type: 'GOAL', team: 'A' }), {
+      const s = play(play(live(noLimit()), { type: 'GOAL', team: 'A' }), {
         type: 'END_GAME',
       });
       expect(s.phase).toBe('report');
       expect(s.status).toBe('paused');
       expect(gameHasEnded(s)).toBe(true);
       // A game played to a target and left the same way may yet be played on.
-      const left = gameReducer(gameReducer(live(cfg()), { type: 'GOAL', team: 'A' }), {
+      const left = play(play(live(cfg()), { type: 'GOAL', team: 'A' }), {
         type: 'END_GAME',
       });
       expect(gameHasEnded(left)).toBe(false);
@@ -1259,7 +1259,7 @@ describe('halves and pulls', () => {
   // The log prints the point length off the goal entry, so it has to carry the
   // same duration the point record does — see pointDurationDetail.
   it('stamps the point duration on the goal log entry', () => {
-    const s = gameReducer(ticks(live(), 90), { type: 'GOAL', team: 'A' });
+    const s = play(ticks(live(), 90), { type: 'GOAL', team: 'A' });
     const goal = s.log[s.log.length - 1];
     expect(s.points[0].durationSeconds).toBe(90);
     expect(goal.pointSeconds).toBe(90);
@@ -1276,7 +1276,7 @@ describe('physical endzone sides', () => {
     expect(pullFromSide(s0)).toBe('right');
 
     // After a point the ends swap: the left end is now the other team.
-    const s1 = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    const s1 = play(live(config), { type: 'GOAL', team: 'A' });
     expect(leftEndzoneTeam(s1)).toBe('B');
     expect(s1.pullingTeam).toBe('A'); // scorer pulls next
     expect(pullFromSide(s1)).toBe('right');
@@ -1290,7 +1290,7 @@ describe('physical endzone sides', () => {
     expect(pullFromSide(s0)).toBe('left');
 
     // A pulls (defense); A scores => break; A now pulls from the right end.
-    const s1 = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    const s1 = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s1.points[0].isBreak).toBe(true);
     expect(s1.pullingTeam).toBe('A');
     expect(pullFromSide(s1)).toBe('right');
@@ -1298,9 +1298,9 @@ describe('physical endzone sides', () => {
 
   it('half-time mirrors the opening ends regardless of the first-half flow', () => {
     const config = cfg({ startingSide: 'A', startingOffense: 'A', halfScore: 1 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
-    s = gameReducer(s, { type: 'HALFTIME_END' });
+    s = play(s, { type: 'HALFTIME_END' });
     expect(s.half).toBe(2);
     // A opened on the left end; the second half mirrors it, so B is on the left now.
     expect(leftEndzoneTeam(s)).toBe('B');
@@ -1311,15 +1311,15 @@ describe('physical endzone sides', () => {
   it('restores the endzone side after an undo', () => {
     const config = cfg({ startingSide: 'A', startingOffense: 'A' });
     const before = pullFromSide(started(config));
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(pullFromSide(s)).toBe(before);
   });
 });
 
 describe('player tracking', () => {
   it('adds a player to the right team roster', () => {
-    const s = gameReducer(live(), {
+    const s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
@@ -1333,7 +1333,7 @@ describe('player tracking', () => {
 
   it('ignores an add-player call with no number and no name', () => {
     const before = live();
-    const s = gameReducer(before, {
+    const s = play(before, {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a',
@@ -1344,18 +1344,18 @@ describe('player tracking', () => {
   });
 
   it('removes a player from the roster without touching the other team', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
       number: '7',
       name: 'Alex',
     });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Jo' });
+    s = play(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
+    s = play(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Jo' });
     const removedId = s.config.players.A[0].id;
 
-    s = gameReducer(s, { type: 'REMOVE_PLAYER', team: 'A', id: removedId });
+    s = play(s, { type: 'REMOVE_PLAYER', team: 'A', id: removedId });
 
     expect(s.config.players.A).toHaveLength(1);
     expect(s.config.players.A[0]).toMatchObject({ number: '9', name: 'Sam' });
@@ -1363,7 +1363,7 @@ describe('player tracking', () => {
   });
 
   it('keeps a scored goal log entry after the scorer is removed from the roster', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
@@ -1371,10 +1371,10 @@ describe('player tracking', () => {
       name: 'Alex',
     });
     const scorerId = s.config.players.A[0].id;
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
 
-    s = gameReducer(s, { type: 'REMOVE_PLAYER', team: 'A', id: scorerId });
+    s = play(s, { type: 'REMOVE_PLAYER', team: 'A', id: scorerId });
 
     expect(s.config.players.A).toHaveLength(0);
     expect(s.points[0].scorerId).toBe(scorerId);
@@ -1385,31 +1385,31 @@ describe('player tracking', () => {
   });
 
   it('ignores a remove for a player who is not on the roster', () => {
-    const before = gameReducer(live(), {
+    const before = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
       number: '7',
       name: 'Alex',
     });
-    const s = gameReducer(before, { type: 'REMOVE_PLAYER', team: 'A', id: 'nobody' });
+    const s = play(before, { type: 'REMOVE_PLAYER', team: 'A', id: 'nobody' });
     expect(s).toBe(before);
   });
 
   it('records scorer and assist on the last point and the matching goal log entry', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
       number: '7',
       name: 'Alex',
     });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
+    s = play(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
     const scorerId = s.config.players.A[0].id;
     const assistId = s.config.players.A[1].id;
 
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId });
 
     expect(s.points[0]).toMatchObject({ scorerId, assistId });
     const goalEntry = [...s.log].reverse().find((e) => e.type === 'goal');
@@ -1420,19 +1420,19 @@ describe('player tracking', () => {
   // clears the assist rather than sitting beside a stale one, on the point and
   // the log entry alike.
   it('a Callahan clears the assist on both the point and the goal entry', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
       number: '7',
       name: 'Alex',
     });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
+    s = play(s, { type: 'ADD_PLAYER', team: 'A', id: 'a9', number: '9', name: 'Sam' });
     const scorerId = s.config.players.A[0].id;
     const assistId = s.config.players.A[1].id;
 
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId, callahan: true });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId, callahan: true });
 
     expect(s.points[0]).toMatchObject({ scorerId, callahan: true });
     expect(s.points[0].assistId).toBeUndefined();
@@ -1442,7 +1442,7 @@ describe('player tracking', () => {
   });
 
   it('unticking the Callahan lets the assist be recorded again', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a9',
@@ -1450,22 +1450,22 @@ describe('player tracking', () => {
       name: 'Sam',
     });
     const assistId = s.config.players.A[0].id;
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, {
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, {
       type: 'SET_GOAL_PLAYERS',
       team: 'A',
       scorerId: null,
       assistId: null,
       callahan: true,
     });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: null, assistId });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId: null, assistId });
 
     expect(s.points[0].assistId).toBe(assistId);
     expect(s.points[0].callahan).toBeUndefined();
   });
 
   it('does nothing if the team does not match the most recent scorer', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'B',
       id: 'b3',
@@ -1473,13 +1473,13 @@ describe('player tracking', () => {
       name: 'Jo',
     });
     const assistId = s.config.players.B[0].id;
-    s = gameReducer(s, { type: 'GOAL', team: 'A' }); // A scored, not B
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'B', scorerId: null, assistId });
+    s = play(s, { type: 'GOAL', team: 'A' }); // A scored, not B
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'B', scorerId: null, assistId });
     expect(s.points[0].scorerId).toBeUndefined();
   });
 
   it('undo removes the attributed point along with the score', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
@@ -1487,11 +1487,11 @@ describe('player tracking', () => {
       name: 'Alex',
     });
     const scorerId = s.config.players.A[0].id;
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null });
     expect(s.points).toHaveLength(1);
 
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.points).toHaveLength(0);
   });
 });
@@ -1499,9 +1499,9 @@ describe('player tracking', () => {
 describe('turnovers', () => {
   it('is blocked until the pull is thrown, and allowed once the disc is live', () => {
     expect(canTurnover(started()).ok).toBe(false);
-    expect(
-      gameReducer(started(), { type: 'TURNOVER' }).log.some((e) => e.type === 'turnover'),
-    ).toBe(false);
+    expect(play(started(), { type: 'TURNOVER' }).log.some((e) => e.type === 'turnover')).toBe(
+      false,
+    );
 
     const s = live(); // default config: A receives the first pull
     expect(canTurnover(s).ok).toBe(true);
@@ -1509,35 +1509,35 @@ describe('turnovers', () => {
   });
 
   it('flips possession without touching who is on offense for the point', () => {
-    const s = gameReducer(live(), { type: 'TURNOVER' });
+    const s = play(live(), { type: 'TURNOVER' });
     expect(s.possessionTeam).toBe('B');
     expect(s.offenseTeam).toBe('A'); // fixed for the point, so hold/break stays right
     expect(s.log[s.log.length - 1]).toMatchObject({ type: 'turnover', team: 'A' });
 
-    const back = gameReducer(s, { type: 'TURNOVER' });
+    const back = play(s, { type: 'TURNOVER' });
     expect(back.possessionTeam).toBe('A');
     expect(back.log[back.log.length - 1]).toMatchObject({ type: 'turnover', team: 'B' });
   });
 
   it('still counts a goal after a turnover as a break for the defending team', () => {
-    let s = gameReducer(live(), { type: 'TURNOVER' }); // A turns it over to B
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
+    let s = play(live(), { type: 'TURNOVER' }); // A turns it over to B
+    s = play(s, { type: 'GOAL', team: 'B' });
     expect(s.points[0]).toMatchObject({ scoredBy: 'B', offense: 'A', isBreak: true });
   });
 
   it('records the attacker and defender on the log entry', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
       number: '7',
       name: 'Alex',
     });
-    s = gameReducer(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Sam' });
+    s = play(s, { type: 'ADD_PLAYER', team: 'B', id: 'b3', number: '3', name: 'Sam' });
     const turnoverId = s.config.players.A[0].id;
     const defenseId = s.config.players.B[0].id;
 
-    s = gameReducer(s, { type: 'TURNOVER', turnoverId, defenseId });
+    s = play(s, { type: 'TURNOVER', turnoverId, defenseId });
     expect(s.log[s.log.length - 1]).toMatchObject({
       type: 'turnover',
       team: 'A',
@@ -1551,37 +1551,37 @@ describe('turnovers', () => {
       { type: 'SOTG_TOGGLE' },
       { type: 'TIMEOUT_START', team: 'A' },
     ] as Action[]) {
-      const s = gameReducer(live(), action);
+      const s = play(live(), action);
       expect(canTurnover(s).ok).toBe(false);
-      expect(gameReducer(s, { type: 'TURNOVER' }).possessionTeam).toBe(s.possessionTeam);
+      expect(play(s, { type: 'TURNOVER' }).possessionTeam).toBe(s.possessionTeam);
     }
   });
 
   it('clears possession between points, so a stale turnover cannot be logged', () => {
-    const s = gameReducer(live(), { type: 'GOAL', team: 'A' });
+    const s = play(live(), { type: 'GOAL', team: 'A' });
     expect(s.possessionTeam).toBeNull();
     expect(canTurnover(s).ok).toBe(false);
 
-    const next = gameReducer(s, { type: 'PULL_THROWN' });
+    const next = play(s, { type: 'PULL_THROWN' });
     expect(next.possessionTeam).toBe('B'); // A scored, so B receives
   });
 });
 
 describe('undoing a turnover', () => {
   it('gives the disc back and drops the entry when the turnover is the last thing logged', () => {
-    const s = gameReducer(live(), { type: 'TURNOVER' });
+    const s = play(live(), { type: 'TURNOVER' });
     expect(canUndoTurnover(s).ok).toBe(true);
 
-    const back = gameReducer(s, { type: 'UNDO_TURNOVER' });
+    const back = play(s, { type: 'UNDO_TURNOVER' });
     expect(back.possessionTeam).toBe('A');
     expect(back.log.some((e) => e.type === 'turnover')).toBe(false);
     expect(back.log.some((e) => e.type === 'undoTurnover')).toBe(false);
   });
 
   it('logs a visible correction instead once something else has been recorded since', () => {
-    let s = gameReducer(live(), { type: 'TURNOVER' });
-    s = gameReducer(s, { type: 'TRAVEL', team: 'B' });
-    s = gameReducer(s, { type: 'UNDO_TURNOVER' });
+    let s = play(live(), { type: 'TURNOVER' });
+    s = play(s, { type: 'TRAVEL', team: 'B' });
+    s = play(s, { type: 'UNDO_TURNOVER' });
 
     expect(s.possessionTeam).toBe('A');
     expect(s.log.filter((e) => e.type === 'turnover')).toHaveLength(1);
@@ -1591,47 +1591,47 @@ describe('undoing a turnover', () => {
   it('refuses on a point where nothing has been turned over', () => {
     const s = live();
     expect(canUndoTurnover(s).reason).toBe('noTurnoverToUndo');
-    expect(gameReducer(s, { type: 'UNDO_TURNOVER' })).toBe(s);
+    expect(play(s, { type: 'UNDO_TURNOVER' })).toBe(s);
   });
 
   it('unwinds several turnovers one at a time, and no further', () => {
     let s = run(live(), { type: 'TURNOVER' }, { type: 'TURNOVER' });
     expect(s.possessionTeam).toBe('A');
 
-    s = gameReducer(s, { type: 'UNDO_TURNOVER' });
+    s = play(s, { type: 'UNDO_TURNOVER' });
     expect(s.possessionTeam).toBe('B');
-    s = gameReducer(s, { type: 'UNDO_TURNOVER' });
+    s = play(s, { type: 'UNDO_TURNOVER' });
     expect(s.possessionTeam).toBe('A');
     expect(canUndoTurnover(s).ok).toBe(false);
   });
 
   it('does not reach back into the previous point', () => {
-    let s = gameReducer(live(), { type: 'TURNOVER' });
+    let s = play(live(), { type: 'TURNOVER' });
     s = run(s, { type: 'GOAL', team: 'B' }, { type: 'PULL_THROWN' });
     expect(s.possessionTeam).toBe('A'); // B scored, so A receives
     expect(canUndoTurnover(s).ok).toBe(false);
-    expect(gameReducer(s, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('A');
+    expect(play(s, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('A');
   });
 
   it('comes back with the point when the goal that ended it is undone', () => {
-    let s = gameReducer(live(), { type: 'TURNOVER' });
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'B' });
+    let s = play(live(), { type: 'TURNOVER' });
+    s = play(s, { type: 'GOAL', team: 'B' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'B' });
 
     expect(s.possessionTeam).toBe('B');
     expect(canUndoTurnover(s).ok).toBe(true);
-    expect(gameReducer(s, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('A');
+    expect(play(s, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('A');
   });
 
   it('is refused wherever a turnover itself would be', () => {
-    const s = gameReducer(live(), { type: 'TURNOVER' });
+    const s = play(live(), { type: 'TURNOVER' });
     for (const action of [
       { type: 'SOTG_TOGGLE' },
       { type: 'TIMEOUT_START', team: 'B' },
     ] as Action[]) {
-      const blocked = gameReducer(s, action);
+      const blocked = play(s, action);
       expect(canUndoTurnover(blocked).ok).toBe(false);
-      expect(gameReducer(blocked, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('B');
+      expect(play(blocked, { type: 'UNDO_TURNOVER' }).possessionTeam).toBe('B');
     }
   });
 
@@ -1647,11 +1647,11 @@ describe('undoing a turnover', () => {
 
     // A turnover (or undoing one) never changes whether the chip is on the board —
     // only statsMode does — just what it currently says.
-    const s = gameReducer(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
+    const s = play(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
       type: 'TURNOVER',
     });
     expect(possessionTracked(s)).toBe(true);
-    expect(possessionTracked(gameReducer(s, { type: 'UNDO_TURNOVER' }))).toBe(true);
+    expect(possessionTracked(play(s, { type: 'UNDO_TURNOVER' }))).toBe(true);
   });
 });
 
@@ -1681,7 +1681,7 @@ describe('passes', () => {
 
   it('counts one for whoever holds the disc, and moves nothing else', () => {
     const before = live(bothTeams); // A received the pull
-    const s = gameReducer(before, { type: 'PASS' });
+    const s = play(before, { type: 'PASS' });
 
     expect(s.passRuns).toEqual([{ team: 'A', passes: 1 }]);
     expect(s.passesCompleted).toEqual({ A: 1, B: 0 });
@@ -1698,8 +1698,8 @@ describe('passes', () => {
   // the per-possession average divides by.
   it('opens a fresh possession on every turnover, and follows the disc into it', () => {
     let s = run(live(bothTeams), { type: 'PASS' }, { type: 'PASS' });
-    s = gameReducer(s, { type: 'TURNOVER' }); // A → B
-    s = gameReducer(s, { type: 'PASS' });
+    s = play(s, { type: 'TURNOVER' }); // A → B
+    s = play(s, { type: 'PASS' });
 
     expect(s.passRuns).toEqual([
       { team: 'A', passes: 2 },
@@ -1718,7 +1718,7 @@ describe('passes', () => {
   it('is refused between points, where there is no disc to throw', () => {
     const s = started(bothTeams);
     expect(canPass(s).ok).toBe(false);
-    expect(gameReducer(s, { type: 'PASS' })).toBe(s);
+    expect(play(s, { type: 'PASS' })).toBe(s);
   });
 
   it('counts whoever has the disc, the unfollowed team included', () => {
@@ -1726,10 +1726,10 @@ describe('passes', () => {
     expect(canPass(s).ok).toBe(true);
     expect(passTeam(s)).toBe('A');
 
-    const afterTurn = gameReducer(gameReducer(s, { type: 'PASS' }), { type: 'TURNOVER' });
+    const afterTurn = play(play(s, { type: 'PASS' }), { type: 'TURNOVER' });
     expect(passTeam(afterTurn)).toBe('B');
     expect(canPass(afterTurn).ok).toBe(true);
-    const passed = gameReducer(afterTurn, { type: 'PASS' });
+    const passed = play(afterTurn, { type: 'PASS' });
     expect(passed.passRuns).toEqual([
       { team: 'A', passes: 1 },
       { team: 'B', passes: 1 },
@@ -1738,7 +1738,7 @@ describe('passes', () => {
   });
 
   it('reports the unfollowed team as null until a pass is recorded for them', () => {
-    let s = gameReducer(live(followA), { type: 'PASS' });
+    let s = play(live(followA), { type: 'PASS' });
     expect(passesFor(s, 'A')).toBe(1);
     // Not 0: nobody was counting B, which is a different claim from "B threw none".
     expect(passesFor(s, 'B')).toBeNull();
@@ -1761,7 +1761,7 @@ describe('passes', () => {
   describe('undo', () => {
     it('takes the last one back off both counters', () => {
       let s = run(live(bothTeams), { type: 'PASS' }, { type: 'PASS' });
-      s = gameReducer(s, { type: 'UNDO_PASS' });
+      s = play(s, { type: 'UNDO_PASS' });
 
       expect(s.passRuns).toEqual([{ team: 'A', passes: 1 }]);
       expect(s.passesCompleted).toEqual({ A: 1, B: 0 });
@@ -1771,7 +1771,7 @@ describe('passes', () => {
     it('refuses with nothing of the holder’s to take back', () => {
       const s = live(bothTeams);
       expect(canUndoPass(s).reason).toBe('noPassToUndo');
-      expect(gameReducer(s, { type: 'UNDO_PASS' })).toBe(s);
+      expect(play(s, { type: 'UNDO_PASS' })).toBe(s);
     });
 
     // A mis-tap is corrected on the spot. Once the disc has changed hands the
@@ -1779,10 +1779,10 @@ describe('passes', () => {
     // off them would be worse than refusing. With runs this is structural rather
     // than a rule of its own: the new possession simply has nothing in it.
     it('does not reach back across a turnover', () => {
-      let s = gameReducer(live(bothTeams), { type: 'PASS' }); // A: 1
-      s = gameReducer(s, { type: 'TURNOVER' }); // now B holds it, with none of their own
+      let s = play(live(bothTeams), { type: 'PASS' }); // A: 1
+      s = play(s, { type: 'TURNOVER' }); // now B holds it, with none of their own
       expect(canUndoPass(s).reason).toBe('noPassToUndo');
-      expect(gameReducer(s, { type: 'UNDO_PASS' })).toBe(s);
+      expect(play(s, { type: 'UNDO_PASS' })).toBe(s);
       expect(s.passRuns).toEqual([
         { team: 'A', passes: 1 },
         { team: 'B', passes: 0 },
@@ -1793,12 +1793,12 @@ describe('passes', () => {
     // into it goes too — including off the lifetime total, which has to stay equal
     // to the sum of the runs for the average to mean anything.
     it('drops the possession an undone turnover opened, passes and all', () => {
-      let s = gameReducer(live(bothTeams), { type: 'PASS' }); // A: 1
-      s = gameReducer(s, { type: 'TURNOVER' });
+      let s = play(live(bothTeams), { type: 'PASS' }); // A: 1
+      s = play(s, { type: 'TURNOVER' });
       s = run(s, { type: 'PASS' }, { type: 'PASS' }); // B: 2, into a phantom possession
       expect(s.passesCompleted).toEqual({ A: 1, B: 2 });
 
-      s = gameReducer(s, { type: 'UNDO_TURNOVER' });
+      s = play(s, { type: 'UNDO_TURNOVER' });
       expect(s.passRuns).toEqual([{ team: 'A', passes: 1 }]);
       expect(s.passesCompleted).toEqual({ A: 1, B: 0 });
       expect(s.possessionTeam).toBe('A');
@@ -1808,9 +1808,9 @@ describe('passes', () => {
   describe('the point boundary', () => {
     it('writes the point’s possessions onto the record and consumes them', () => {
       let s = run(live(bothTeams), { type: 'PASS' }, { type: 'PASS' });
-      s = gameReducer(s, { type: 'TURNOVER' });
-      s = gameReducer(s, { type: 'PASS' });
-      s = gameReducer(s, { type: 'GOAL', team: 'B' });
+      s = play(s, { type: 'TURNOVER' });
+      s = play(s, { type: 'PASS' });
+      s = play(s, { type: 'GOAL', team: 'B' });
 
       expect(s.points[0].passRuns).toEqual([
         { team: 'A', passes: 2 },
@@ -1827,7 +1827,7 @@ describe('passes', () => {
     it('consumes them on the goal that finishes the game too', () => {
       const target = cfg({ ...bothTeams, targetScore: 1 });
       let s = run(live(target), { type: 'PASS' }, { type: 'PASS' });
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'GOAL', team: 'A' });
 
       expect(s.status).toBe('finished');
       expect(s.points[0].passRuns).toEqual([{ team: 'A', passes: 2 }]);
@@ -1837,7 +1837,7 @@ describe('passes', () => {
     });
 
     it('leaves the possessions off a point in a game that does not count them', () => {
-      const s = gameReducer(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
+      const s = play(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
         type: 'GOAL',
         team: 'A',
       });
@@ -1847,8 +1847,8 @@ describe('passes', () => {
 
     it('opens a single fresh possession on the next pull', () => {
       let s = run(live(bothTeams), { type: 'PASS' });
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
-      s = gameReducer(s, { type: 'PULL_THROWN' });
+      s = play(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'PULL_THROWN' });
       expect(s.passRuns).toEqual([{ team: 'B', passes: 0 }]);
     });
 
@@ -1857,8 +1857,8 @@ describe('passes', () => {
     // keeps them, because they really were thrown.
     it('restores the possessions on an undone goal, without rewinding the lifetime count', () => {
       let s = run(live(bothTeams), { type: 'PASS' }, { type: 'PASS' });
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
-      s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+      s = play(s, { type: 'GOAL', team: 'A' });
+      s = play(s, { type: 'UNDO_GOAL', team: 'A' });
 
       expect(s.passRuns).toEqual([{ team: 'A', passes: 2 }]);
       expect(s.passesCompleted).toEqual({ A: 2, B: 0 });
@@ -1876,14 +1876,14 @@ describe('passes', () => {
       // A: 5 → turn, B: 3 → turn, A: 4 → turn, B: 2 → goal.
       let s = live(bothTeams);
       const passes = (n: number) => {
-        for (let i = 0; i < n; i++) s = gameReducer(s, { type: 'PASS' });
+        for (let i = 0; i < n; i++) s = play(s, { type: 'PASS' });
       };
       passes(5);
-      s = gameReducer(s, { type: 'TURNOVER' });
+      s = play(s, { type: 'TURNOVER' });
       passes(3);
-      s = gameReducer(s, { type: 'TURNOVER' });
+      s = play(s, { type: 'TURNOVER' });
       passes(4);
-      s = gameReducer(s, { type: 'TURNOVER' });
+      s = play(s, { type: 'TURNOVER' });
       passes(2);
 
       expect(passAverageFor(s, 'A')).toBe(4.5); // 9 over two possessions
@@ -1892,25 +1892,25 @@ describe('passes', () => {
 
     it('averages over the whole point when nobody turned it over', () => {
       let s = live(bothTeams);
-      for (let i = 0; i < 8; i++) s = gameReducer(s, { type: 'PASS' });
+      for (let i = 0; i < 8; i++) s = play(s, { type: 'PASS' });
       // One possession, so the average is the point's own count.
       expect(passAverageFor(s, 'A')).toBe(8);
     });
 
     it('carries across points, counting every possession of the game', () => {
       let s = live(bothTeams);
-      for (let i = 0; i < 4; i++) s = gameReducer(s, { type: 'PASS' });
-      s = gameReducer(s, { type: 'GOAL', team: 'A' }); // A: 4 over 1 possession
-      s = gameReducer(s, { type: 'PULL_THROWN' }); // B receives now
-      s = gameReducer(s, { type: 'TURNOVER' }); // B → A, no passes for B
-      for (let i = 0; i < 2; i++) s = gameReducer(s, { type: 'PASS' });
+      for (let i = 0; i < 4; i++) s = play(s, { type: 'PASS' });
+      s = play(s, { type: 'GOAL', team: 'A' }); // A: 4 over 1 possession
+      s = play(s, { type: 'PULL_THROWN' }); // B receives now
+      s = play(s, { type: 'TURNOVER' }); // B → A, no passes for B
+      for (let i = 0; i < 2; i++) s = play(s, { type: 'PASS' });
 
       expect(passAverageFor(s, 'A')).toBe(3); // (4 + 2) over two possessions
       expect(passAverageFor(s, 'B')).toBe(0); // held once, threw none
     });
 
     it('is null for a team nobody counted, and for one yet to hold the disc', () => {
-      const followed = gameReducer(live(followA), { type: 'PASS' });
+      const followed = play(live(followA), { type: 'PASS' });
       expect(passAverageFor(followed, 'A')).toBe(1);
       expect(passAverageFor(followed, 'B')).toBeNull();
       // Before the first pull there is no possession to divide by.
@@ -1951,7 +1951,7 @@ describe('recorded events (travel, calls, notes)', () => {
 
   it('records a travel against the calling team with no effect on the game', () => {
     const before = live();
-    const s = gameReducer(before, { type: 'TRAVEL', team: 'B' });
+    const s = play(before, { type: 'TRAVEL', team: 'B' });
     expect(lastLog(s)).toMatchObject({ type: 'travel', team: 'B' });
     expect(s.assist).toBe('travel');
     // Nothing about the game itself moved.
@@ -1962,40 +1962,38 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('records a travel with no team when the game is not tracking activity', () => {
-    const s = gameReducer(live(), { type: 'TRAVEL' });
+    const s = play(live(), { type: 'TRAVEL' });
     expect(lastLog(s)).toMatchObject({ type: 'travel', team: undefined });
   });
 
   it('opens a pending call with no team when the game is not tracking activity', () => {
-    const s = gameReducer(live(), { type: 'CALL_MADE', kind: 'foul' });
+    const s = play(live(), { type: 'CALL_MADE', kind: 'foul' });
     expect(lastLog(s)).toMatchObject({ type: 'call', team: undefined, callKind: 'foul' });
     expect(s.pendingCall).toMatchObject({ kind: 'foul', team: undefined });
   });
 
   it('stays available during an SOTG pause', () => {
     // A foul called as the teams line up mid-dispute still has to be written down.
-    const s = gameReducer(live(), { type: 'SOTG_TOGGLE' });
+    const s = play(live(), { type: 'SOTG_TOGGLE' });
     expect(canRecordEvent(s).ok).toBe(true);
-    expect(gameReducer(s, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel')).toBe(
-      true,
-    );
+    expect(play(s, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel')).toBe(true);
   });
 
   it('blocks recording during a timeout or half-time', () => {
     // Unlike an SOTG pause, a timeout or half-time is a break in play — recording
     // waits for the game to resume, same as scoring does.
-    const timeout = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
+    const timeout = play(live(), { type: 'TIMEOUT_START', team: 'A' });
     expect(canRecordEvent(timeout).ok).toBe(false);
-    expect(
-      gameReducer(timeout, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel'),
-    ).toBe(false);
+    expect(play(timeout, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel')).toBe(
+      false,
+    );
 
-    const half = gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
+    const half = play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(half.status).toBe('halftime');
     expect(canRecordEvent(half).ok).toBe(false);
-    expect(
-      gameReducer(half, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel'),
-    ).toBe(false);
+    expect(play(half, { type: 'TRAVEL', team: 'A' }).log.some((e) => e.type === 'travel')).toBe(
+      false,
+    );
   });
 
   it('blocks travel and every call before the pull is thrown', () => {
@@ -2006,7 +2004,7 @@ describe('recorded events (travel, calls, notes)', () => {
     expect(canRecordEvent(s, { requiresPull: true }).ok).toBe(false);
     expect(canRecordEvent(s, { requiresPull: true }).reason).toBe('pullNotThrown');
 
-    const afterTravel = gameReducer(s, { type: 'TRAVEL', team: 'A' });
+    const afterTravel = play(s, { type: 'TRAVEL', team: 'A' });
     expect(afterTravel.log.some((e) => e.type === 'travel')).toBe(false);
 
     for (const kind of [
@@ -2018,19 +2016,19 @@ describe('recorded events (travel, calls, notes)', () => {
       'offside',
       'generic',
     ] as const) {
-      const after = gameReducer(s, { type: 'CALL_MADE', kind, team: 'A' });
+      const after = play(s, { type: 'CALL_MADE', kind, team: 'A' });
       expect(after.pendingCall).toBeNull();
     }
 
     // A note and a stoppage of any kind are still recordable while the teams are
     // lining up: neither is about the disc being live.
-    expect(
-      gameReducer(s, { type: 'NOTE', text: 'lining up' }).log.some((e) => e.type === 'note'),
-    ).toBe(true);
+    expect(play(s, { type: 'NOTE', text: 'lining up' }).log.some((e) => e.type === 'note')).toBe(
+      true,
+    );
     expect(canStoppage(s).ok).toBe(true);
-    expect(
-      gameReducer(s, { type: 'STOPPAGE', kind: 'injury', team: 'A' }).pendingStoppage,
-    ).toMatchObject({ kind: 'injury' });
+    expect(play(s, { type: 'STOPPAGE', kind: 'injury', team: 'A' }).pendingStoppage).toMatchObject({
+      kind: 'injury',
+    });
   });
 
   it('records nothing before the game starts or after it ends', () => {
@@ -2052,7 +2050,7 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('opens a call against the team that made it, and shows its own signal', () => {
-    const s = gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'B' });
+    const s = play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'B' });
     expect(s.pendingCall).toEqual({ kind: 'foul', team: 'B', elapsedSeconds: 0 });
     expect(lastLog(s)).toMatchObject({ type: 'call', team: 'B', callKind: 'foul' });
     expect(s.assist).toBe('call_foul');
@@ -2060,9 +2058,9 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('logs the resolution with how long it took on the game clock', () => {
-    let s = gameReducer(live(), { type: 'CALL_MADE', kind: 'pick', team: 'A' });
+    let s = play(live(), { type: 'CALL_MADE', kind: 'pick', team: 'A' });
     s = ticks(s, 14);
-    s = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'contested' });
+    s = play(s, { type: 'CALL_RESOLVED', resolution: 'contested' });
 
     expect(s.pendingCall).toBeNull();
     expect(lastLog(s)).toMatchObject({
@@ -2078,13 +2076,13 @@ describe('recorded events (travel, calls, notes)', () => {
   it.each(['stallOut', 'discDown'] as const)(
     'marks a turnover when an accepted %s call is tracked',
     (kind) => {
-      let s = gameReducer(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
+      let s = play(live(cfg({ statsMode: 'teams', trackTurnovers: true })), {
         type: 'CALL_MADE',
         kind,
         team: 'B',
       });
       const before = s.possessionTeam; // A, by default config
-      s = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+      s = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
 
       expect(s.pendingCall).toBeNull();
       expect(s.possessionTeam).toBe(before === 'A' ? 'B' : 'A');
@@ -2097,7 +2095,7 @@ describe('recorded events (travel, calls, notes)', () => {
 
       // It reads and undoes exactly like a manually-tapped turnover.
       expect(canUndoTurnover(s).ok).toBe(true);
-      const undone = gameReducer(s, { type: 'UNDO_TURNOVER' });
+      const undone = play(s, { type: 'UNDO_TURNOVER' });
       expect(undone.possessionTeam).toBe(before);
       expect(undone.pointTurnovers).toBe(0);
       expect(lastLog(undone)).toMatchObject({ type: 'callResolved' });
@@ -2107,9 +2105,9 @@ describe('recorded events (travel, calls, notes)', () => {
   it.each(['stallOut', 'discDown'] as const)(
     'does not mark a turnover on an accepted %s when stats are off',
     (kind) => {
-      let s = gameReducer(live(), { type: 'CALL_MADE', kind, team: 'B' });
+      let s = play(live(), { type: 'CALL_MADE', kind, team: 'B' });
       const before = s.possessionTeam;
-      s = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+      s = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
 
       expect(s.possessionTeam).toBe(before);
       expect(s.pointTurnovers).toBe(0);
@@ -2120,7 +2118,7 @@ describe('recorded events (travel, calls, notes)', () => {
   it('does not mark a turnover for an accepted call of any other kind, or a contested/retracted stall-out/disc-down', () => {
     const base = live(cfg({ statsMode: 'teams', trackTurnovers: true }));
 
-    const foul = gameReducer(gameReducer(base, { type: 'CALL_MADE', kind: 'foul', team: 'B' }), {
+    const foul = play(play(base, { type: 'CALL_MADE', kind: 'foul', team: 'B' }), {
       type: 'CALL_RESOLVED',
       resolution: 'accepted',
     });
@@ -2129,7 +2127,7 @@ describe('recorded events (travel, calls, notes)', () => {
 
     for (const kind of ['stallOut', 'discDown'] as const) {
       for (const resolution of ['contested', 'retracted'] as const) {
-        const s = gameReducer(gameReducer(base, { type: 'CALL_MADE', kind, team: 'B' }), {
+        const s = play(play(base, { type: 'CALL_MADE', kind, team: 'B' }), {
           type: 'CALL_RESOLVED',
           resolution,
         });
@@ -2140,22 +2138,22 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('refuses a second call until the open one is resolved', () => {
-    const first = gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
-    const second = gameReducer(first, { type: 'CALL_MADE', kind: 'travel' as never, team: 'B' });
+    const first = play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' });
+    const second = play(first, { type: 'CALL_MADE', kind: 'travel' as never, team: 'B' });
     expect(second).toBe(first);
 
-    const resolved = gameReducer(first, { type: 'CALL_RESOLVED', resolution: 'accepted' });
-    const next = gameReducer(resolved, { type: 'CALL_MADE', kind: 'stallOut', team: 'B' });
+    const resolved = play(first, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+    const next = play(resolved, { type: 'CALL_MADE', kind: 'stallOut', team: 'B' });
     expect(next.pendingCall).toMatchObject({ kind: 'stallOut', team: 'B' });
   });
 
   it('ignores a resolution when no call is open', () => {
     const s = live();
-    expect(gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' })).toBe(s);
+    expect(play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' })).toBe(s);
   });
 
   it('opens an injury without touching the clock, and logs how long the check took', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'STOPPAGE',
       kind: 'injury',
       players: [{ team: 'B', playerId: 'p1' }],
@@ -2172,7 +2170,7 @@ describe('recorded events (travel, calls, notes)', () => {
 
     s = ticks(s, 30);
     const before = s.gameSeconds;
-    s = gameReducer(s, { type: 'STOPPAGE_RESOLVED' });
+    s = play(s, { type: 'STOPPAGE_RESOLVED' });
 
     expect(s.pendingStoppage).toBeNull();
     expect(lastLog(s)).toMatchObject({
@@ -2189,7 +2187,7 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('opens a technical stoppage attributed to a team, never a player', () => {
-    const s = gameReducer(live(), {
+    const s = play(live(), {
       type: 'STOPPAGE',
       kind: 'technical',
       team: 'A',
@@ -2207,22 +2205,22 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('refuses a second stoppage until the open one is resolved', () => {
-    const first = gameReducer(live(), { type: 'STOPPAGE', kind: 'injury', team: 'A' });
-    const second = gameReducer(first, { type: 'STOPPAGE', kind: 'technical', team: 'B' });
+    const first = play(live(), { type: 'STOPPAGE', kind: 'injury', team: 'A' });
+    const second = play(first, { type: 'STOPPAGE', kind: 'technical', team: 'B' });
     expect(second).toBe(first);
 
-    const resolved = gameReducer(first, { type: 'STOPPAGE_RESOLVED' });
-    const next = gameReducer(resolved, { type: 'STOPPAGE', kind: 'technical', team: 'B' });
+    const resolved = play(first, { type: 'STOPPAGE_RESOLVED' });
+    const next = play(resolved, { type: 'STOPPAGE', kind: 'technical', team: 'B' });
     expect(next.pendingStoppage).toMatchObject({ kind: 'technical', team: 'B' });
   });
 
   it('ignores a resolution when no stoppage is open', () => {
     const s = live();
-    expect(gameReducer(s, { type: 'STOPPAGE_RESOLVED' })).toBe(s);
+    expect(play(s, { type: 'STOPPAGE_RESOLVED' })).toBe(s);
   });
 
   it('auto-stops the game clock once a stoppage runs unresolved for two minutes', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'STOPPAGE',
       kind: 'injury',
       players: [{ team: 'A', playerId: 'p1' }],
@@ -2251,7 +2249,7 @@ describe('recorded events (travel, calls, notes)', () => {
     expect(s.pendingStoppage).toMatchObject({ elapsedSeconds: 130 });
 
     // "Resume game" (STOPPAGE_RESOLVED once clockStopped) un-pauses AND resolves.
-    s = gameReducer(s, { type: 'STOPPAGE_RESOLVED' });
+    s = play(s, { type: 'STOPPAGE_RESOLVED' });
     expect(s.status).toBe('live');
     expect(s.statusBeforePause).toBeNull();
     expect(s.pendingStoppage).toBeNull();
@@ -2269,7 +2267,7 @@ describe('recorded events (travel, calls, notes)', () => {
   });
 
   it('logs a note as free text and stays silent about it', () => {
-    const s = gameReducer(live(), { type: 'NOTE', text: '  huge layout by #7  ' });
+    const s = play(live(), { type: 'NOTE', text: '  huge layout by #7  ' });
     expect(lastLog(s)).toMatchObject({ type: 'note', detail: 'huge layout by #7' });
     // `note` maps to neither a call-out nor a signal, so nothing is shown — but the
     // assist key must still change, or the previous announcement would replay.
@@ -2278,25 +2276,23 @@ describe('recorded events (travel, calls, notes)', () => {
 
   it('drops an empty note instead of logging a blank row', () => {
     const s = live();
-    expect(gameReducer(s, { type: 'NOTE', text: '   ' })).toBe(s);
+    expect(play(s, { type: 'NOTE', text: '   ' })).toBe(s);
   });
 
   it('records a note during a timeout and half-time, unlike every other event', () => {
     // A break in play is exactly when a volunteer has a free hand to write
     // something down, and a note is not about the play, so nothing about the
     // break makes it premature. Everything else still waits for play to resume.
-    const timeout = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
+    const timeout = play(live(), { type: 'TIMEOUT_START', team: 'A' });
     expect(timeout.status).toBe('timeout');
 
-    const noted = gameReducer(timeout, { type: 'NOTE', text: 'sub for #4' });
+    const noted = play(timeout, { type: 'NOTE', text: 'sub for #4' });
     expect(lastLog(noted)).toMatchObject({ type: 'note', detail: 'sub for #4' });
 
-    const halftime = gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
+    const halftime = play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(halftime.status).toBe('halftime');
     expect(
-      gameReducer(halftime, { type: 'NOTE', text: 'captains talked' }).log.some(
-        (e) => e.type === 'note',
-      ),
+      play(halftime, { type: 'NOTE', text: 'captains talked' }).log.some((e) => e.type === 'note'),
     ).toBe(true);
 
     // Travel and calls are unchanged: a break is still a break for anything that
@@ -2305,7 +2301,7 @@ describe('recorded events (travel, calls, notes)', () => {
       { type: 'TRAVEL', team: 'A' },
       { type: 'CALL_MADE', kind: 'foul', team: 'A' },
     ] as const) {
-      expect(gameReducer(timeout, action).log).toBe(timeout.log);
+      expect(play(timeout, action).log).toBe(timeout.log);
     }
   });
 });
@@ -2322,14 +2318,14 @@ describe('a stoppage raised over whatever else was running', () => {
   const lastLog = (s: GameState) => s.log[s.log.length - 1];
 
   it('is available between points, during a timeout and during half-time', () => {
-    const timeout = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
-    const halftime = gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
+    const timeout = play(live(), { type: 'TIMEOUT_START', team: 'A' });
+    const halftime = play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(halftime.status).toBe('halftime');
 
     for (const s of [started(), live(), timeout, halftime]) {
       expect(canStoppage(s).ok).toBe(true);
-      expect(gameReducer(s, { type: 'STOPPAGE', kind: 'injury' }).pendingStoppage).not.toBeNull();
-      expect(gameReducer(s, { type: 'SOTG_TOGGLE' }).status).toBe('paused');
+      expect(play(s, { type: 'STOPPAGE', kind: 'injury' }).pendingStoppage).not.toBeNull();
+      expect(play(s, { type: 'SOTG_TOGGLE' }).status).toBe('paused');
     }
   });
 
@@ -2337,76 +2333,76 @@ describe('a stoppage raised over whatever else was running', () => {
     expect(canStoppage(createInitialState(cfg())).reason).toBe('gameNotStarted');
     // The game reached its target: still on the game screen (so the finishing goal can
     // be undone), but nothing is left to stop.
-    const finished = gameReducer(live(cfg({ targetScore: 1 })), { type: 'GOAL', team: 'A' });
+    const finished = play(live(cfg({ targetScore: 1 })), { type: 'GOAL', team: 'A' });
     expect(finished.status).toBe('finished');
     expect(canStoppage(finished).reason).toBe('gameFinished');
   });
 
   it('refuses a second stoppage — including an SOTG one — until the open one is resolved', () => {
-    const injury = gameReducer(live(), { type: 'STOPPAGE', kind: 'injury' });
+    const injury = play(live(), { type: 'STOPPAGE', kind: 'injury' });
     expect(canStoppage(injury).reason).toBe('stoppageInProgress');
-    expect(gameReducer(injury, { type: 'SOTG_TOGGLE' })).toBe(injury);
+    expect(play(injury, { type: 'SOTG_TOGGLE' })).toBe(injury);
 
-    const sotg = gameReducer(live(), { type: 'SOTG_TOGGLE' });
+    const sotg = play(live(), { type: 'SOTG_TOGGLE' });
     expect(canStoppage(sotg).reason).toBe('stoppageInProgress');
-    expect(gameReducer(sotg, { type: 'STOPPAGE', kind: 'technical' })).toBe(sotg);
+    expect(play(sotg, { type: 'STOPPAGE', kind: 'technical' })).toBe(sotg);
   });
 
   it('freezes the pull clock between points and resumes it where it was', () => {
     let s = ticks(started(), 20);
     expect(pullSeconds(s)).toBe(20);
 
-    s = gameReducer(s, { type: 'STOPPAGE', kind: 'injury' });
+    s = play(s, { type: 'STOPPAGE', kind: 'injury' });
     s = ticks(s, 30);
     expect(pullSeconds(s)).toBe(20); // the teams are not lining up during an injury
     expect(s.gameSeconds).toBe(50); // ...but the game clock is untouched by a stoppage
     // Nor can the pull be thrown into it.
-    expect(gameReducer(s, { type: 'PULL_THROWN' })).toBe(s);
+    expect(play(s, { type: 'PULL_THROWN' })).toBe(s);
 
-    s = ticks(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), 5);
+    s = ticks(play(s, { type: 'STOPPAGE_RESOLVED' }), 5);
     expect(pullSeconds(s)).toBe(25);
   });
 
   it('freezes the pull clock AND the game clock for an SOTG stoppage', () => {
     let s = ticks(started(), 20);
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
     const gameSeconds = s.gameSeconds;
 
     s = ticks(s, 30);
     expect(pullSeconds(s)).toBe(20);
     expect(s.gameSeconds).toBe(gameSeconds);
 
-    s = ticks(gameReducer(s, { type: 'SOTG_TOGGLE' }), 5);
+    s = ticks(play(s, { type: 'SOTG_TOGGLE' }), 5);
     expect(s.status).toBe('awaitingPull');
     expect(pullSeconds(s)).toBe(25);
     expect(s.gameSeconds).toBe(gameSeconds + 5);
   });
 
   it('attributes an SOTG stoppage to a team, and carries it through to the resume log', () => {
-    let s = gameReducer(live(), { type: 'SOTG_TOGGLE', team: 'B' });
+    let s = play(live(), { type: 'SOTG_TOGGLE', team: 'B' });
     expect(s.pauseTeam).toBe('B');
     expect(lastLog(s)).toMatchObject({ type: 'sotgStart', team: 'B' });
 
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
     expect(s.pauseTeam).toBeNull();
     expect(lastLog(s)).toMatchObject({ type: 'sotgEnd', team: 'B' });
   });
 
   it('leaves no team on an SOTG stoppage when the game is not tracking activity', () => {
-    const s = gameReducer(live(), { type: 'SOTG_TOGGLE' });
+    const s = play(live(), { type: 'SOTG_TOGGLE' });
     expect(s.pauseTeam).toBeNull();
     expect(lastLog(s)).toMatchObject({ type: 'sotgStart', team: undefined });
   });
 
   it('freezes a running timeout and resumes it where it was', () => {
-    let s = ticks(gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' }), 10);
+    let s = ticks(play(live(), { type: 'TIMEOUT_START', team: 'A' }), 10);
     const left = breakSeconds(s);
 
-    s = ticks(gameReducer(s, { type: 'STOPPAGE', kind: 'technical' }), 30);
+    s = ticks(play(s, { type: 'STOPPAGE', kind: 'technical' }), 30);
     expect(breakSeconds(s)).toBe(left);
-    expect(gameReducer(s, { type: 'TIMEOUT_END' })).toBe(s); // the stoppage answers first
+    expect(play(s, { type: 'TIMEOUT_END' })).toBe(s); // the stoppage answers first
 
-    s = ticks(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), 5);
+    s = ticks(play(s, { type: 'STOPPAGE_RESOLVED' }), 5);
     expect(s.status).toBe('timeout');
     expect(breakSeconds(s)).toBe((left ?? 0) - 5);
   });
@@ -2414,72 +2410,72 @@ describe('a stoppage raised over whatever else was running', () => {
   it('keeps the timeout its own way back when an SOTG stoppage interrupts it', () => {
     // statusBeforeTimeout and statusBeforePause are separate fields for exactly this:
     // the pause remembers 'timeout', the timeout still remembers 'awaitingPull'.
-    let s = gameReducer(started(), { type: 'TIMEOUT_START', team: 'A' });
+    let s = play(started(), { type: 'TIMEOUT_START', team: 'A' });
     expect(s.statusBeforeTimeout).toBe('awaitingPull');
 
-    s = ticks(gameReducer(ticks(s, 10), { type: 'SOTG_TOGGLE' }), 30);
+    s = ticks(play(ticks(s, 10), { type: 'SOTG_TOGGLE' }), 30);
     expect(s.status).toBe('paused');
     expect(s.statusBeforePause).toBe('timeout');
     expect(s.statusBeforeTimeout).toBe('awaitingPull');
     expect(s.gameSeconds).toBe(10);
 
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
     expect(s.status).toBe('timeout');
 
     // And the before-pull timeout still ends back on a fresh pull clock, not 'live'.
-    s = gameReducer(s, { type: 'TIMEOUT_END' });
+    s = play(s, { type: 'TIMEOUT_END' });
     expect(s.status).toBe('awaitingPull');
     expect(s.secondary).toMatchObject({ kind: 'pull', seconds: 0 });
   });
 
   it('freezes the half-time break and holds the second half until it is resolved', () => {
-    let s = ticks(gameReducer(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' }), 10);
+    let s = ticks(play(live(cfg({ halfScore: 1 })), { type: 'GOAL', team: 'A' }), 10);
     const left = breakSeconds(s);
 
-    s = ticks(gameReducer(s, { type: 'STOPPAGE', kind: 'injury' }), 30);
+    s = ticks(play(s, { type: 'STOPPAGE', kind: 'injury' }), 30);
     expect(breakSeconds(s)).toBe(left);
-    expect(gameReducer(s, { type: 'HALFTIME_END' })).toBe(s);
+    expect(play(s, { type: 'HALFTIME_END' })).toBe(s);
 
-    s = gameReducer(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), { type: 'HALFTIME_END' });
+    s = play(play(s, { type: 'STOPPAGE_RESOLVED' }), { type: 'HALFTIME_END' });
     expect(s.half).toBe(2);
   });
 
   it("freezes an open call's discussion timer, and logs only the time it really had", () => {
-    let s = ticks(gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' }), 12);
+    let s = ticks(play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' }), 12);
     expect(s.pendingCall).toMatchObject({ elapsedSeconds: 12 });
 
     // The injury interrupts the discussion, so its 30 s are not the players' to answer for.
-    s = ticks(gameReducer(s, { type: 'STOPPAGE', kind: 'injury' }), 30);
+    s = ticks(play(s, { type: 'STOPPAGE', kind: 'injury' }), 30);
     expect(s.pendingCall).toMatchObject({ elapsedSeconds: 12 });
     expect(s.pendingStoppage).toMatchObject({ elapsedSeconds: 30 });
 
-    s = ticks(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), 3);
+    s = ticks(play(s, { type: 'STOPPAGE_RESOLVED' }), 3);
     expect(s.pendingCall).toMatchObject({ elapsedSeconds: 15 });
 
-    s = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+    s = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
     expect(lastLog(s)).toMatchObject({ type: 'callResolved', resolutionSeconds: 15 });
   });
 
   it("freezes an open call's discussion timer for an SOTG stoppage too", () => {
-    let s = ticks(gameReducer(live(), { type: 'CALL_MADE', kind: 'pick', team: 'B' }), 12);
-    s = ticks(gameReducer(s, { type: 'SOTG_TOGGLE' }), 30);
+    let s = ticks(play(live(), { type: 'CALL_MADE', kind: 'pick', team: 'B' }), 12);
+    s = ticks(play(s, { type: 'SOTG_TOGGLE' }), 30);
     expect(s.pendingCall).toMatchObject({ elapsedSeconds: 12 });
 
-    s = ticks(gameReducer(s, { type: 'SOTG_TOGGLE' }), 3);
+    s = ticks(play(s, { type: 'SOTG_TOGGLE' }), 3);
     expect(s.pendingCall).toMatchObject({ elapsedSeconds: 15 });
   });
 
   it('holds the call resolution until the stoppage that froze it is cleared', () => {
-    let s = ticks(gameReducer(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' }), 12);
-    s = gameReducer(s, { type: 'STOPPAGE', kind: 'injury' });
+    let s = ticks(play(live(), { type: 'CALL_MADE', kind: 'foul', team: 'A' }), 12);
+    s = play(s, { type: 'STOPPAGE', kind: 'injury' });
 
     // The three answers are off the screen (see CallResolutionRow), so the reducer
     // refuses them too rather than leaving a path the UI no longer offers.
-    const attempted = gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
+    const attempted = play(s, { type: 'CALL_RESOLVED', resolution: 'accepted' });
     expect(attempted).toBe(s);
     expect(s.pendingCall).toMatchObject({ kind: 'foul', elapsedSeconds: 12 });
 
-    s = gameReducer(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), {
+    s = play(play(s, { type: 'STOPPAGE_RESOLVED' }), {
       type: 'CALL_RESOLVED',
       resolution: 'accepted',
     });
@@ -2488,11 +2484,11 @@ describe('a stoppage raised over whatever else was running', () => {
   });
 
   it('holds the call resolution through an SOTG pause as well', () => {
-    let s = gameReducer(live(), { type: 'CALL_MADE', kind: 'pick', team: 'B' });
-    s = gameReducer(s, { type: 'SOTG_TOGGLE' });
-    expect(gameReducer(s, { type: 'CALL_RESOLVED', resolution: 'contested' })).toBe(s);
+    let s = play(live(), { type: 'CALL_MADE', kind: 'pick', team: 'B' });
+    s = play(s, { type: 'SOTG_TOGGLE' });
+    expect(play(s, { type: 'CALL_RESOLVED', resolution: 'contested' })).toBe(s);
 
-    s = gameReducer(gameReducer(s, { type: 'SOTG_TOGGLE' }), {
+    s = play(play(s, { type: 'SOTG_TOGGLE' }), {
       type: 'CALL_RESOLVED',
       resolution: 'contested',
     });
@@ -2500,17 +2496,17 @@ describe('a stoppage raised over whatever else was running', () => {
   });
 
   it('refuses a timeout while a stoppage is open', () => {
-    const s = gameReducer(live(), { type: 'STOPPAGE', kind: 'injury' });
+    const s = play(live(), { type: 'STOPPAGE', kind: 'injury' });
     expect(timeoutAvailability(s, 'A').reason).toBe('stoppageInProgress');
-    expect(gameReducer(s, { type: 'TIMEOUT_START', team: 'A' })).toBe(s);
+    expect(play(s, { type: 'TIMEOUT_START', team: 'A' })).toBe(s);
   });
 
   it('refuses scoring and turnovers while a stoppage is open', () => {
-    const s = gameReducer(live(), { type: 'STOPPAGE', kind: 'injury' });
+    const s = play(live(), { type: 'STOPPAGE', kind: 'injury' });
     expect(canScore(s).reason).toBe('stoppageInProgress');
     expect(canTurnover(s).reason).toBe('stoppageInProgress');
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' })).toBe(s);
-    expect(gameReducer(s, { type: 'TURNOVER' })).toBe(s);
+    expect(play(s, { type: 'GOAL', team: 'A' })).toBe(s);
+    expect(play(s, { type: 'TURNOVER' })).toBe(s);
   });
 });
 
@@ -2524,7 +2520,7 @@ describe('scheduled kickoff', () => {
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
 
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
+    let s = play(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.phase).toBe('game');
     expect(s.status).toBe('awaitingStart');
     expect(s.startingAtMs).toBe(startingAtMs);
@@ -2532,15 +2528,15 @@ describe('scheduled kickoff', () => {
     expect(canRecordEvent(s).reason).toBe('gameNotStarted');
     expect(canUndo(s, 'A').reason).toBe('gameNotStarted');
     // A goal attempt (or any TICK before the scheduled time) changes nothing.
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
 
     vi.setSystemTime(new Date('2024-06-01T10:04:59'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.status).toBe('awaitingStart');
     expect(s.gameSeconds).toBe(0); // the game clock doesn't run before kickoff
 
     vi.setSystemTime(new Date('2024-06-01T10:05:00'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.status).toBe('awaitingPull');
     expect(s.startingAtMs).toBeNull();
     expect(s.assist).toBe('firstPull');
@@ -2553,17 +2549,17 @@ describe('scheduled kickoff', () => {
     vi.setSystemTime(new Date('2024-06-01T10:10:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
 
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
+    const s = play(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('notStarted');
     expect(s.startingAtMs).toBeNull();
 
-    const opened = gameReducer(s, { type: 'BEGIN_PLAY' });
+    const opened = play(s, { type: 'BEGIN_PLAY' });
     expect(opened.status).toBe('awaitingPull');
   });
 
   it('waits for a manual "Start game" tap when no kickoff is scheduled', () => {
     const config = cfg();
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    const s = play(createInitialState(config), { type: 'START_GAME', config });
     expect(s.phase).toBe('game');
     expect(s.status).toBe('notStarted');
     expect(s.startingAtMs).toBeNull();
@@ -2571,10 +2567,10 @@ describe('scheduled kickoff', () => {
     expect(canRecordEvent(s).reason).toBe('gameNotStarted');
     expect(canUndo(s, 'A').reason).toBe('gameNotStarted');
     // A goal attempt, or any TICK, changes nothing before "Start game" is tapped.
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
-    expect(gameReducer(s, { type: 'TICK' }).status).toBe('notStarted');
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(0);
+    expect(play(s, { type: 'TICK' }).status).toBe('notStarted');
 
-    const opened = gameReducer(s, { type: 'BEGIN_PLAY' });
+    const opened = play(s, { type: 'BEGIN_PLAY' });
     expect(opened.status).toBe('awaitingPull');
     expect(opened.assist).toBe('firstPull');
   });
@@ -2583,12 +2579,12 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
+    const s = play(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('awaitingStart');
 
     // Tapped well before the scheduled time — opens the pull right away instead of
     // waiting for TICK to reach startingAtMs.
-    const opened = gameReducer(s, { type: 'BEGIN_PLAY' });
+    const opened = play(s, { type: 'BEGIN_PLAY' });
     expect(opened.status).toBe('awaitingPull');
     expect(opened.startingAtMs).toBeNull();
   });
@@ -2603,25 +2599,25 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:00:00'));
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
+    let s = play(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.startWarned).toBe(false);
 
     // More than a minute out: no warning yet.
     vi.setSystemTime(new Date('2024-06-01T10:03:59'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.startWarned).toBe(false);
     expect(s.assist).not.toBe('startWarning');
 
     // Exactly a minute out: the warning fires and latches.
     vi.setSystemTime(new Date('2024-06-01T10:04:00'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.startWarned).toBe(true);
     expect(s.assist).toBe('startWarning');
 
     // It never fires twice — a later tick leaves an unrelated assist alone.
     s = { ...s, assist: 'goalScored' };
     vi.setSystemTime(new Date('2024-06-01T10:04:30'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.assist).toBe('goalScored');
   });
 
@@ -2629,18 +2625,18 @@ describe('scheduled kickoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-06-01T10:04:30')); // 30 s before 10:05
     const config = cfg({ startingTime: { enabled: true, time: '10:05' } });
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
+    let s = play(createInitialState(config), { type: 'START_GAME', config, startingAtMs });
     expect(s.status).toBe('awaitingStart');
     expect(s.startWarned).toBe(true); // seeded — too close for a one-minute warning
 
     vi.setSystemTime(new Date('2024-06-01T10:04:45'));
-    s = gameReducer(s, { type: 'TICK' });
+    s = play(s, { type: 'TICK' });
     expect(s.assist).not.toBe('startWarning');
   });
 
   it('ignores a "Start game" tap once the game is already under way', () => {
     const s = live();
-    expect(gameReducer(s, { type: 'BEGIN_PLAY' })).toBe(s);
+    expect(play(s, { type: 'BEGIN_PLAY' })).toBe(s);
   });
 });
 
@@ -2652,8 +2648,8 @@ describe('water breaks', () => {
   function goalsForA(state: GameState, n: number): GameState {
     let s = state;
     for (let i = 0; i < n; i++) {
-      if (s.status === 'awaitingPull') s = gameReducer(s, { type: 'PULL_THROWN' });
-      s = gameReducer(s, { type: 'GOAL', team: 'A' });
+      if (s.status === 'awaitingPull') s = play(s, { type: 'PULL_THROWN' });
+      s = play(s, { type: 'GOAL', team: 'A' });
     }
     return s;
   }
@@ -2671,11 +2667,11 @@ describe('water breaks', () => {
 
   it('never calls the same one twice, whichever team gets there first', () => {
     let s = goalsForA(started(hot()), 4);
-    s = gameReducer(s, { type: 'WATER_BREAK_END' });
+    s = play(s, { type: 'WATER_BREAK_END' });
 
     // B catches up to 4 — the score is reached again, the break is not.
-    s = gameReducer(s, { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
+    s = play(s, { type: 'PULL_THROWN' });
+    s = play(s, { type: 'GOAL', team: 'B' });
     expect(s.status).toBe('awaitingPull');
     expect(s.waterBreaksTaken).toEqual([4]);
   });
@@ -2732,15 +2728,15 @@ describe('water breaks', () => {
     expect(s.gameSeconds).toBe(clockAtBreak + 5);
     expect(s.secondary?.seconds).toBe(5);
 
-    s = gameReducer(s, { type: 'STOPPAGE', kind: 'injury' });
+    s = play(s, { type: 'STOPPAGE', kind: 'injury' });
     s = ticks(s, 10);
     expect(s.secondary?.seconds).toBe(5); // frozen where it was
     expect(s.gameSeconds).toBe(clockAtBreak + 15); // the game clock is not
 
     // And the break can't be ended out from under the open stoppage.
-    expect(gameReducer(s, { type: 'WATER_BREAK_END' }).status).toBe('waterBreak');
+    expect(play(s, { type: 'WATER_BREAK_END' }).status).toBe('waterBreak');
 
-    s = gameReducer(s, { type: 'STOPPAGE_RESOLVED' });
+    s = play(s, { type: 'STOPPAGE_RESOLVED' });
     s = ticks(s, 2);
     expect(s.secondary?.seconds).toBe(7); // picks up from exactly where it stopped
   });
@@ -2749,7 +2745,7 @@ describe('water breaks', () => {
     let s = goalsForA(started(hot()), 4);
     const puller = s.pullingTeam;
     s = ticks(s, 200);
-    s = gameReducer(s, { type: 'WATER_BREAK_END' });
+    s = play(s, { type: 'WATER_BREAK_END' });
 
     expect(s.status).toBe('awaitingPull');
     expect(s.secondary).toEqual({ kind: 'pull', seconds: 0, total: 75 });
@@ -2762,7 +2758,7 @@ describe('water breaks', () => {
     const s = goalsForA(started(hot()), 4);
 
     expect(canScore(s)).toEqual({ ok: false, reason: 'waterBreakActive' });
-    expect(gameReducer(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(4);
+    expect(play(s, { type: 'GOAL', team: 'A' }).scores.A).toBe(4);
     expect(canRecordEvent(s)).toEqual({ ok: false, reason: 'waterBreakActive' });
     // A note is written from the log dialog, which stays open through any break.
     expect(canRecordEvent(s, { allowDuringBreaks: true }).ok).toBe(true);
@@ -2774,7 +2770,7 @@ describe('water breaks', () => {
     let s = goalsForA(started(hot()), 4);
     expect(s.status).toBe('waterBreak');
 
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
 
     expect(s.scores.A).toBe(3);
     expect(s.status).toBe('live'); // back into the point that goal ended
@@ -2787,11 +2783,11 @@ describe('water breaks', () => {
     const s = live(cfg());
 
     expect(canWaterBreak(s)).toEqual({ ok: false, reason: 'waterBreakNotNow' });
-    expect(gameReducer(s, { type: 'WATER_BREAK_START' })).toBe(s);
+    expect(play(s, { type: 'WATER_BREAK_START' })).toBe(s);
 
-    const between = gameReducer(s, { type: 'GOAL', team: 'A' });
+    const between = play(s, { type: 'GOAL', team: 'A' });
     expect(canWaterBreak(between).ok).toBe(true);
-    const onBreak = gameReducer(between, { type: 'WATER_BREAK_START' });
+    const onBreak = play(between, { type: 'WATER_BREAK_START' });
     expect(onBreak.status).toBe('waterBreak');
     expect(onBreak.secondary).toEqual({ kind: 'waterBreak', seconds: 0, total: 180 });
   });
@@ -2802,13 +2798,13 @@ describe('water breaks', () => {
       reason: 'gameNotStarted',
     });
 
-    const halted = gameReducer(gameReducer(live(), { type: 'GOAL', team: 'A' }), {
+    const halted = play(play(live(), { type: 'GOAL', team: 'A' }), {
       type: 'STOPPAGE',
       kind: 'injury',
     });
     expect(canWaterBreak(halted)).toEqual({ ok: false, reason: 'stoppageInProgress' });
 
-    const finished = gameReducer(live(cfg({ targetScore: 1, halfScore: 1 })), {
+    const finished = play(live(cfg({ targetScore: 1, halfScore: 1 })), {
       type: 'GOAL',
       team: 'A',
     });
@@ -2820,16 +2816,16 @@ describe('water breaks', () => {
     // 4 is due but the volunteer calls the break themselves first: the automatic
     // one must not fire again on the very next goal.
     let s = goalsForA(started(hot({ atScores: [4] })), 3);
-    s = gameReducer(s, { type: 'WATER_BREAK_START' });
+    s = play(s, { type: 'WATER_BREAK_START' });
     expect(s.waterBreaksTaken).toEqual([]); // 4 not reached yet, nothing spent
 
-    s = gameReducer(s, { type: 'WATER_BREAK_END' });
+    s = play(s, { type: 'WATER_BREAK_END' });
     s = goalsForA(s, 1);
     expect(s.scores.A).toBe(4);
     expect(s.status).toBe('waterBreak'); // the automatic one, as configured
 
-    s = gameReducer(s, { type: 'WATER_BREAK_END' });
-    s = gameReducer(s, { type: 'WATER_BREAK_START' });
+    s = play(s, { type: 'WATER_BREAK_END' });
+    s = play(s, { type: 'WATER_BREAK_START' });
     expect(s.waterBreaksTaken).toEqual([4]); // already spent, not spent twice
   });
 });
@@ -2867,15 +2863,15 @@ describe('stats modes', () => {
   it('announces a goal at once, whether or not the scoring team is asked who scored', () => {
     const base = live(cfg({ statsMode: 'players', trackTurnovers: true, trackedTeam: 'A' }));
 
-    expect(gameReducer(base, { type: 'GOAL', team: 'A' }).assist).toBe('goalScored');
-    expect(gameReducer(base, { type: 'GOAL', team: 'B' }).assist).toBe('goalScored');
+    expect(play(base, { type: 'GOAL', team: 'A' }).assist).toBe('goalScored');
+    expect(play(base, { type: 'GOAL', team: 'B' }).assist).toBe('goalScored');
   });
 
   it('an injury can name a specific player and, independently, a whole other team with no player', () => {
     // The single-roster hybrid step: a named player from the tracked team, plus
     // the other team marked with no one named — same shape team-level detail's
     // team-only step dispatches on its own.
-    const s = gameReducer(live(), {
+    const s = play(live(), {
       type: 'STOPPAGE',
       kind: 'injury',
       team: 'B',
@@ -2888,10 +2884,10 @@ describe('stats modes', () => {
   });
 
   it("an injury naming only the untracked team's generic entry gets a plain team badge, same as a named single-team injury", () => {
-    const generic = gameReducer(live(), { type: 'STOPPAGE', kind: 'injury', team: 'B' });
+    const generic = play(live(), { type: 'STOPPAGE', kind: 'injury', team: 'B' });
     expect(generic.pendingStoppage?.team).toBe('B');
 
-    const named = gameReducer(live(), {
+    const named = play(live(), {
       type: 'STOPPAGE',
       kind: 'injury',
       players: [{ team: 'B', playerId: 'p1' }],
@@ -2903,13 +2899,13 @@ describe('stats modes', () => {
 describe('turnover stats', () => {
   it('TURNOVER credits the team that lost the disc, and UNDO_TURNOVER nets it back out', () => {
     // A receives the pull, so A is attacking first.
-    const s1 = gameReducer(live(), { type: 'TURNOVER' });
+    const s1 = play(live(), { type: 'TURNOVER' });
     expect(s1.turnoversCommitted).toEqual({ A: 1, B: 0 });
 
-    const s2 = gameReducer(s1, { type: 'TURNOVER' }); // now B is attacking
+    const s2 = play(s1, { type: 'TURNOVER' }); // now B is attacking
     expect(s2.turnoversCommitted).toEqual({ A: 1, B: 1 });
 
-    const s3 = gameReducer(s2, { type: 'UNDO_TURNOVER' });
+    const s3 = play(s2, { type: 'UNDO_TURNOVER' });
     expect(s3.turnoversCommitted).toEqual({ A: 1, B: 0 });
   });
 
@@ -2917,10 +2913,10 @@ describe('turnover stats', () => {
     // Something else recorded after the turnover (a note) forces UNDO_TURNOVER onto
     // the visible-correction log path rather than a clean removal — the lifetime
     // counter must still net out, unlike a naive count of 'turnover' log entries.
-    let s = gameReducer(live(), { type: 'TURNOVER' });
-    s = gameReducer(s, { type: 'NOTE', text: 'checking' });
+    let s = play(live(), { type: 'TURNOVER' });
+    s = play(s, { type: 'NOTE', text: 'checking' });
     expect(s.log.filter((e) => e.type === 'turnover')).toHaveLength(1);
-    s = gameReducer(s, { type: 'UNDO_TURNOVER' });
+    s = play(s, { type: 'UNDO_TURNOVER' });
     // The log keeps the original 'turnover' entry as history (not scraped for stats).
     expect(s.log.filter((e) => e.type === 'turnover')).toHaveLength(1);
     expect(s.turnoversCommitted).toEqual({ A: 0, B: 0 });
@@ -2928,7 +2924,7 @@ describe('turnover stats', () => {
 
   it('bakes the total turnovers of the point into the PointRecord for clean hold/break', () => {
     // A holds clean: no turnovers before the goal.
-    const cleanHold = gameReducer(live(), { type: 'GOAL', team: 'A' });
+    const cleanHold = play(live(), { type: 'GOAL', team: 'A' });
     expect(cleanHold.points[0]).toMatchObject({ isBreak: false, turnovers: 0 });
 
     // One turnover, then B (now attacking) scores immediately — a clean break.
@@ -2953,46 +2949,43 @@ describe('possession seconds per point', () => {
     let s = ticks(tracked(), 5); // A received the pull (default startingOffense)
     expect(s.possessionSeconds).toEqual({ A: 5, B: 0 });
 
-    s = ticks(gameReducer(s, { type: 'TURNOVER' }), 3);
+    s = ticks(play(s, { type: 'TURNOVER' }), 3);
     expect(s.possessionSeconds).toEqual({ A: 5, B: 3 });
   });
 
   it('accrues nothing while play is halted — an open call, a stoppage or a pause', () => {
     const call = ticks(
-      gameReducer(ticks(tracked(), 2), { type: 'CALL_MADE', kind: 'foul', team: 'B' }),
+      play(ticks(tracked(), 2), { type: 'CALL_MADE', kind: 'foul', team: 'B' }),
       10,
     );
     expect(call.possessionSeconds).toEqual({ A: 2, B: 0 });
 
-    const stopped = ticks(
-      gameReducer(ticks(tracked(), 2), { type: 'STOPPAGE', kind: 'injury' }),
-      10,
-    );
+    const stopped = ticks(play(ticks(tracked(), 2), { type: 'STOPPAGE', kind: 'injury' }), 10);
     expect(stopped.possessionSeconds).toEqual({ A: 2, B: 0 });
 
-    const paused = ticks(gameReducer(ticks(tracked(), 2), { type: 'SOTG_TOGGLE' }), 10);
+    const paused = ticks(play(ticks(tracked(), 2), { type: 'SOTG_TOGGLE' }), 10);
     expect(paused.possessionSeconds).toEqual({ A: 2, B: 0 });
   });
 
   it('writes the pair onto the PointRecord at the goal, and the next pull starts from zero', () => {
     let s = ticks(tracked(), 4);
-    s = ticks(gameReducer(s, { type: 'TURNOVER' }), 2);
-    s = gameReducer(s, { type: 'GOAL', team: 'B' });
+    s = ticks(play(s, { type: 'TURNOVER' }), 2);
+    s = play(s, { type: 'GOAL', team: 'B' });
 
     expect(s.points[0].possessionSeconds).toEqual({ A: 4, B: 2 });
     expect(s.possessionSeconds).toEqual({ A: 0, B: 0 });
 
     // B scored, so A receives the next pull and the fresh counter accrues to A.
-    s = ticks(gameReducer(s, { type: 'PULL_THROWN' }), 3);
+    s = ticks(play(s, { type: 'PULL_THROWN' }), 3);
     expect(s.possessionSeconds).toEqual({ A: 3, B: 0 });
   });
 
   it('restores the live counter with the goal it was snapshotted before', () => {
     let s = ticks(tracked(), 7);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.possessionSeconds).toEqual({ A: 0, B: 0 });
 
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.possessionSeconds).toEqual({ A: 7, B: 0 });
     expect(s.points).toHaveLength(0);
   });
@@ -3001,7 +2994,7 @@ describe('possession seconds per point', () => {
     let s = ticks(live(), 6); // default config is statsMode 'none'
     expect(s.possessionSeconds).toEqual({ A: 0, B: 0 });
 
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.points[0].possessionSeconds).toBeUndefined();
   });
 });
@@ -3051,7 +3044,7 @@ describe('line tracking', () => {
 
   it('records the line registered between points onto the point', () => {
     let s = started(lineCfg());
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: SEVEN });
+    s = play(s, { type: 'SET_LINE', playerIds: SEVEN });
     expect(s.line).toEqual(SEVEN);
     expect(s.pointLine.map((p) => p.playerId)).toEqual(SEVEN);
     // Registered before the pull, so nobody is a substitution.
@@ -3071,12 +3064,12 @@ describe('line tracking', () => {
       { type: 'SET_LINE', playerIds: SEVEN },
       { type: 'PULL_THROWN' },
     );
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
+    s = play(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
     expect(s.pointLine.find((p) => p.playerId === 'p7')?.off).toBe(true);
     expect(s.pointLine.find((p) => p.playerId === 'p8')).toEqual({ playerId: 'p8', sub: true });
 
     // p7 is patched up and comes back on for p8.
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: SEVEN });
+    s = play(s, { type: 'SET_LINE', playerIds: SEVEN });
     expect(s.pointLine.find((p) => p.playerId === 'p7')?.off).toBeUndefined();
     expect(s.pointLine.find((p) => p.playerId === 'p8')?.off).toBe(true);
     // Still flagged as having come on mid-point, which is also still true.
@@ -3090,7 +3083,7 @@ describe('line tracking', () => {
    */
   it('replaces rather than merges while the disc is dead', () => {
     let s = run(started(lineCfg()), { type: 'SET_LINE', playerIds: SEVEN });
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
+    s = play(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
     expect(s.pointLine.map((p) => p.playerId)).toEqual([...SEVEN.slice(0, 6), 'p8']);
     expect(s.pointLine.every((p) => p.sub === undefined && p.off === undefined)).toBe(true);
   });
@@ -3102,13 +3095,13 @@ describe('line tracking', () => {
       { type: 'PULL_THROWN' },
     );
     // p7 rolls an ankle and p8 comes on.
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
+    s = play(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
     expect(s.line).toEqual([...SEVEN.slice(0, 6), 'p8']);
     // p7 was on the field for this point, so the record keeps them.
     expect(s.pointLine.map((p) => p.playerId)).toEqual([...SEVEN, 'p8']);
     expect(s.pointLine.find((p) => p.playerId === 'p8')?.sub).toBe(true);
     expect(s.pointLine.find((p) => p.playerId === 'p7')?.sub).toBeUndefined();
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.points[0].line).toHaveLength(8);
     expect(s.points[0].line?.filter((p) => p.sub)).toHaveLength(1);
   });
@@ -3116,7 +3109,7 @@ describe('line tracking', () => {
   // The volunteer catching up mid-point is registering the line, not seven subs.
   it('does not flag a first registration made mid-point as substitutions', () => {
     let s = run(started(lineCfg()), { type: 'PULL_THROWN' });
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: SEVEN });
+    s = play(s, { type: 'SET_LINE', playerIds: SEVEN });
     expect(s.pointLine.every((p) => p.sub === undefined)).toBe(true);
   });
 
@@ -3140,14 +3133,14 @@ describe('line tracking', () => {
       { type: 'SET_LINE', playerIds: SEVEN },
       { type: 'PULL_THROWN' },
     );
-    s = gameReducer(s, {
+    s = play(s, {
       type: 'SET_NEXT_LINE',
       playerIds: ['p1', 'p2', 'p8', 'p9'],
       lineName: 'D1',
     });
     // Pre-registering must not disturb the point being played.
     expect(s.line).toEqual(SEVEN);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.line).toEqual(['p1', 'p2', 'p8', 'p9']);
     expect(s.pointLine.map((p) => p.playerId)).toEqual(['p1', 'p2', 'p8', 'p9']);
     expect(s.lineName).toBe('D1');
@@ -3159,7 +3152,7 @@ describe('line tracking', () => {
     // Between points, the gap the volunteer is standing in IS the next point.
     const s = started(lineCfg());
     expect(canSetLine(s, { next: true }).reason).toBe('lineNextNotNow');
-    expect(gameReducer(s, { type: 'SET_NEXT_LINE', playerIds: SEVEN }).nextLine).toBeNull();
+    expect(play(s, { type: 'SET_NEXT_LINE', playerIds: SEVEN }).nextLine).toBeNull();
   });
 
   // A substitution after an injury is the case the sub flag exists for, so the
@@ -3170,12 +3163,12 @@ describe('line tracking', () => {
       { type: 'SET_LINE', playerIds: SEVEN },
       { type: 'PULL_THROWN' },
     );
-    s = gameReducer(s, { type: 'STOPPAGE', kind: 'injury', team: 'A' });
+    s = play(s, { type: 'STOPPAGE', kind: 'injury', team: 'A' });
     expect(canSetLine(s).ok).toBe(true);
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
+    s = play(s, { type: 'SET_LINE', playerIds: [...SEVEN.slice(0, 6), 'p8'] });
     expect(s.line).toContain('p8');
-    s = gameReducer(s, { type: 'STOPPAGE_RESOLVED' });
-    s = gameReducer(s, { type: 'TIMEOUT_START', team: 'A' });
+    s = play(s, { type: 'STOPPAGE_RESOLVED' });
+    s = play(s, { type: 'TIMEOUT_START', team: 'A' });
     expect(canSetLine(s).ok).toBe(true);
   });
 
@@ -3184,7 +3177,7 @@ describe('line tracking', () => {
     // Still on the config screen: there is no game to register a line for.
     expect(canSetLine(createInitialState(config)).reason).toBe('gameNotStarted');
     let s = live(lineCfg({ targetScore: 1 }));
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
     expect(canSetLine(s).reason).toBe('gameFinished');
   });
@@ -3196,16 +3189,16 @@ describe('line tracking', () => {
    */
   it('is open before the game starts, and the line survives to the first pull', () => {
     const config = lineCfg();
-    let s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    let s = play(createInitialState(config), { type: 'START_GAME', config });
     expect(s.status).toBe('notStarted');
     expect(canSetLine(s).ok).toBe(true);
 
-    s = gameReducer(s, { type: 'SET_LINE', playerIds: SEVEN });
+    s = play(s, { type: 'SET_LINE', playerIds: SEVEN });
     expect(s.line).toEqual(SEVEN);
     // Nothing between here and the goal disturbs it.
     s = run(s, { type: 'BEGIN_PLAY' }, { type: 'PULL_THROWN' });
     expect(s.line).toEqual(SEVEN);
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.points[0].line?.map((p) => p.playerId)).toEqual(SEVEN);
     // Registered before the pull, so nobody is a substitution.
     expect(s.points[0].line?.every((p) => p.sub === undefined)).toBe(true);
@@ -3215,16 +3208,16 @@ describe('line tracking', () => {
     // Built directly rather than through a scheduled starting time: "HH:MM today" has
     // no value that is reliably in the future, so a literal would fail near midnight.
     const config = lineCfg();
-    const base = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    const base = play(createInitialState(config), { type: 'START_GAME', config });
     const s: GameState = { ...base, status: 'awaitingStart' };
     expect(canSetLine(s).ok).toBe(true);
-    expect(gameReducer(s, { type: 'SET_LINE', playerIds: SEVEN }).line).toEqual(SEVEN);
+    expect(play(s, { type: 'SET_LINE', playerIds: SEVEN }).line).toEqual(SEVEN);
   });
 
   // There is no point after the one about to be played until it is being played.
   it('still refuses a next line before the game starts', () => {
     const config = lineCfg();
-    const s = gameReducer(createInitialState(config), { type: 'START_GAME', config });
+    const s = play(createInitialState(config), { type: 'START_GAME', config });
     expect(canSetLine(s, { next: true }).reason).toBe('lineNextNotNow');
   });
 
@@ -3260,9 +3253,9 @@ describe('line tracking', () => {
       { type: 'SET_LINE', playerIds: SEVEN },
       { type: 'PULL_THROWN' },
     );
-    s = gameReducer(s, { type: 'SET_NEXT_LINE', playerIds: ['p8', 'p9'], lineName: 'D1' });
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, { type: 'SET_NEXT_LINE', playerIds: ['p8', 'p9'], lineName: 'D1' });
+    s = play(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.line).toEqual(SEVEN);
     expect(s.pointLine.map((p) => p.playerId)).toEqual(SEVEN);
     expect(s.nextLine).toEqual({ playerIds: ['p8', 'p9'], name: 'D1' });
@@ -3276,15 +3269,15 @@ describe('line tracking', () => {
       { type: 'SET_LINE', playerIds: SEVEN },
       { type: 'PULL_THROWN' },
     );
-    s = gameReducer(s, { type: 'SET_NEXT_LINE', playerIds: ['p7', 'p8'] });
-    s = gameReducer(s, { type: 'REMOVE_PLAYER', team: 'A', id: 'p7' });
+    s = play(s, { type: 'SET_NEXT_LINE', playerIds: ['p7', 'p8'] });
+    s = play(s, { type: 'REMOVE_PLAYER', team: 'A', id: 'p7' });
     expect(s.line).not.toContain('p7');
     expect(s.pointLine.map((p) => p.playerId)).not.toContain('p7');
     expect(s.nextLine?.playerIds).toEqual(['p8']);
   });
 
   it('never counts the same player twice in one line', () => {
-    const s = gameReducer(started(lineCfg()), {
+    const s = play(started(lineCfg()), {
       type: 'SET_LINE',
       playerIds: ['p1', 'p1', 'p2'],
     });
@@ -3292,14 +3285,14 @@ describe('line tracking', () => {
   });
 
   it('marks a roster player MMP or FMP, and unmarks them again', () => {
-    let s = gameReducer(started(lineCfg()), {
+    let s = play(started(lineCfg()), {
       type: 'SET_PLAYER_GENDER',
       team: 'A',
       id: 'p1',
       gender: 'male',
     });
     expect(s.config.players.A[0].gender).toBe('male');
-    s = gameReducer(s, { type: 'SET_PLAYER_GENDER', team: 'A', id: 'p1', gender: null });
+    s = play(s, { type: 'SET_PLAYER_GENDER', team: 'A', id: 'p1', gender: null });
     expect(s.config.players.A[0].gender).toBeUndefined();
   });
 });
@@ -3397,7 +3390,7 @@ describe('the heartbeat follows the wall clock', () => {
   /** A TICK as GameContext sends it. */
   const at = (ms: number): Action => ({ type: 'TICK', now: ms });
   /** Anchored at T, the way the first heartbeat of a game leaves it. */
-  const anchored = (s: GameState) => gameReducer(s, at(T));
+  const anchored = (s: GameState) => play(s, at(T));
   const withoutAnchor = (s: GameState) => ({ ...s, clockAnchorMs: null });
 
   it('only anchors on the first tick of a game', () => {
@@ -3408,7 +3401,7 @@ describe('the heartbeat follows the wall clock', () => {
 
   it('replays one second per whole second elapsed, however rarely it is asked', () => {
     const start = live(cfg({ trackTurnovers: true, statsMode: 'teams' }));
-    const oneBigTick = gameReducer(anchored(start), at(T + 10_000));
+    const oneBigTick = play(anchored(start), at(T + 10_000));
     expect(oneBigTick.gameSeconds).toBe(10);
     expect(oneBigTick.clockAnchorMs).toBe(T + 10_000);
     // Identical to ten one-second ticks: every counter keeps its own rules.
@@ -3417,21 +3410,21 @@ describe('the heartbeat follows the wall clock', () => {
 
   it('carries the fraction of a second over instead of dropping it', () => {
     let s = anchored(live());
-    s = gameReducer(s, at(T + 1_500));
-    s = gameReducer(s, at(T + 2_600));
-    s = gameReducer(s, at(T + 3_000));
+    s = play(s, at(T + 1_500));
+    s = play(s, at(T + 2_600));
+    s = play(s, at(T + 3_000));
     expect(s.gameSeconds).toBe(3);
     expect(s.clockAnchorMs).toBe(T + 3_000);
   });
 
   it('changes nothing when less than a second has passed', () => {
     const s = anchored(live());
-    expect(gameReducer(s, at(T + 999))).toBe(s);
+    expect(play(s, at(T + 999))).toBe(s);
   });
 
   it('fires a time cap crossed during the gap once, logged when it actually happened', () => {
     const config = cfg({ timeLimitMinutes: 1, halfScore: 99 });
-    const s = gameReducer(anchored(live(config)), at(T + 90_000));
+    const s = play(anchored(live(config)), at(T + 90_000));
     expect(s.gameSeconds).toBe(90);
     expect(s.timeCapReached).toBe(true);
     const caps = s.log.filter((e) => e.type === 'timeCap');
@@ -3440,8 +3433,8 @@ describe('the heartbeat follows the wall clock', () => {
   });
 
   it('stops the clock at two minutes of a stoppage left open across the gap', () => {
-    let s = gameReducer(anchored(live()), { type: 'STOPPAGE', kind: 'technical' });
-    s = gameReducer(s, at(T + 300_000));
+    let s = play(anchored(live()), { type: 'STOPPAGE', kind: 'technical' });
+    s = play(s, at(T + 300_000));
     expect(s.status).toBe('paused');
     expect(s.gameSeconds).toBe(120);
     expect(s.pendingStoppage).toMatchObject({ elapsedSeconds: 300, clockStopped: true });
@@ -3449,9 +3442,9 @@ describe('the heartbeat follows the wall clock', () => {
   });
 
   it('ends a timeout that ran out during the gap, and the pull clock counts the rest', () => {
-    let s = gameReducer(live(), { type: 'GOAL', team: 'A' }); // awaitingPull
-    s = gameReducer(anchored(s), { type: 'TIMEOUT_START', team: 'B' }); // 75 s, before the pull
-    s = gameReducer(s, at(T + 100_000));
+    let s = play(live(), { type: 'GOAL', team: 'A' }); // awaitingPull
+    s = play(anchored(s), { type: 'TIMEOUT_START', team: 'B' }); // 75 s, before the pull
+    s = play(s, at(T + 100_000));
     expect(s.status).toBe('awaitingPull');
     expect(s.secondary).toMatchObject({ kind: 'pull', seconds: 25 });
     expect(s.gameSeconds).toBe(100);
@@ -3459,28 +3452,28 @@ describe('the heartbeat follows the wall clock', () => {
 
   it('ends half-time that ran out during the gap', () => {
     const config = cfg({ halfScore: 1, halfTimeBreakSeconds: 60 });
-    let s = gameReducer(live(config), { type: 'GOAL', team: 'A' });
+    let s = play(live(config), { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('halftime');
-    s = gameReducer(anchored(s), at(T + 80_000));
+    s = play(anchored(s), at(T + 80_000));
     expect(s.half).toBe(2);
     expect(s.status).toBe('awaitingPull');
     expect(s.secondary).toMatchObject({ kind: 'pull', seconds: 20 });
   });
 
   it('keeps a run-out timeout waiting while a stoppage is open, and ends it once answered', () => {
-    let s = gameReducer(live(), { type: 'TIMEOUT_START', team: 'A' });
-    s = gameReducer(s, { type: 'STOPPAGE', kind: 'technical' });
+    let s = play(live(), { type: 'TIMEOUT_START', team: 'A' });
+    s = play(s, { type: 'STOPPAGE', kind: 'technical' });
     // A countdown already at 0 under an open stoppage (as a game saved by the build
     // that ended breaks from an effect could be left).
     s = { ...s, secondary: s.secondary && { ...s.secondary, seconds: 0 } };
     s = ticks(s, 5);
     expect(s.status).toBe('timeout');
-    s = ticks(gameReducer(s, { type: 'STOPPAGE_RESOLVED' }), 1);
+    s = ticks(play(s, { type: 'STOPPAGE_RESOLVED' }), 1);
     expect(s.status).toBe('live');
   });
 
   it('re-anchors without replaying anything when the device clock goes backwards', () => {
-    const s = gameReducer(anchored(live()), at(T - 5_000));
+    const s = play(anchored(live()), at(T - 5_000));
     expect(s.clockAnchorMs).toBe(T - 5_000);
     expect(s.gameSeconds).toBe(0);
   });
@@ -3488,14 +3481,14 @@ describe('the heartbeat follows the wall clock', () => {
   it('counts a long gap in full, up to a six-hour limit', () => {
     const noCaps = cfg({ timeLimitMinutes: 10_000, halfTimeLimitMinutes: 10_000 });
     const now = T + 7 * 60 * 60 * 1000;
-    const s = gameReducer(anchored(live(noCaps)), at(now));
+    const s = play(anchored(live(noCaps)), at(now));
     expect(s.gameSeconds).toBe(6 * 60 * 60);
     expect(s.clockAnchorMs).toBe(now);
   });
 
   it('does nothing outside a game', () => {
     const s = createInitialState(cfg());
-    expect(gameReducer(s, at(T))).toBe(s);
+    expect(play(s, at(T))).toBe(s);
   });
 });
 
@@ -3517,7 +3510,7 @@ describe('editing the field and the teams mid-game', () => {
 
   it('renames, recolours and moves the field without touching the game', () => {
     const before = run(live(), { type: 'GOAL', team: 'A' });
-    const s = gameReducer(before, edit('  RAVENS ', 'FOXES'));
+    const s = play(before, edit('  RAVENS ', 'FOXES'));
 
     expect(s.config.fieldNumber).toBe('4');
     expect(s.config.teams).toEqual({
@@ -3532,28 +3525,28 @@ describe('editing the field and the teams mid-game', () => {
 
   it('is open after the final whistle, so names can be fixed before sharing the report', () => {
     let s = live(cfg({ targetScore: 1 }));
-    s = gameReducer(s, { type: 'GOAL', team: 'A' });
+    s = play(s, { type: 'GOAL', team: 'A' });
     expect(s.status).toBe('finished');
-    expect(gameReducer(s, edit('RAVENS', 'FOXES')).config.teams.A.name).toBe('RAVENS');
+    expect(play(s, edit('RAVENS', 'FOXES')).config.teams.A.name).toBe('RAVENS');
   });
 
   it('refuses an empty name or the same name twice, as the setup screen does', () => {
     const before = live();
     expect(canEditGameInfo(teams(' ', 'FOXES')).reason).toBe('teamNameRequired');
     expect(canEditGameInfo(teams('RAVENS', ' ravens ')).reason).toBe('duplicateTeamNames');
-    expect(gameReducer(before, edit('', 'FOXES'))).toBe(before);
-    expect(gameReducer(before, edit('RAVENS', 'RAVENS'))).toBe(before);
+    expect(play(before, edit('', 'FOXES'))).toBe(before);
+    expect(play(before, edit('RAVENS', 'RAVENS'))).toBe(before);
   });
 
   it('survives undoing a goal — a rename is not part of the snapshot', () => {
     let s = run(live(), { type: 'GOAL', team: 'A' });
-    s = gameReducer(s, edit('RAVENS', 'FOXES'));
-    s = gameReducer(s, { type: 'UNDO_GOAL', team: 'A' });
+    s = play(s, edit('RAVENS', 'FOXES'));
+    s = play(s, { type: 'UNDO_GOAL', team: 'A' });
     expect(s.config.teams.A.name).toBe('RAVENS');
   });
 
   it('loads a picked roster, keeping the outgoing players named on what they did', () => {
-    let s = gameReducer(live(), {
+    let s = play(live(), {
       type: 'ADD_PLAYER',
       team: 'A',
       id: 'a7',
@@ -3567,7 +3560,7 @@ describe('editing the field and the teams mid-game', () => {
       { type: 'SET_GOAL_PLAYERS', team: 'A', scorerId, assistId: null },
     );
 
-    s = gameReducer(
+    s = play(
       s,
       edit('RAVENS', 'Team 2', {
         load: { A: { players: [{ id: 'kim', number: '12', name: 'Kim' }], lines: [] } },
@@ -3594,10 +3587,10 @@ describe('editing the field and the teams mid-game', () => {
         B: [{ id: 'q1', number: '1', name: 'Uno' }],
       },
     });
-    let s = gameReducer(live(config), { type: 'SET_LINE', playerIds: ['p1'] });
+    let s = play(live(config), { type: 'SET_LINE', playerIds: ['p1'] });
     const saved = [{ id: 'l2', name: 'D1', playerKeys: ['2|two'] }];
 
-    s = gameReducer(
+    s = play(
       s,
       edit('RAVENS', 'FOXES', {
         load: { A: { players: [{ id: 'x', number: '2', name: 'Two' }], lines: saved } },
@@ -3617,8 +3610,8 @@ describe('editing the field and the teams mid-game', () => {
       lines: { ...defaultConfig.lines, enabled: true },
       players: { A: [{ id: 'p1', number: '1', name: 'One' }], B: [] },
     });
-    let s = gameReducer(live(config), { type: 'SET_LINE', playerIds: ['p1'] });
-    s = gameReducer(
+    let s = play(live(config), { type: 'SET_LINE', playerIds: ['p1'] });
+    s = play(
       s,
       edit('RAVENS', 'FOXES', {
         load: { B: { players: [{ id: 'y', number: '3', name: 'Tres' }], lines: [] } },

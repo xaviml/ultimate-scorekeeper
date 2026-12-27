@@ -62,7 +62,8 @@ function tapsOf(game: GameState, undone: (typeof UNDONE)[number]): Tap[] {
   /** A row written on the exact end of a second is the clock's own: nobody tapped it. */
   const byClock = (row: LogEntry) => (row.atMs - phase) % 1000 === 0;
 
-  // The app does not yet bring the clock up to date before each tap, so a tap could land
+  // These games come from a build that did not bring the clock up to date before each
+  // tap, so one could land
   // before the heartbeat due and be logged one second behind. Such a tap is moved back
   // into the second it was logged in, which is the one the scorekeeper was looking at.
   let paused = 0;
@@ -192,7 +193,7 @@ function tapsOf(game: GameState, undone: (typeof UNDONE)[number]): Tap[] {
   return taps;
 }
 
-/** Records every tap as an event, as the app will, and rebuilds the game from the list. */
+/** Records every tap as an event, as the app does, and rebuilds the game from the list. */
 function rebuild(game: GameState, undone: (typeof UNDONE)[number]): GameReplay {
   let recorded = emptyReplay(game.id);
   for (const { action, atMs } of tapsOf(game, undone)) {
@@ -214,8 +215,7 @@ describe('real games', () => {
 
       const tick: Action = { type: 'TICK', now: real.clockAnchorMs! };
       const state = gameReducer(rebuild(real, UNDONE[n - 1]).state, tick);
-      // A shared game leaves out the undo stack.
-      const rebuilt = JSON.parse(JSON.stringify({ ...state, history: undefined })) as GameState;
+      const rebuilt = JSON.parse(JSON.stringify(state)) as GameState;
 
       // The taps moved back to their second are the only difference, by under a second.
       rebuilt.log.forEach((row, i) =>

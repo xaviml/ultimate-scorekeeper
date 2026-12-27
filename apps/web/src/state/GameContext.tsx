@@ -1,33 +1,69 @@
-import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
-import { createInitialState, currentWhistle, gameReducer, lineTeam } from '@scorekeeper/core';
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import {
+  advanceClock,
+  createInitialState,
+  currentWhistle,
+  gameReducer,
+  lineTeam,
+  recordAction,
+  replayFrom,
+  uid,
+  type Action,
+  type GameReplay,
+} from '@scorekeeper/core';
 import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx } from './gameHooks';
 import { useAssistQueue } from '../hooks/useAssistQueue';
 import { whistle } from '../audio/whistle';
 import { loadSoundEnabled } from './uiPreferences';
-import { loadPersistedState, persistState } from './persistence';
+import { loadPersistedGame, persistGame } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
 import { saveTeam } from './rosterStorage';
 
+/** A game on one phone never changes hands, so its control number is always the first. */
+const CONTROL = 1;
+
+/** An action and what the reducer may not make up: when it was tapped, and an id for its event. */
+interface Tap {
+  action: Action;
+  atMs: number;
+  id: string;
+}
+
+/**
+ * The game in hand is its list of events, and `state` is what they add up to (see
+ * gameEvent.ts). Every action but these two goes into the list.
+ */
+function tapReducer(game: GameReplay, { action, atMs, id }: Tap): GameReplay {
+  switch (action.type) {
+    case 'TICK':
+      return advanceClock(game, action.now ?? atMs);
+    case 'BACK_TO_CONFIG':
+      return replayFrom(gameReducer(game.state, action));
+    default:
+      return recordAction(game, action, { atMs, id, control: CONTROL });
+  }
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
-  // Persisted to sessionStorage (per-tab, cleared when the tab closes) so a
-  // reload mid-game (or on the end-of-game report) always resumes exactly
-  // where the volunteer left off. Starting a new game (BACK_TO_CONFIG, from
-  // the report screen) overwrites this with fresh initial state.
-  const [state, dispatch] = useReducer(gameReducer, undefined, () => {
-    const persisted = loadPersistedState();
-    // BACK_TO_CONFIG (see the reducer) seeds the config screen with the just-
-    // finished game's config so it's quick to tweak before the next one — and
-    // that gets persisted like everything else. But a config-phase state loaded
-    // from storage (a reload, or the app opened fresh later) should never show
-    // that stale carry-over: reloading the config screen always resets to the
-    // default, so a volunteer can undo a setup mistake with a plain refresh.
-    if (persisted?.phase === 'config') return createInitialState();
-    return persisted ?? createInitialState();
-  });
+  // The events are persisted to sessionStorage (per-tab, cleared when the tab closes)
+  // so a reload mid-game (or on the end-of-game report) always resumes exactly where
+  // the volunteer left off: the game is rebuilt from them, and the heartbeat's first
+  // tick counts the time since. BACK_TO_CONFIG leaves an empty list, so reloading the
+  // setup screen starts from the defaults, which undoes a setup mistake.
+  const [game, tap] = useReducer(
+    tapReducer,
+    undefined,
+    () => loadPersistedGame() ?? replayFrom(createInitialState()),
+  );
+  const { state, events } = game;
+  const dispatch = useCallback(
+    (action: Action) => tap({ action, atMs: Date.now(), id: uid() }),
+    [],
+  );
 
   useEffect(() => {
-    persistState(state);
-  }, [state]);
+    persistGame(state.id, events);
+  }, [state.id, events]);
 
   // The archive of past games (localStorage, so it survives the app closing —
   // unlike the sessionStorage game above). A game is filed the moment it ends —
@@ -101,7 +137,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // after the volunteer is looking at it again.
   useEffect(() => {
     if (state.phase !== 'game') return;
-    const tick = () => dispatch({ type: 'TICK', now: Date.now() });
+    const tick = () => dispatch({ type: 'TICK' });
     const onVisible = () => {
       if (document.visibilityState === 'visible') tick();
     };
@@ -114,7 +150,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', tick);
     };
-  }, [state.phase]);
+  }, [state.phase, dispatch]);
 
   // Every whistle the app blows comes from one place — currentWhistle — so the audio
   // here and the hand-signal in SignalCard can never drift apart (each whistle is
@@ -165,14 +201,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!pendingRatio) return;
     const id = setTimeout(() => dispatch({ type: 'REVEAL_NEXT_RATIO' }), 3000);
     return () => clearTimeout(id);
-  }, [pendingRatio]);
+  }, [pendingRatio, dispatch]);
 
   // What the assistance bar and the signal card are showing. It lives here, with the
   // other timer-driven behaviour, because it *is* a timer: messages take the screen in
   // turn rather than overwriting each other. See useAssistQueue.
   const assist = useAssistQueue(state);
 
-  const current = useMemo(() => ({ state, dispatch }), [state]);
+  const current = useMemo(() => ({ state, dispatch }), [state, dispatch]);
 
   return (
     <CurrentGameCtx.Provider value={current}>

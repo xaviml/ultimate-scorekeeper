@@ -101,18 +101,22 @@ The game an event belongs to is not in the event: it is the list the event is in
 - **Which actions are events.** All of them except `TICK`, which the timestamps make redundant, and `BACK_TO_CONFIG`, which leaves the game for a new one instead of changing it.
 - **Corrections name their target.** Undoing a goal, a turnover or a pass, saying who scored, and editing or deleting a row of the log carry the id of the event they correct, never its position in the log. If the target no longer stands, the correction does nothing.
 - **An event says everything the rebuild needs.** The reducer invents nothing: ids of players added during the game and the instant of a scheduled kickoff travel in the event. Times are stored as instants and turned into text only when they are shown, so a phone in another time zone rebuilds the same game.
-- **Rebuilding a game.** Before each event the clock is brought up to the event's `atMs`, which replays the seconds in between, and then the action is applied. The device that scores has to do the same before each action; then every device gets an identical game, down to the second.
+- **Rebuilding a game.** Before each event the clock is brought up to the event's `atMs`, which replays the seconds in between, and then the action is applied. The device that scores does the same before each action, so every device gets an identical game, down to the second.
+- **Undoing a goal.** The rebuild keeps, in memory, the game each goal was scored in, and an undo goes back to it for what the goal changed. It is worked out from the events, never stored.
 - **What stops a rebuild.** A gap in the order, or an event written by a newer version of the app. Both are errors, never a guess.
 
 `gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
 
-`realGames.test.ts` does the same with five tournament games that were shared from the app. A shared game carries its state but not the taps, so the taps are recovered from the log, mis-taps undone during the game included. Each game is rebuilt identical to what was shared: score, clocks, caps, possession times and log. Those games also show why the clock has to be brought up to date before each action: about three in ten rows had been logged one second behind the device's clock. Roster changes and log corrections made during a game do not appear in them, so only the simulated games cover those.
+`realGames.test.ts` does the same with five tournament games that were shared from the app. A shared game carries its state but not the taps, so the taps are recovered from the log, mis-taps undone during the game included. Each game is rebuilt identical to what was shared: score, clocks, caps, possession times and log. Those games also show why the clock is brought up to date before each action: in the version that scored them, about three in ten rows had been logged one second behind the device's clock. Roster changes and log corrections made during a game do not appear in them, so only the simulated games cover those.
 
 Two limits come from trusting the device's clock. If it is changed in the middle of a game, the time between the last event and the change can be lost in the rebuild. And a rebuild counts at most six hours between two events, the limit the app already has for a wrong clock.
 
+### In the app today
+
+The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
+
 ### Still to do in phase 1
 
-- **Use it.** The app still keeps the game as state and does not record events yet. When it does, it has to bring the clock up to date before each action, as above.
 - **Compatibility.** Match history on the phone and `#/s/<id>` links store the full game state. They must still open.
 
 ## Game control

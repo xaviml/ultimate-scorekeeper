@@ -11,11 +11,12 @@ import {
   logEditKind,
 } from '@scorekeeper/core';
 import { formatTimeWithSeconds } from '../state/dateFormat';
-import type { Action, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
+import type { ReducerAction, GameConfig, GameState, LogEntry } from '@scorekeeper/core';
+import { storeGame, storedGame } from './gameStorage';
 
 const cfg = (patch: Partial<GameConfig> = {}): GameConfig => ({ ...defaultConfig, ...patch });
 
-function run(state: GameState, ...actions: Action[]): GameState {
+function run(state: GameState, ...actions: ReducerAction[]): GameState {
   return actions.reduce(gameReducer, state);
 }
 
@@ -48,7 +49,7 @@ const find = (s: GameState, type: LogEntry['type']): LogEntry =>
   s.log.find((e) => e.type === type) as LogEntry;
 
 function mount(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -144,11 +145,12 @@ describe('editing an entry', () => {
     // A note between the goal and the undo pushes UNDO_GOAL onto its visible
     // correction path, so the goal row stays while its point is dropped — the n-th
     // goal row is then no longer the n-th point.
+    const before = live();
     let s = run(
-      live(),
+      before,
       { type: 'GOAL', team: 'A' },
       { type: 'NOTE', text: 'wind' },
-      { type: 'UNDO_GOAL', team: 'A' },
+      { type: 'UNDO_GOAL', team: 'A', before },
       { type: 'PULL_THROWN' },
       { type: 'GOAL', team: 'B' },
     );
@@ -440,9 +442,7 @@ describe('the log dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '#7 Alex' }));
     fireEvent.click(screen.getByRole('button', { name: '#9 Sam' }));
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(find(stored, 'goal')).toMatchObject({ scorerId: 'a2', assistId: 'a1' });
   });
 
@@ -458,9 +458,7 @@ describe('the log dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Callahan' }));
     fireEvent.click(screen.getByRole('button', { name: '#7 Alex' }));
 
-    const stored = JSON.parse(
-      sessionStorage.getItem('ultimate-scorekeeper:game-state')!,
-    ) as GameState;
+    const stored = storedGame();
     expect(find(stored, 'goal')).toMatchObject({ scorerId: 'a1', callahan: true });
     expect(find(stored, 'goal').assistId).toBeUndefined();
   });

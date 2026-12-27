@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadPersistedState } from '../state/persistence';
+import { loadPersistedGame } from '../state/persistence';
 import { createInitialState, defaultConfig } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 
@@ -35,7 +35,7 @@ describe('restoring a game stored by an older build', () => {
   it('reads the old trackPlayers boolean back as the closest stats mode', () => {
     storeWithLegacyConfig({ trackPlayers: true });
 
-    const config = loadPersistedState()!.config;
+    const config = loadPersistedGame()!.state.config;
     // Player-level detail for both teams is what that checkbox meant.
     expect(config.statsMode).toBe('players');
     expect(config.trackedTeam).toBeNull();
@@ -44,7 +44,7 @@ describe('restoring a game stored by an older build', () => {
   it('reads it back as no tracking at all when it was off', () => {
     storeWithLegacyConfig({ trackPlayers: false });
 
-    expect(loadPersistedState()!.config.statsMode).toBe('none');
+    expect(loadPersistedGame()!.state.config.statsMode).toBe('none');
   });
 
   // The four-value statsMode the detail/features split replaced. Every one of them
@@ -53,7 +53,7 @@ describe('restoring a game stored by an older build', () => {
   it("reads the legacy 'game' mode back as team-level detail, still recording turnovers", () => {
     storeWithLegacyConfig({ statsMode: 'game' });
 
-    const config = loadPersistedState()!.config;
+    const config = loadPersistedGame()!.state.config;
     expect(config.statsMode).toBe('teams');
     expect(config.trackedTeam).toBeNull();
     expect(config.trackTurnovers).toBe(true);
@@ -62,7 +62,7 @@ describe('restoring a game stored by an older build', () => {
   it("reads the legacy 'team' mode back as player detail narrowed to that team", () => {
     storeWithLegacyConfig({ statsMode: 'team', trackedTeam: 'B' });
 
-    const config = loadPersistedState()!.config;
+    const config = loadPersistedGame()!.state.config;
     expect(config.statsMode).toBe('players');
     expect(config.trackedTeam).toBe('B');
     expect(config.trackTurnovers).toBe(true);
@@ -72,7 +72,7 @@ describe('restoring a game stored by an older build', () => {
   it("reads the legacy 'player' mode back as player detail across both teams", () => {
     storeWithLegacyConfig({ statsMode: 'player' });
 
-    const config = loadPersistedState()!.config;
+    const config = loadPersistedGame()!.state.config;
     expect(config.statsMode).toBe('players');
     expect(config.trackedTeam).toBeNull();
     expect(config.trackTurnovers).toBe(true);
@@ -84,7 +84,7 @@ describe('restoring a game stored by an older build', () => {
   it('keeps recording turnovers for a game stored before the flag existed', () => {
     storeAsOlderBuild(playerModeGame(), ['trackTurnovers']);
 
-    expect(loadPersistedState()!.config.trackTurnovers).toBe(true);
+    expect(loadPersistedGame()!.state.config.trackTurnovers).toBe(true);
   });
 
   it('leaves the turnover flag as stored once the game carries one', () => {
@@ -92,7 +92,7 @@ describe('restoring a game stored by an older build', () => {
     state.config.trackTurnovers = false;
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-    expect(loadPersistedState()!.config.trackTurnovers).toBe(false);
+    expect(loadPersistedGame()!.state.config.trackTurnovers).toBe(false);
   });
 
   it('keeps asking who turned it over, the only thing that game has ever done', () => {
@@ -100,14 +100,14 @@ describe('restoring a game stored by an older build', () => {
 
     // The new default is off, but applying it here would change what a game
     // already in progress does halfway through it.
-    expect(loadPersistedState()!.config.trackTurnoverPlayers).toBe(true);
+    expect(loadPersistedGame()!.state.config.trackTurnoverPlayers).toBe(true);
   });
 
   it('leaves the setting as stored once the game carries one', () => {
     const state = playerModeGame();
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-    expect(loadPersistedState()!.config.trackTurnoverPlayers).toBe(false);
+    expect(loadPersistedGame()!.state.config.trackTurnoverPlayers).toBe(false);
   });
 
   // Unlike trackTurnoverPlayers above, this one needs no migration branch: no
@@ -122,7 +122,7 @@ describe('restoring a game stored by an older build', () => {
     delete raw.passesCompleted;
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
 
-    const state = loadPersistedState()!;
+    const state = loadPersistedGame()!.state;
     expect(state.config.trackPasses).toBe(false);
     // These default through the same layering, so nothing downstream reads an
     // undefined — an empty run list is a point with no possessions recorded, which
@@ -133,11 +133,11 @@ describe('restoring a game stored by an older build', () => {
 });
 
 describe('restoring a game stored before line tracking existed', () => {
-  // A new top-level config key needs no migration code: loadPersistedState spreads
+  // A new top-level config key needs no migration code: reviveGameState spreads
   // defaultConfig underneath the stored config, so the default fills the gap.
   it('defaults the line settings rather than crashing on their absence', () => {
     storeAsOlderBuild(playerModeGame(), ['lines']);
-    const config = loadPersistedState()!.config;
+    const config = loadPersistedGame()!.state.config;
     expect(config.lines).toEqual(defaultConfig.lines);
     expect(config.lines.enabled).toBe(false);
   });
@@ -148,7 +148,7 @@ describe('restoring a game stored before line tracking existed', () => {
     for (const key of ['line', 'pointLine', 'nextLine', 'lineName']) delete raw[key];
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
 
-    const restored = loadPersistedState()!;
+    const restored = loadPersistedGame()!.state;
     expect(restored.line).toEqual([]);
     expect(restored.pointLine).toEqual([]);
     expect(restored.nextLine).toBeNull();

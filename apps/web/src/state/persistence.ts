@@ -1,11 +1,26 @@
-import { createInitialState, withTeamNameCase } from '@scorekeeper/core';
-import type { GameConfig, GameState } from '@scorekeeper/core';
+import {
+  applyEvent,
+  createInitialState,
+  emptyReplay,
+  replayFrom,
+  withTeamNameCase,
+} from '@scorekeeper/core';
+import type { GameConfig, GameEvent, GameReplay, GameState } from '@scorekeeper/core';
 
-const STORAGE_KEY = 'ultimate-scorekeeper:game-state';
+const STORAGE_KEY = 'ultimate-scorekeeper:game-events';
+/** Where older builds kept the game, as state. Read, never written. */
+const LEGACY_KEY = 'ultimate-scorekeeper:game-state';
 
-export function persistState(state: GameState): void {
+/** The game in progress as it is stored: what happened, and nothing worked out from it. */
+interface StoredGame {
+  id: string;
+  events: readonly GameEvent[];
+}
+
+export function persistGame(id: string, events: readonly GameEvent[]): void {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const game: StoredGame = { id, events };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(game));
   } catch {
     /* storage unavailable (private mode, quota, ...) — game still works in-memory */
   }
@@ -92,20 +107,50 @@ function migrateStoredConfig(stored: StoredConfig): Partial<GameConfig> {
  */
 export function reviveGameState(stored: GameState): GameState {
   const fresh = createInitialState();
-  return {
+  const game: LegacyGame = {
     ...fresh,
     ...stored,
     // A game stored before team names were cased comes back cased, so a reload
     // or an archived report reads the same as a game started today.
     config: withTeamNameCase({ ...fresh.config, ...migrateStoredConfig(stored.config) }),
   };
+  // The undo stack of a game stored before games were events: nothing reads it here.
+  delete game.history;
+  return game;
 }
 
-export function loadPersistedState(): GameState | null {
+/** The undo stack games were stored with: some of the state's fields, as they were before each goal. */
+type LegacyGame = GameState & { history?: Partial<GameState>[] };
+
+/**
+ * TECH DEBT: the game a tab was in when it was last loaded by a build that stored the
+ * state. Safe to drop once no tab can still be open from before games were events,
+ * except that the tests put the app in the middle of a game through it (`storeGame`).
+ */
+function loadLegacyGame(): GameReplay | null {
+  const raw = sessionStorage.getItem(LEGACY_KEY);
+  if (!raw) return null;
+  const stored = JSON.parse(raw) as LegacyGame;
+  const state = reviveGameState(stored);
+  return replayFrom(
+    state,
+    stored.history?.map((before) => ({ ...state, ...before })),
+  );
+}
+
+/**
+ * The game this tab was in, rebuilt from its events, or null when it was in none. The
+ * setup screen counts as none: a reload there always starts from the defaults.
+ */
+export function loadPersistedGame(): GameReplay | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return reviveGameState(JSON.parse(raw) as GameState);
+    const stored = raw ? (JSON.parse(raw) as StoredGame) : null;
+    const legacy = loadLegacyGame();
+    // The older game stays stored under the ones played since, which have other ids.
+    const start = stored && stored.id !== legacy?.state.id ? emptyReplay(stored.id) : legacy;
+    const game = stored && start ? stored.events.reduce(applyEvent, start) : start;
+    return game?.state.phase === 'config' ? null : game;
   } catch {
     return null;
   }

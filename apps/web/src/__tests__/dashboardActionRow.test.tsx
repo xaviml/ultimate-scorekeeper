@@ -7,6 +7,7 @@ import type { GameState } from '@scorekeeper/core';
 import App from '../App';
 import GameScreen from '../components/GameScreen';
 import { hold, tap } from './gestures';
+import { storeGame, storedGame } from './gameStorage';
 
 /**
  * The dashboard after Record event was broken up: the action row holds Log,
@@ -35,7 +36,7 @@ function liveGame(overrides: Partial<GameState> = {}): GameState {
 }
 
 function mount(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -49,7 +50,7 @@ beforeEach(() => sessionStorage.clear());
 
 /** The whole app, for anything that moves between pages (each page has an address). */
 function mountApp(state: GameState) {
-  sessionStorage.setItem('ultimate-scorekeeper:game-state', JSON.stringify(state));
+  storeGame(state);
   return render(
     <I18nProvider>
       <GameProvider>
@@ -165,7 +166,7 @@ describe('the action row', () => {
     tap(screen.getByLabelText('Turnover — hold to undo'));
 
     expect(screen.queryByText('Turnover')).toBeNull(); // TurnoverDialog never opened
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.log.some((e: { type: string }) => e.type === 'turnover')).toBe(true);
   });
 
@@ -179,7 +180,7 @@ describe('the action row', () => {
     tap(screen.getByLabelText('Turnover — hold to undo'));
 
     expect(screen.queryByText('Turnover')).toBeNull(); // TurnoverDialog never opened
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.log.some((e: { type: string }) => e.type === 'turnover')).toBe(true);
   });
 
@@ -189,7 +190,7 @@ describe('the action row', () => {
     tap(screen.getByLabelText('Turnover — hold to undo'));
 
     expect(screen.getByText('Turnover')).toBeInTheDocument();
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     // Nothing is logged until the dialog is saved — the players are part of the entry.
     expect(stored.log.some((e: { type: string }) => e.type === 'turnover')).toBe(false);
   });
@@ -501,7 +502,7 @@ describe('the pass button', () => {
     mount(passing());
     tap(passButton());
 
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.passRuns).toEqual([{ team: 'B', passes: 1 }]);
     expect(stored.log).toEqual([]);
   });
@@ -512,7 +513,7 @@ describe('the pass button', () => {
       mount(passing({ passRuns: [{ team: 'B', passes: 2 }] }));
       hold(passButton());
 
-      const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+      const stored = storedGame();
       expect(stored.passRuns).toEqual([{ team: 'B', passes: 1 }]);
     } finally {
       vi.useRealTimers();
@@ -601,7 +602,7 @@ describe('the pass button', () => {
     fireEvent.click(pass);
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
     // Nothing was counted on the way.
-    const stored = JSON.parse(sessionStorage.getItem('ultimate-scorekeeper:game-state')!);
+    const stored = storedGame();
     expect(stored.passRuns).toEqual([]);
   });
 
