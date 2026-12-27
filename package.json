@@ -4,14 +4,17 @@
   "type": "module",
   "description": "A guided assistant for Ultimate Frisbee scorekeepers",
   "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
-    "dev": "pnpm --filter web dev",
-    "build": "pnpm --filter @scorekeeper/core typecheck && pnpm --filter web build",
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r typecheck && pnpm --filter web build",
     "preview": "pnpm --filter web preview",
     "test": "pnpm -r test",
     "test:watch": "pnpm -r --parallel test:watch",
-    "lint": "eslint apps/web/src packages/core/src --ext .ts,.tsx",
-    "format": "prettier --write \"{apps/web,packages/core}/src/**/*.{ts,tsx,css}\"",
+    "lint": "eslint \"{apps,packages}/*/src/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"{apps,packages}/*/src/**/*.{ts,tsx,css}\"",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. Only the workspace with `apps/web` and `packages/core` exists so far: today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that only answers `/health` and is not deployed yet. Today the app is a static PWA on GitHub Pages, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.

@@ -16,17 +16,17 @@ Works on any device with a browser, installs to the home screen, and keeps worki
 
 ## Development
 
-Needs Node.js 20 or later and [pnpm](https://pnpm.io/installation).
+Needs Node.js 26 or later and [pnpm](https://pnpm.io/installation).
 
 ```bash
 pnpm install
-pnpm dev      # dev server on http://localhost:5173
+pnpm dev      # app on http://localhost:5173, server on http://localhost:3000
 pnpm test
 pnpm lint
 pnpm build    # production build in apps/web/dist/
 ```
 
-The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web), the game rules and the report calculation in [`packages/core`](packages/core), and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
+The repository is a pnpm workspace: the app lives in [`apps/web`](apps/web), the game rules and the report calculation in [`packages/core`](packages/core), the tournament mode server in [`apps/server`](apps/server), the API types and validation it shares with the app in [`packages/contracts`](packages/contracts), and the server that stores shared reports in [`worker`](worker). Run the commands above from the root.
 
 In VS Code, open the root as a single folder: `.vscode/` holds the shared settings and recommends the extensions to install.
 
