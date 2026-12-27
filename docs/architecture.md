@@ -106,12 +106,13 @@ The game an event belongs to is not in the event: it is the list the event is in
 
 `gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
 
+`realGames.test.ts` does the same with five tournament games that were shared from the app. A shared game carries its state but not the taps, so the taps are recovered from the log, mis-taps undone during the game included. Each game is rebuilt identical to what was shared: score, clocks, caps, possession times and log. Those games also show why the clock has to be brought up to date before each action: about three in ten rows had been logged one second behind the device's clock. Roster changes and log corrections made during a game do not appear in them, so only the simulated games cover those.
+
 Two limits come from trusting the device's clock. If it is changed in the middle of a game, the time between the last event and the change can be lost in the rebuild. And a rebuild counts at most six hours between two events, the limit the app already has for a wrong clock.
 
 ### Still to do in phase 1
 
 - **Use it.** The app still keeps the game as state and does not record events yet. When it does, it has to bring the clock up to date before each action, as above.
-- **Try it on real games.** The format is proven against simulated games only. Real ones, scored with and without a connection and with roster changes, can be captured once the app records events.
 - **Compatibility.** Match history on the phone and `#/s/<id>` links store the full game state. They must still open.
 
 ## Game control
