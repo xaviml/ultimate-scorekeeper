@@ -8,8 +8,15 @@ import {
   ratioForPoint,
   timeoutsConfigured,
 } from '@scorekeeper/core';
-import type { Division, EndCapRule, GameConfig, Gender, LogEntry, TeamId } from '@scorekeeper/core';
-import { formatTimeWithSeconds } from '../state/dateFormat';
+import type {
+  Division,
+  EndCapRule,
+  GameConfig,
+  GameState,
+  Gender,
+  TeamId,
+} from '@scorekeeper/core';
+import { formatInGameZone, formatTimeWithSeconds } from '../state/dateFormat';
 import { useGameInfoDraft } from '../hooks/useGameInfoDraft';
 import { GameInfoFields, GameInfoSaveBar } from './GameInfoEditor';
 import { Modal } from './Modal';
@@ -52,7 +59,7 @@ export function GameSetupDialog({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   const cfg = state.config;
   const teamName = (id: TeamId) => cfg.teams[id].name;
-  const kickoff = startedAt(state.log);
+  const kickoff = startedAt(state, t);
   const timeouts = timeoutsConfigured(cfg.timeouts);
   const info = useGameInfoDraft();
   // Units on the value, the way the setup screen's folded summaries write them
@@ -285,9 +292,9 @@ function breakDuration(totalSeconds: number, unitSec: string): string {
 }
 
 /** The wall-clock time play actually began, from the log's own gameStart entry. */
-function startedAt(log: LogEntry[]): string | undefined {
+function startedAt({ log, timeZone }: GameState, t: TFunc): string | undefined {
   const start = log.find((e) => e.type === 'gameStart');
-  return start && formatTimeWithSeconds(start.atMs);
+  return start && formatInGameZone(formatTimeWithSeconds, start.atMs, timeZone, t);
 }
 
 /**

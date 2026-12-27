@@ -639,6 +639,7 @@ export const es: typeof en = {
   reportStarted: 'Inicio: {time}',
   reportFinished: 'Fin: {time}',
   reportDuration: 'Duración: {duration}',
+  timeInPlace: '{time}, hora de {place}',
   finalScore: 'Marcador final',
   statHolds: 'Holds',
   statClean: 'Limpios',

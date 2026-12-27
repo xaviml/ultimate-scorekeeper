@@ -1,35 +1,76 @@
 /**
- * Every date the app shows, in the phone's local time.
+ * Every date the app shows. A game's times are in the zone it was played in, which is
+ * nearly always the reader's own; `formatInGameZone` says so when it is not.
  *
  * The report's start time and the shared message are plain digits — day first, the
  * year, the 24-hour clock ("22/11/2026 10:00") — the same in every language, because
  * a shared report is read by whoever it is forwarded to, in any language.
  *
  * Match history's day headings are words, in the app's language (`formatDayHeading`).
+ *
+ * Every format takes an IANA time zone, and without one uses the phone's.
  */
-import type { Lang } from '../i18n/useT';
+import type { Lang, TFunc } from '../i18n/useT';
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const digits = (options: Intl.DateTimeFormatOptions) => (atMs: number, timeZone?: string) =>
+  new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(atMs);
 
 /** "22/11/2026". */
-export function formatDate(atMs: number): string {
-  const d = new Date(atMs);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
+export const formatDate = digits({ day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /** "10:00", on the 24-hour clock in every language — a tournament schedule is written that way. */
-export function formatTime(atMs: number): string {
-  const d = new Date(atMs);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+export const formatTime = digits({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** "10:00:42", for the start and finish times, which are read next to a duration in seconds. */
-export function formatTimeWithSeconds(atMs: number): string {
-  return `${formatTime(atMs)}:${pad(new Date(atMs).getSeconds())}`;
-}
+export const formatTimeWithSeconds = digits({
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
 
 /** "22/11/2026 10:00". */
-export const formatDateTime = (atMs: number) => `${formatDate(atMs)} ${formatTime(atMs)}`;
+export const formatDateTime = (atMs: number, timeZone?: string) =>
+  `${formatDate(atMs, timeZone)} ${formatTime(atMs, timeZone)}`;
+
+/**
+ * The zone a game's times have to be shown in, or undefined when the reader's own says
+ * the same. It is the clocks that are compared and not the names, so Madrid and Paris
+ * are the same zone here. Undefined too for a game that did not keep its zone, and for
+ * one this browser does not know: a shared game is input anyone could have written.
+ */
+export function awayZone(atMs: number, gameZone: string | undefined): string | undefined {
+  try {
+    return formatDateTime(atMs, gameZone) === formatDateTime(atMs) ? undefined : gameZone;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A moment of a game on the clock of where it was played. Read from somewhere with
+ * another time it names the place: "09:00, Sydney time".
+ */
+export function formatInGameZone(
+  format: (atMs: number, timeZone?: string) => string,
+  atMs: number,
+  gameZone: string | undefined,
+  t: TFunc,
+): string {
+  const zone = awayZone(atMs, gameZone);
+  const time = format(atMs, zone);
+  return zone ? t('timeInPlace', { time, place: placeName(zone) }) : time;
+}
+
+/**
+ * "America/Argentina/Buenos_Aires" → "Buenos Aires". A fixed offset has no place, and its
+ * id has the sign the wrong way round ("Etc/GMT+5" is GMT-5), so Intl names that one.
+ */
+function placeName(zone: string): string {
+  if (!zone.startsWith('Etc/')) return zone.split('/').pop()!.replace(/_/g, ' ');
+  const name = new Intl.DateTimeFormat('en-GB', { timeZone: zone, timeZoneName: 'short' });
+  return name.formatToParts(0).find((p) => p.type === 'timeZoneName')!.value;
+}
 
 const LOCALES: Record<Lang, string> = { en: 'en-GB', es: 'es-ES', ca: 'ca-ES' };
 
@@ -40,7 +81,7 @@ const LOCALES: Record<Lang, string> = { en: 'en-GB', es: 'es-ES', ca: 'ca-ES' };
  * which made the heading too long for a phone: "martes, 18 agosto 2026". Built from
  * the standalone names, so Catalan gets "agost" rather than "d’agost".
  */
-export function formatDayHeading(atMs: number, lang: Lang): string {
+export function formatDayHeading(atMs: number, lang: Lang, timeZone?: string): string {
   const locale = LOCALES[lang];
   if (lang === 'en') {
     return new Intl.DateTimeFormat(locale, {
@@ -48,10 +89,11 @@ export function formatDayHeading(atMs: number, lang: Lang): string {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
+      timeZone,
     }).format(atMs);
   }
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, options).format(atMs);
-  const d = new Date(atMs);
-  return `${part({ weekday: 'long' })}, ${d.getDate()} ${part({ month: 'long' })} ${d.getFullYear()}`;
+    new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(atMs);
+  const [day, , year] = formatDate(atMs, timeZone).split('/').map(Number);
+  return `${part({ weekday: 'long' })}, ${day} ${part({ month: 'long' })} ${year}`;
 }

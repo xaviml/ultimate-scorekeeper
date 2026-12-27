@@ -1,3 +1,4 @@
+import { awayZone, formatDate } from './dateFormat';
 import { reviveGameState } from './persistence';
 import type { GameState } from '@scorekeeper/core';
 
@@ -127,18 +128,12 @@ function sortNewestFirst(games: GameState[]): GameState[] {
   return [...games].sort((a, b) => gameStartedAtMs(b) - gameStartedAtMs(a));
 }
 
-/** Local calendar day of a timestamp, as the key the list groups on. */
-export function dateKey(atMs: number): string {
-  const d = new Date(atMs);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 export interface GameHistoryGroup {
-  /** Local calendar day, `YYYY-MM-DD` — the subtitle's key, not what is displayed. */
+  /** Calendar day where the games were played, `YYYY-MM-DD` — not what is displayed. */
   key: string;
-  /** The first game of that day, so the heading can be formatted in the user's locale. */
+  /** The first game of that day and its zone, so the heading can be formatted in the user's language. */
   atMs: number;
+  timeZone: string | undefined;
   games: GameState[];
 }
 
@@ -147,15 +142,20 @@ export interface GameHistoryGroup {
  * and games newest first inside each. Grouping is done here rather than in the
  * component so the "which day is this game on" rule lives next to the sort that
  * assumes it.
+ *
+ * The day is the one where the game was played, like the time in its row. Games from
+ * distant zones can therefore alternate between two days, so a day is looked up rather
+ * than expected to be the last one, and the days are sorted at the end.
  */
 export function groupGamesByDate(games: GameState[]): GameHistoryGroup[] {
-  const groups: GameHistoryGroup[] = [];
+  const groups = new Map<string, GameHistoryGroup>();
   for (const game of games) {
     const atMs = gameStartedAtMs(game);
-    const key = dateKey(atMs);
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) last.games.push(game);
-    else groups.push({ key, atMs, games: [game] });
+    const timeZone = awayZone(atMs, game.timeZone);
+    const key = formatDate(atMs, timeZone).split('/').reverse().join('-');
+    const group = groups.get(key);
+    if (group) group.games.push(game);
+    else groups.set(key, { key, atMs, timeZone, games: [game] });
   }
-  return groups;
+  return [...groups.values()].sort((a, b) => b.key.localeCompare(a.key));
 }

@@ -717,6 +717,12 @@ export interface GameState {
   clockAnchorMs: number | null;
   /** Epoch ms of the scheduled kickoff, while status is 'awaitingStart'; null otherwise. */
   startingAtMs: number | null;
+  /**
+   * IANA time zone of the phone that started the game ("Australia/Sydney"), so the
+   * report can say when it was played as the tournament schedule does. Only read when
+   * a time is shown; no rule depends on it. Absent for games from before it was kept.
+   */
+  timeZone?: string;
   pointStartSeconds: number | null; // gameSeconds when the current pull was thrown
   secondary: {
     /**
@@ -809,9 +815,9 @@ export type Action =
   /**
    * `startingAtMs` is the scheduled kickoff, absent when there is none. The caller
    * works it out from `config.startingTime`, because an "HH:MM" only means an instant
-   * on the phone it was typed on.
+   * on the phone it was typed on. `timeZone` is that phone's, for `GameState.timeZone`.
    */
-  | { type: 'START_GAME'; config: GameConfig; startingAtMs?: number }
+  | { type: 'START_GAME'; config: GameConfig; startingAtMs?: number; timeZone?: string }
   /** Manual "Start game" tap: opens the pull from 'notStarted', or early from 'awaitingStart' before the scheduled kickoff arrives. */
   | { type: 'BEGIN_PLAY' }
   | { type: 'PULL_THROWN' }

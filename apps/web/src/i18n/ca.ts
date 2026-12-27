@@ -635,6 +635,7 @@ export const ca: typeof en = {
   reportStarted: 'Inici: {time}',
   reportFinished: 'Fi: {time}',
   reportDuration: 'Durada: {duration}',
+  timeInPlace: '{time}, hora a {place}',
   finalScore: 'Marcador final',
   statHolds: 'Holds',
   statClean: 'Nets',

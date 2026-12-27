@@ -278,7 +278,12 @@ describe('replaying random games', () => {
 
     const scheduled = r.chance(0.3);
     const config = randomConfig(r);
-    act({ type: 'START_GAME', config, startingAtMs: scheduled ? nowMs + 90_000 : undefined });
+    act({
+      type: 'START_GAME',
+      config,
+      startingAtMs: scheduled ? nowMs + 90_000 : undefined,
+      timeZone: 'Australia/Sydney',
+    });
     if (scheduled) wait(r.pick([30_000, 100_000]));
     for (let i = 0; i < 350 && live.status !== 'finished'; i++) {
       act(r.chance(0.35) ? meddle(r, live, mint) : play(r, live));
