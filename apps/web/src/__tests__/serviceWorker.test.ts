@@ -147,28 +147,17 @@ describe('the whistles', () => {
     return { listeners, add, addAll, file, get };
   }
 
-  it('are stored when the worker installs, with a fresh copy of the page', async () => {
-    const { listeners, add, addAll } = start();
+  // Left to the first time each is used, a file not used yet would be missing offline.
+  it('are stored when the worker installs, with a fresh page and the rest of the build', async () => {
+    const files = ['assets/index-abc.js', 'signals/goal.png', 'whistle1.mp3'];
+    const { listeners, add, addAll } = start(
+      source.replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`),
+    );
     let installed: Promise<unknown> = Promise.resolve();
     listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
     await installed;
     expect(add).toHaveBeenCalledWith({ url: './', cache: 'reload' });
-    expect(addAll.mock.calls[0][0]).toEqual(
-      expect.arrayContaining(['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3']),
-    );
-  });
-
-  // The first visit fetches them before the worker is in charge, so nothing else
-  // would store them, and the stored page without them is a blank screen.
-  it("are stored along with the build's scripts and styles", async () => {
-    const assets = ['assets/index-abc.js', 'assets/index-def.css'];
-    const { listeners, addAll } = start(
-      source.replace('const ASSETS = [];', `const ASSETS = ${JSON.stringify(assets)};`),
-    );
-    let installed: Promise<unknown> = Promise.resolve();
-    listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
-    await installed;
-    expect(addAll.mock.calls[0][0]).toEqual(expect.arrayContaining(assets));
+    expect(addAll).toHaveBeenCalledWith(files);
   });
 
   it.each([

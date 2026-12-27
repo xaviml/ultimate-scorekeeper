@@ -20,7 +20,7 @@ applyTheme();
 watchSystemTheme();
 
 // The Teams page's YAML view is a chunk of its own; fetching it once the app is idle
-// is what puts it in the service worker's cache before anyone needs it offline.
+// is what lets the view open without a wait.
 prefetchTeamsYaml();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

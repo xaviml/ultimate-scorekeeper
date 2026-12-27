@@ -5,8 +5,8 @@
 //   stale app shell forever. It is the same string the About dialog shows
 //   (scripts/version.mjs), so the cache name in devtools names the build a bug
 //   report quotes.
-// - The names of the built scripts and styles, which carry a hash, so the worker
-//   can store them on install.
+// - The names of all its files, so the worker can store them on install and the
+//   app has them offline: scripts, styles, images and sounds.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { appVersion } from './version.mjs';
 
@@ -28,9 +28,12 @@ function stamp(contents, placeholder, value) {
   return contents.replace(placeholder, () => value);
 }
 
-const assets = readdirSync(new URL('assets/', dist)).map((name) => `assets/${name}`);
+// The page is stored on its own (SHELL in sw.js), and the worker never stores itself.
+const files = readdirSync(dist, { recursive: true }).filter(
+  (name) => /\.\w+$/.test(name) && name !== 'index.html' && name !== 'sw.js',
+);
 
 let contents = readFileSync(swPath, 'utf8');
 contents = stamp(contents, '__CACHE_VERSION__', appVersion);
-contents = stamp(contents, 'const ASSETS = [];', `const ASSETS = ${JSON.stringify(assets)};`);
+contents = stamp(contents, 'const FILES = [];', `const FILES = ${JSON.stringify(files)};`);
 writeFileSync(swPath, contents);

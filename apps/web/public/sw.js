@@ -1,5 +1,5 @@
-// Minimal app-shell service worker. What the app needs to open is stored on
-// install, and the other static files the first time they are fetched;
+// Minimal app-shell service worker. The whole build is stored on install, and
+// other sites' files (the fonts) the first time they are fetched;
 // game state is intentionally NEVER persisted (in-memory only, per spec).
 //
 // The version placeholder below is stamped in by scripts/stamp-sw-version.mjs
@@ -12,28 +12,22 @@
 // say) would silently eat the stamp and leave the cache name constant.
 const CACHE = 'scorekeeper-__CACHE_VERSION__';
 
-// The whistles are stored up front, not on first use like everything else: a
-// browser asks for audio in byte ranges, and the partial response (206) that
-// comes back is one the cache refuses to store.
-const WHISTLES = ['whistle1.mp3', 'whistle2.mp3', 'whistle3.mp3'];
-
 // The one HTML file, which is every page of the app. It names assets that change
 // with every build, so it is taken past the browser's own cache: an old copy
 // would point at files this build does not have.
 const SHELL = './';
 
-// The build's scripts and styles, filled in by scripts/stamp-sw-version.mjs. The
-// first visit fetches them before this worker is in charge, so the fetch rule
-// below never sees them, and the stored page without them is a blank screen. They
-// are stored together with the page: if any is missing, the install fails and the
-// browser tries again on a later visit.
-const ASSETS = [];
+// Every other file of the build, filled in by scripts/stamp-sw-version.mjs. Left to
+// the fetch rule below, a file would only be there offline if it had been used
+// before: a hand signal not shown yet would be missing, and so would the scripts,
+// which the first visit fetches before this worker is in charge. The whistles could
+// not be stored at all: a browser asks for audio in byte ranges, and the cache
+// refuses the partial response (206). They are stored together with the page: if
+// any is missing, the install fails and the browser tries again on a later visit.
+const FILES = [];
 
 const precache = (c) =>
-  Promise.all([
-    c.add(new Request(SHELL, { cache: 'reload' })),
-    c.addAll([...ASSETS, ...WHISTLES]),
-  ]);
+  Promise.all([c.add(new Request(SHELL, { cache: 'reload' })), c.addAll(FILES)]);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(precache));
