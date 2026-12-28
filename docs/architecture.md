@@ -51,7 +51,7 @@ ultimate-scorekeeper/
 │  └─ server/       Hono API, login and live updates
 ├─ packages/
 │  ├─ core/         rules, events, report calculation; no React, no server
-│  └─ contracts/    API types and validation, shared
+│  └─ contracts/    API types and validation, events included, shared
 ├─ worker/          today's share server (Cloudflare), while it is in use
 ├─ docs/
 ├─ docker-compose.yml
@@ -59,7 +59,7 @@ ultimate-scorekeeper/
 └─ pnpm-workspace.yaml
 ```
 
-`core` depends on nothing. It returns data, never text: wording and translations belong to the app that shows them. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
+`core` depends on nothing. It returns data, never text: wording and translations belong to the app that shows them. `contracts` depends on `core`, for the events. `web` and `server` depend on `core` and `contracts`. pnpm stops a package from importing anything it does not declare.
 
 ## A game is a list of events
 
@@ -106,11 +106,24 @@ The game an event belongs to is not in the event: it is the list the event is in
 - **Undoing a goal.** The rebuild keeps, in memory, the game each goal was scored in, and an undo goes back to it for what the goal changed. It is worked out from the events, never stored.
 - **What stops a rebuild.** A gap in the order, or an event written by a newer version of the app. Both are errors, never a guess.
 
+**Checking an event that arrives.** Phones have no account, so the server cannot trust what they send. `parseGameEvent` in [`packages/contracts`](../packages/contracts/src/gameEvent.ts) checks the shape of an event and the size of everything in it, and drops what it does not know. It tells an event from a newer version of the app, which is not an error of the sender, from a malformed one. It does not check whether the action is legal in its game: that is for the rebuild. Nor does it limit how many events or bytes arrive in one request, which is for the endpoint. Nothing calls it yet.
+
 `gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
 
 `realGames.test.ts` does the same with five tournament games that were shared from the app. A shared game carries its state but not the taps, so the taps are recovered from the log, mis-taps undone during the game included. Each game is rebuilt identical to what was shared: score, clocks, caps, possession times and log. Those games also show why the clock is brought up to date before each action: in the version that scored them, about three in ten rows had been logged one second behind the device's clock. Roster changes and log corrections made during a game do not appear in them, so only the simulated games cover those.
 
 Two limits come from trusting the device's clock. If it is changed in the middle of a game, the time between the last event and the change can be lost in the rebuild. And a rebuild counts at most six hours between two events, the limit the app already has for a wrong clock.
+
+### Following a game
+
+Anyone following a game keeps two copies of it, because an event always arrives after the moment it happened, while the clock on their screen keeps running:
+
+- **The confirmed game** changes only when an event arrives.
+- **The game on screen** is a copy of it with the clock advanced to now. It is thrown away when the next event arrives, so whatever it had got ahead of, such as a cap that a late goal came before, is corrected.
+
+Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
+
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and the `useFollowedGame` hook in the app. **No screen uses it yet**: sending the events is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
 
 ### In the app today
 

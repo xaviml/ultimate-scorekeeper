@@ -17,7 +17,9 @@ import type {
   SavedTemplate,
   TeamId,
 } from '@scorekeeper/core';
+import { useFieldDrafts } from '../hooks/useFieldDrafts';
 import { useGame, useGameDispatch } from '../state/gameHooks';
+import { isHalfScoreValid } from '../state/gameRules';
 import {
   deleteTeam,
   loadSavedTeams,
@@ -41,27 +43,25 @@ import { ConfirmDeleteTemplateDialog } from './ConfirmDeleteTemplateDialog';
 import {
   ChevronRightIcon,
   CoinIcon,
-  DropIcon,
-  FlagIcon,
-  HalfIcon,
   MenuIcon,
   PlayersIcon,
   PlusIcon,
   SetupIcon,
   ShirtIcon,
   StatsIcon,
-  TimeoutIcon,
 } from './icons';
+import { GameRulesForm, type OpenRuleSections } from './GameRulesForm';
+import { NumberField } from './NumberField';
 import { SavedLinesEditor } from './SavedLinesEditor';
 import { RosterImportDialog } from './RosterImportDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
+import { Section } from './Section';
 import { TeamColorPicker } from './TeamColorPicker';
 import { TeamNameCombobox } from './TeamNameCombobox';
 import { TeamRosterDialog } from './TeamRosterDialog';
 import { AppLogo } from './AppLogo';
 import { Segmented, type SegmentOption } from './Segmented';
-import { Stepper } from './Stepper';
-import { fieldLabel, hintText, inputClass, pillClass, specSection, specTitle } from './ui';
+import { errorText, fieldLabel, hintText, inputClass, pillClass } from './ui';
 
 const PREDEFINED_TEMPLATES = {
   grass: GRASS_TEMPLATE,
@@ -94,115 +94,6 @@ function minutesUntil(time: string, nowMs: number): number | null {
 function startingTimeIsFuture(time: string): boolean {
   return minutesUntil(time, Date.now()) !== null;
 }
-
-function Section({
-  id,
-  title,
-  icon,
-  action,
-  children,
-  fold,
-  summary,
-  enabled,
-}: {
-  /** An anchor, so the Start bar can scroll to the section that is holding it up. */
-  id?: string;
-  title: string;
-  /** A glyph from the icon set, drawn before the title in the accent. */
-  icon?: React.ReactNode;
-  /** A small control in the heading's right-hand corner, for a section with no on/off. */
-  action?: React.ReactNode;
-  children: React.ReactNode;
-  /**
-   * Folds the section to its heading and `summary` — the rules, which are set once a
-   * tournament and then only glanced at. The whole heading is the toggle, through a
-   * transparent button laid over it (so the heading stays a heading, with its own
-   * name), named "Expand/Collapse {title}" for a screen reader.
-   */
-  fold?: { open: boolean; onToggle: () => void; label: string };
-  /** One line that stands in for the folded contents: "15 pts · 100 min · CAP +1". */
-  summary?: React.ReactNode;
-  /**
-   * An on/off for the whole section, drawn as an unlabelled switch in the heading's
-   * top-right corner. Off folds the section down to its title: there is nothing in it
-   * left to set, and the values stay as they were for when it is switched back on.
-   */
-  enabled?: { checked: boolean; onChange: (checked: boolean) => void; label: string };
-}) {
-  const on = !enabled || enabled.checked;
-  const canOpen = fold !== undefined && on;
-  const open = on && (!fold || fold.open);
-  const heading = (
-    <h2 className={`${specTitle} flex items-center gap-2`}>
-      {icon && (
-        <span aria-hidden="true" className="shrink-0">
-          {icon}
-        </span>
-      )}
-      {title}
-    </h2>
-  );
-  return (
-    <section id={id} className={`${specSection} scroll-mt-4`}>
-      <div className="relative flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          {heading}
-          {summary && !open && (
-            <div className="mt-1 text-xs leading-snug text-chalk/60 truncate">{summary}</div>
-          )}
-        </div>
-        {canOpen && (
-          <button
-            type="button"
-            className="absolute inset-0 w-full"
-            aria-expanded={fold.open}
-            aria-label={fold.label}
-            onClick={fold.onToggle}
-          />
-        )}
-        {enabled && (
-          // Above the fold button, so the switch takes its own taps.
-          <div className="relative z-10 -my-1.5 shrink-0">
-            <CheckField
-              variant="switch"
-              label={enabled.label}
-              labelHidden
-              checked={enabled.checked}
-              onChange={enabled.onChange}
-            />
-          </div>
-        )}
-        {action && <div className="relative z-10 shrink-0">{action}</div>}
-        {canOpen && (
-          // pointer-events-none: rotated, the chevron is transformed, which lifts it
-          // above the fold button laid over the heading — and would swallow the tap.
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none shrink-0 text-chalk/50 transition-transform ${fold.open ? 'rotate-90' : ''}`}
-          >
-            <ChevronRightIcon size="w-4 h-4" />
-          </span>
-        )}
-      </div>
-      {open && children}
-    </section>
-  );
-}
-
-/**
- * A duration set in seconds, read back in minutes — "1m 30s", "7m" — under the
- * fields that count in seconds, so 420 doesn't have to be divided in your head.
- * Nothing under a minute, where the seconds already say it.
- */
-function secondsInMinutes(seconds: number): string | null {
-  if (seconds < 60) return null;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return s === 0 ? `${m}m` : `${m}m ${s}s`;
-}
-
-/** A problem with a field, said right under it. */
-const errorText = 'text-xs leading-snug text-signal';
 
 const DIVISION_LABEL = {
   open: 'divisionOpen',
@@ -284,17 +175,11 @@ export default function ConfigScreen() {
   const [rosterTeam, setRosterTeam] = useState<TeamId | null>(null);
   // Which of the rule sections are unfolded. All start folded to their one-line
   // summaries: the rules are set once a tournament and then only glanced at.
-  type RuleSection = 'win' | 'half' | 'timeouts' | 'water';
-  const [openRules, setOpenRules] = useState<Record<RuleSection, boolean>>({
+  const [openRules, setOpenRules] = useState<OpenRuleSections>({
     win: false,
     half: false,
     timeouts: false,
     water: false,
-  });
-  const foldFor = (key: RuleSection, title: string) => ({
-    open: openRules[key],
-    onToggle: () => setOpenRules((o) => ({ ...o, [key]: !o[key] })),
-    label: t(openRules[key] ? 'collapseSection' : 'expandSection', { title }),
   });
   const removeSavedTeam = (name: string) => {
     deleteTeam(name);
@@ -310,111 +195,14 @@ export default function ConfigScreen() {
   // Which team's roster the importer is open for, or null.
   const [importingTeam, setImportingTeam] = useState<TeamId | null>(null);
 
-  // Whatever is currently typed into a numeric field, while it is being typed.
-  // Clamping on every keystroke (what this screen used to do) makes the fields
-  // unusable on a phone: emptying one to retype it snaps it straight back to the
-  // old value, and the "1" on the way to "15" is instantly rewritten to the
-  // minimum. So the raw text is shown as-is and the clamp is deferred to blur —
-  // an in-range number still commits as you type, an out-of-range or half-typed
-  // one just waits.
-  const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
-  const numberFieldProps = (
-    key: string,
-    value: number,
-    min: number,
-    max: number,
-    // `final` is true only for the blur commit, i.e. once the number is the one
-    // the user meant — the moment for any knock-on clamp of another field.
-    commit: (n: number, final: boolean) => void,
-  ) => ({
-    inputMode: 'numeric' as const,
-    value: numberDrafts[key] ?? String(value),
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value;
-      setNumberDrafts((d) => ({ ...d, [key]: raw }));
-      const n = parseInt(raw, 10);
-      if (Number.isFinite(n) && n >= min && n <= max) commit(n, false);
-    },
-    onBlur: () => {
-      const n = parseInt(numberDrafts[key] ?? '', 10);
-      // An emptied field falls back to the value it had, not to the minimum.
-      commit(Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : value, true);
-      setNumberDrafts((d) => {
-        const rest = { ...d };
-        delete rest[key];
-        return rest;
-      });
-    },
-  });
-
-  // Every number on this screen is a Stepper around those same props: typing keeps
-  // the draft-then-clamp behaviour above, and − / + commit at once (dropping any
-  // half-typed draft, which the tap has just overruled).
-  const numberField = (
-    key: string,
-    label: string,
-    value: number,
-    min: number,
-    max: number,
-    commit: (n: number, final: boolean) => void,
-    {
-      step = 1,
-      unit,
-      id,
-      note,
-    }: { step?: number; unit?: string; id?: string; note?: string | null } = {},
-  ) => (
-    <>
-      <Stepper
-        label={label}
-        input={{ ...numberFieldProps(key, value, min, max, commit), id }}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        unit={unit}
-        onStep={(n) => {
-          setNumberDrafts((d) => {
-            const rest = { ...d };
-            delete rest[key];
-            return rest;
-          });
-          commit(n, true);
-        }}
-      />
-      {/* On the label's line, at the far right — the wrapper around the label and
-          this field is \`relative\` for it. */}
-      {note && (
-        <span className="absolute top-0 right-0 text-xs leading-4 text-chalk/50 font-clock font-semibold">
-          {note}
-        </span>
-      )}
-    </>
-  );
-
-  // The water-break trigger scores are a list, not a single number, so they can't go
-  // through numberFieldProps: the field holds free text ("4, 12") while it is being
-  // typed and is only parsed on blur — re-sorting and de-duplicating on every
-  // keystroke would fight the comma the user is halfway through typing.
-  const [scoresDraft, setScoresDraft] = useState<string | null>(null);
-  const commitScores = () => {
-    const parsed = (scoresDraft ?? '')
-      .split(/[^0-9]+/)
-      .map((n) => parseInt(n, 10))
-      .filter((n) => Number.isFinite(n) && n > 0 && n < 100);
-    setCfg((c) => ({
-      ...c,
-      waterBreaks: { ...c.waterBreaks, atScores: [...new Set(parsed)].sort((a, b) => a - b) },
-    }));
-    setScoresDraft(null);
-  };
+  // What is being typed into the number fields and the rules form, until it is finished.
+  const drafts = useFieldDrafts();
 
   const applyTemplateChoice = (key: string) => {
     setSelectedTemplateKey(key);
     // A template rewrites these fields wholesale, so any half-typed value in one
     // of them is stale — drop the drafts rather than let them mask the new value.
-    setNumberDrafts({});
-    setScoresDraft(null);
+    drafts.clear();
     if (key === 'predefined:grass') setCfg((c) => applyTemplate(c, PREDEFINED_TEMPLATES.grass));
     else if (key === 'predefined:beach')
       setCfg((c) => applyTemplate(c, PREDEFINED_TEMPLATES.beach));
@@ -579,10 +367,7 @@ export default function ConfigScreen() {
   const teamsReady = cfg.teams.A.name.trim() !== '' && cfg.teams.B.name.trim() !== '';
   const duplicateTeamNames =
     teamsReady && normalizeTeamName(cfg.teams.A.name) === normalizeTeamName(cfg.teams.B.name);
-  // A half that is switched off has no score to be out of range, and nor does one in a
-  // game with no target to stay under.
-  const halfScoreValid =
-    !cfg.halfTimeEnabled || !cfg.winConditionsEnabled || cfg.halfScore < cfg.targetScore;
+  const halfScoreValid = isHalfScoreValid(cfg);
   const startingTimeReady =
     !cfg.startingTime.enabled || startingTimeIsFuture(cfg.startingTime.time);
   const canStart = teamsReady && !duplicateTeamNames && halfScoreValid && startingTimeReady;
@@ -598,58 +383,12 @@ export default function ConfigScreen() {
           ? `${Math.floor(minutesToStart / 60)} h`
           : `${Math.floor(minutesToStart / 60)} h ${minutesToStart % 60} ${t('unitMin')}`;
 
-  // The folded rule sections' one-line summaries.
-  const duration = (seconds: number) => secondsInMinutes(seconds) ?? `${seconds} ${t('unitSec')}`;
-  const minutes = (n: number) => `${n} ${t('unitMin')}`;
-  const capText = (cap: GameConfig['endCap']) =>
-    cap.kind === 'none'
-      ? t('sumCapNone')
-      : cap.kind === 'cap'
-        ? t('endCapPlus', { n: cap.plus })
-        : t('sumCapCond', { n: cap.plus, x: cap.minDiff });
-  const winSummary = !cfg.winConditionsEnabled
-    ? t('sumNoLimit')
-    : [
-        t('sumPoints', { n: cfg.targetScore }),
-        minutes(cfg.timeLimitMinutes),
-        capText(cfg.endCap),
-      ].join(' · ');
-  const halfSummary = !cfg.halfTimeEnabled ? (
-    t('sumOff')
-  ) : !halfScoreValid ? (
-    <span className="text-signal">{t('halfScoreInvalid')}</span>
-  ) : (
-    [
-      t('sumAt', { n: cfg.halfScore }),
-      minutes(cfg.halfTimeLimitMinutes),
-      cfg.halfTimeBreakSeconds === 0
-        ? t('sumNoBreak')
-        : t('sumBreak', { d: duration(cfg.halfTimeBreakSeconds) }),
-      ...(cfg.halfCap.kind === 'cap' ? [t('endCapPlus', { n: cfg.halfCap.plus })] : []),
-    ].join(' · ')
-  );
-  const timeoutsPerHalf = cfg.halfTimeEnabled && cfg.timeouts.perGame === null;
-  const timeoutsSummary = !cfg.timeouts.enabled
-    ? t('sumOff')
-    : [
-        `${cfg.timeouts.perHalf ?? cfg.timeouts.perGame ?? 0} ${t(
-          timeoutsPerHalf ? 'timeoutsScopeHalf' : 'timeoutsScopeGame',
-        ).toLowerCase()}`,
-        duration(cfg.timeouts.durationSeconds),
-      ].join(' · ');
-  const waterSummary = [
-    cfg.waterBreaks.enabled
-      ? t('sumAt', { n: cfg.waterBreaks.atScores.join(', ') })
-      : t('sumAutoOff'),
-    duration(cfg.waterBreaks.durationSeconds),
-  ].join(' · ');
-
   // The Start bar: the headline rules, or the first thing holding the start up and a
   // way to it. The full wording of each problem sits at its field; the bar names it.
   const startSummary = [
     t(DIVISION_LABEL[cfg.division]),
     ...(cfg.winConditionsEnabled
-      ? [t('sumPoints', { n: cfg.targetScore }), minutes(cfg.timeLimitMinutes)]
+      ? [t('sumPoints', { n: cfg.targetScore }), `${cfg.timeLimitMinutes} ${t('unitMin')}`]
       : [t('sumNoLimit')]),
   ].join(' · ');
   const goTo = (id: string) =>
@@ -962,313 +701,13 @@ export default function ConfigScreen() {
         )}
       </Section>
 
-      <Section
-        title={t('winConditions')}
-        icon={<FlagIcon size="w-4 h-4" />}
-        fold={foldFor('win', t('winConditions'))}
-        summary={winSummary}
-        enabled={{
-          checked: cfg.winConditionsEnabled,
-          // Coming back on, the half's time limit is held under the game's again: with
-          // no game limit it could be set past it (see the half's time field).
-          onChange: (v) =>
-            setCfg((c) => ({
-              ...c,
-              winConditionsEnabled: v,
-              halfTimeLimitMinutes: v
-                ? Math.min(c.halfTimeLimitMinutes, c.timeLimitMinutes)
-                : c.halfTimeLimitMinutes,
-            })),
-          label: t('winConditionsEnabled'),
-        }}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={fieldLabel}>{t('targetScore')}</label>
-            {numberField('targetScore', t('targetScore'), cfg.targetScore, 1, 99, (targetScore) =>
-              set('targetScore', targetScore),
-            )}
-          </div>
-          <div>
-            <label className={fieldLabel}>{t('fieldTime')}</label>
-            {numberField(
-              'timeLimit',
-              t('fieldTime'),
-              cfg.timeLimitMinutes,
-              1,
-              180,
-              // The half-time limit can't outlive the game, but it is only pulled
-              // down once this field is finished: cascading per keystroke would
-              // collapse a 55 to 4 on the way to typing 40, and leave it there.
-              (timeLimitMinutes, final) =>
-                setCfg((c) => ({
-                  ...c,
-                  timeLimitMinutes,
-                  halfTimeLimitMinutes: final
-                    ? Math.min(c.halfTimeLimitMinutes, timeLimitMinutes)
-                    : c.halfTimeLimitMinutes,
-                })),
-              { step: 5, unit: t('unitMin') },
-            )}
-          </div>
-        </div>
-        <Segmented
-          label={t('endCapLabel')}
-          equal={false}
-          value={cfg.endCap.kind === 'cap' ? (`cap${cfg.endCap.plus}` as const) : cfg.endCap.kind}
-          options={[
-            { value: 'none', label: t('endCapNoneShort') },
-            { value: 'cap1', label: '+1' },
-            { value: 'cap2', label: '+2' },
-            { value: 'conditional', label: t('endCapCondShort') },
-          ]}
-          onChange={(v) => {
-            if (v === 'none') set('endCap', { kind: 'none' });
-            else if (v === 'cap1') set('endCap', { kind: 'cap', plus: 1 });
-            else if (v === 'cap2') set('endCap', { kind: 'cap', plus: 2 });
-            else set('endCap', { kind: 'conditional', plus: 1, minDiff: 2 });
-          }}
-          hint={
-            cfg.endCap.kind === 'none'
-              ? t('endCapNone')
-              : cfg.endCap.kind === 'conditional'
-                ? t('endCapCond', { n: cfg.endCap.plus, x: cfg.endCap.minDiff })
-                : undefined
-          }
-        />
-        {cfg.endCap.kind === 'conditional' && (
-          <div className="grid grid-cols-2 gap-3">
-            <Segmented
-              label="CAP +"
-              value={String(cfg.endCap.plus) as '1' | '2'}
-              options={[
-                { value: '1', label: '+1' },
-                { value: '2', label: '+2' },
-              ]}
-              onChange={(v) =>
-                set('endCap', {
-                  kind: 'conditional',
-                  plus: Number(v) as 1 | 2,
-                  minDiff: cfg.endCap.kind === 'conditional' ? cfg.endCap.minDiff : 2,
-                })
-              }
-            />
-            <Segmented
-              label={t('capDiff')}
-              value={String(cfg.endCap.minDiff) as '1' | '2' | '3'}
-              options={[
-                { value: '1', label: '1' },
-                { value: '2', label: '2' },
-                { value: '3', label: '3' },
-              ]}
-              onChange={(v) =>
-                set('endCap', {
-                  kind: 'conditional',
-                  plus: cfg.endCap.kind === 'conditional' ? cfg.endCap.plus : 1,
-                  minDiff: Number(v) as 1 | 2 | 3,
-                })
-              }
-            />
-          </div>
-        )}
-      </Section>
-
-      <Section
-        id="setup-half"
-        title={t('halfTimeTitle')}
-        icon={<HalfIcon size="w-4 h-4" />}
-        fold={foldFor('half', t('halfTimeTitle'))}
-        summary={halfSummary}
-        enabled={{
-          checked: cfg.halfTimeEnabled,
-          onChange: (v) => set('halfTimeEnabled', v),
-          label: t('halfTimeEnabled'),
-        }}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={fieldLabel}>{t('halfScore')}</label>
-            {numberField('halfScore', t('halfScore'), cfg.halfScore, 1, 99, (halfScore) =>
-              set('halfScore', halfScore),
-            )}
-          </div>
-          <div>
-            <label className={fieldLabel}>{t('fieldTime')}</label>
-            {numberField(
-              'halfTimeLimit',
-              t('fieldTime'),
-              cfg.halfTimeLimitMinutes,
-              1,
-              // Without a game limit there is nothing for the half to outlast.
-              cfg.winConditionsEnabled ? cfg.timeLimitMinutes : 180,
-              (halfTimeLimitMinutes) => set('halfTimeLimitMinutes', halfTimeLimitMinutes),
-              { step: 5, unit: t('unitMin') },
-            )}
-          </div>
-          <div className="relative">
-            <label className={fieldLabel}>{t('fieldBreak')}</label>
-            {numberField(
-              'halfTimeBreak',
-              t('fieldBreak'),
-              cfg.halfTimeBreakSeconds,
-              // 0 is a legal setting, not a slip: the Beach template ships with
-              // no half-time break at all.
-              0,
-              1800,
-              (halfTimeBreakSeconds) => set('halfTimeBreakSeconds', halfTimeBreakSeconds),
-              { step: 30, unit: t('unitSec'), note: secondsInMinutes(cfg.halfTimeBreakSeconds) },
-            )}
-          </div>
-        </div>
-        {!halfScoreValid && <p className={errorText}>{t('halfScoreInvalid')}</p>}
-        <CheckField
-          variant="switch"
-          label={t('halfCapPlus')}
-          checked={cfg.halfCap.kind === 'cap'}
-          onChange={(v) => set('halfCap', v ? { kind: 'cap', plus: 1 } : { kind: 'none' })}
-        />
-      </Section>
-
-      <Section
-        title={t('timeoutsTitle')}
-        icon={<TimeoutIcon size="w-4 h-4" />}
-        fold={foldFor('timeouts', t('timeoutsTitle'))}
-        summary={timeoutsSummary}
-        enabled={{
-          checked: cfg.timeouts.enabled,
-          onChange: (v) => set('timeouts', { ...cfg.timeouts, enabled: v }),
-          label: t('timeoutsEnabled'),
-        }}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={fieldLabel}>{t('timeoutsCount')}</label>
-            {numberField(
-              'timeoutsCount',
-              t('timeoutsCount'),
-              cfg.timeouts.perHalf ?? cfg.timeouts.perGame ?? 0,
-              0,
-              10,
-              (count) => {
-                const perHalf = cfg.timeouts.perGame === null;
-                set('timeouts', {
-                  ...cfg.timeouts,
-                  perHalf: perHalf ? count : null,
-                  perGame: perHalf ? null : count,
-                });
-              },
-            )}
-          </div>
-          {/* With no half-time there is no second half to budget for, so per half and
-              per game are the same allowance and the choice is hidden. What was
-              picked is kept, and comes back with half-time. */}
-          {cfg.halfTimeEnabled && (
-            <div className="col-span-2 order-last">
-              <Segmented
-                label={t('timeoutsScope')}
-                value={cfg.timeouts.perGame === null ? 'half' : 'game'}
-                options={[
-                  { value: 'half', label: t('timeoutsScopeHalf') },
-                  { value: 'game', label: t('timeoutsScopeGame') },
-                ]}
-                onChange={(v) => {
-                  const count = cfg.timeouts.perHalf ?? cfg.timeouts.perGame ?? 0;
-                  const perHalf = v === 'half';
-                  set('timeouts', {
-                    ...cfg.timeouts,
-                    perHalf: perHalf ? count : null,
-                    perGame: perHalf ? null : count,
-                  });
-                }}
-              />
-            </div>
-          )}
-          <div className="relative">
-            <label className={fieldLabel}>{t('fieldDuration')}</label>
-            {numberField(
-              'timeoutDuration',
-              t('fieldDuration'),
-              cfg.timeouts.durationSeconds,
-              15,
-              300,
-              (durationSeconds) => set('timeouts', { ...cfg.timeouts, durationSeconds }),
-              {
-                step: 15,
-                unit: t('unitSec'),
-                note: secondsInMinutes(cfg.timeouts.durationSeconds),
-              },
-            )}
-          </div>
-          {/* Both full-width rows sit after the two numbers; order-last keeps the
-              allowance (earlier in the markup, beside the count it qualifies)
-              ahead of this switch. */}
-          <div className="col-span-2 order-last">
-            <CheckField
-              variant="switch"
-              label={t('timeoutLastFive')}
-              // Worded as a permission, so the switch is the stored flag inverted.
-              checked={!cfg.timeouts.disallowLastFiveMinutes}
-              onChange={(v) => set('timeouts', { ...cfg.timeouts, disallowLastFiveMinutes: !v })}
-            />
-          </div>
-        </div>
-      </Section>
-
-      {/* Hot-weather hydration breaks (WFDF Appendix B4.3). Folded like the other
-          rules — most games never run the protocol — and the checkbox governs only the
-          automatic ones: a break can always be called by hand from the game screen's
-          raised-hand button, which is why the duration stays editable either way. */}
-      <Section
-        title={t('waterBreakTitle')}
-        icon={<DropIcon size="w-4 h-4" />}
-        fold={foldFor('water', t('waterBreakTitle'))}
-        summary={waterSummary}
-      >
-        <p className={hintText}>{t('waterBreakHelp')}</p>
-        <CheckField
-          variant="switch"
-          label={t('waterBreakEnabled')}
-          checked={cfg.waterBreaks.enabled}
-          onChange={(v) => set('waterBreaks', { ...cfg.waterBreaks, enabled: v })}
-        />
-        {/* Bottom-aligned: the scores label runs to two lines (three in some
-            languages), and the two boxes should still sit level. */}
-        <div className="grid grid-cols-2 gap-3 items-end">
-          <div className={cfg.waterBreaks.enabled ? '' : 'opacity-40'}>
-            <label className={fieldLabel} htmlFor="water-break-scores">
-              {t('waterBreakScores')}
-            </label>
-            <input
-              id="water-break-scores"
-              className={inputClass}
-              inputMode="numeric"
-              disabled={!cfg.waterBreaks.enabled}
-              value={scoresDraft ?? cfg.waterBreaks.atScores.join(', ')}
-              onChange={(e) => setScoresDraft(e.target.value)}
-              onBlur={commitScores}
-            />
-          </div>
-          <div className="relative">
-            <label className={fieldLabel} htmlFor="water-break-duration">
-              {t('fieldDuration')}
-            </label>
-            {numberField(
-              'waterBreakDuration',
-              t('fieldDuration'),
-              cfg.waterBreaks.durationSeconds,
-              15,
-              900,
-              (durationSeconds) => set('waterBreaks', { ...cfg.waterBreaks, durationSeconds }),
-              {
-                step: 15,
-                unit: t('unitSec'),
-                id: 'water-break-duration',
-                note: secondsInMinutes(cfg.waterBreaks.durationSeconds),
-              },
-            )}
-          </div>
-        </div>
-      </Section>
+      <GameRulesForm
+        rules={cfg}
+        onChange={(update) => setCfg((c) => ({ ...c, ...update(c) }))}
+        drafts={drafts}
+        open={openRules}
+        onToggle={(section) => setOpenRules((o) => ({ ...o, [section]: !o[section] }))}
+      />
 
       {/* What this game records on top of the score. Last, because nothing above
           depends on it — the rosters live with their teams. */}
@@ -1398,9 +837,15 @@ export default function ConfigScreen() {
               <>
                 <div>
                   <label className={fieldLabel}>{t('lineSizeLabel')}</label>
-                  {numberField('lineSize', t('lineSizeLabel'), cfg.lineSize, 1, 15, (n) =>
-                    set('lineSize', n),
-                  )}
+                  <NumberField
+                    drafts={drafts}
+                    name="lineSize"
+                    label={t('lineSizeLabel')}
+                    value={cfg.lineSize}
+                    min={1}
+                    max={15}
+                    onCommit={(n) => set('lineSize', n)}
+                  />
                 </div>
 
                 <div>
@@ -1424,14 +869,15 @@ export default function ConfigScreen() {
                 {cfg.lines.genderCheck === 'fixed' && (
                   <div>
                     <label className={fieldLabel}>{t('lineFixedFemaleLabel')}</label>
-                    {numberField(
-                      'lines.fixedFemale',
-                      t('lineFixedFemaleLabel'),
-                      cfg.lines.fixedFemale,
-                      0,
-                      cfg.lineSize,
-                      (n) => setLines({ fixedFemale: n }),
-                    )}
+                    <NumberField
+                      drafts={drafts}
+                      name="lines.fixedFemale"
+                      label={t('lineFixedFemaleLabel')}
+                      value={cfg.lines.fixedFemale}
+                      min={0}
+                      max={cfg.lineSize}
+                      onCommit={(n) => setLines({ fixedFemale: n })}
+                    />
                     <p className={hintText}>
                       {t('lineFixedSplit', {
                         female: cfg.lines.fixedFemale,

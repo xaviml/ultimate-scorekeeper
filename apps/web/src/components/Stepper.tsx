@@ -6,7 +6,7 @@ import { MinusIcon, PlusIcon } from './icons';
  * A number with − and + either side and its unit beside it: "−  100 min  +". The
  * middle is still a real text input, so a big jump (15 → 100) is typed rather than
  * tapped out, and everything about typing — the draft held while half-typed, the
- * clamp on blur — stays with the caller (`numberFieldProps` in ConfigScreen). The
+ * clamp on blur — stays with the caller (`NumberField`). The
  * buttons commit straight away, clamped to the bounds, and fade at either end.
  */
 export function Stepper({

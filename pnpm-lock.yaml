@@ -340,6 +340,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@scorekeeper/core':
+        specifier: workspace:*
+        version: link:../core
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -347,6 +350,9 @@ importers:
       typescript:
         specifier: ^5.5.3
         version: 5.9.3
+      vitest:
+        specifier: ^2.0.2
+        version: 2.1.9(@types/node@26.6.12)(jsdom@24.1.3(supports-color@7.2.0))(supports-color@7.2.0)
 
   packages/core:
     devDependencies:

@@ -13,6 +13,7 @@ import {
 } from '@scorekeeper/core';
 import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx } from './gameHooks';
 import { useAssistQueue } from '../hooks/useAssistQueue';
+import { useHeartbeat } from '../hooks/useHeartbeat';
 import { whistle } from '../audio/whistle';
 import { loadSoundEnabled } from './uiPreferences';
 import { loadPersistedGame, persistGame } from './persistence';
@@ -129,28 +130,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [state.phase]);
 
-  // Heartbeat while a game is running. The interval is only what prompts a tick —
-  // how much game time passes is the wall clock's answer (see TICK), because a
-  // browser throttles or suspends timers in a hidden tab. So it also ticks at once:
-  // on mount, which catches a reloaded game up across the reload (and anchors a new
-  // one), and whenever the page comes back into view, rather than up to a second
-  // after the volunteer is looking at it again.
-  useEffect(() => {
-    if (state.phase !== 'game') return;
-    const tick = () => dispatch({ type: 'TICK' });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') tick();
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('pageshow', tick);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('pageshow', tick);
-    };
-  }, [state.phase, dispatch]);
+  // Heartbeat while a game is running. The first tick catches a reloaded game up across
+  // the reload, and anchors a new one.
+  const tick = useCallback(() => dispatch({ type: 'TICK' }), [dispatch]);
+  useHeartbeat(state.phase === 'game', tick);
 
   // Every whistle the app blows comes from one place — currentWhistle — so the audio
   // here and the hand-signal in SignalCard can never drift apart (each whistle is
