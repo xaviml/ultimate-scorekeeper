@@ -65,13 +65,16 @@ export default function App() {
     replaceOldHash();
     const start = startRoute(parseRoute(location.pathname), state.phase);
     // The report of the game in hand is reached from the game, so the game page goes
-    // under it: back from a report opened directly is back to the game.
+    // under it: back from a report opened directly is back to the game. A tournament
+    // is reached from the list of them in the same way.
     seedHistory(
       start.name === 'setup'
         ? []
         : start.name === 'report' && state.phase !== 'config'
           ? [{ name: 'game' }, start]
-          : [start],
+          : start.name === 'tournament'
+            ? [{ name: 'organize', failed: false }, start]
+            : [start],
     );
   });
   const route = useRoute();
@@ -151,7 +154,14 @@ export default function App() {
       case 'statsGuide':
         return <StatsGuideScreen onBack={() => back(phaseRoute(phase))} />;
       case 'organize':
-        return <OrganizerScreen failed={route.failed} onBack={() => back(phaseRoute(phase))} />;
+      case 'tournament':
+        return (
+          <OrganizerScreen
+            openId={route.name === 'tournament' ? route.id : null}
+            failed={route.name === 'organize' && route.failed}
+            onBack={() => back(phaseRoute(phase))}
+          />
+        );
       default:
         return null;
     }

@@ -1,4 +1,4 @@
-import type { SignInMethods } from '@scorekeeper/contracts';
+import type { SignInMethods, Tournament } from '@scorekeeper/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ const server = {
   offline: false,
   signedIn: false,
   linkStatus: 200,
+  tournaments: [] as Tournament[],
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -33,9 +34,24 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     case '/api/auth/sign-out':
       server.signedIn = false;
       return json({ success: true });
-    default:
-      return json(null, 404);
   }
+  return path.startsWith('/api/tournaments')
+    ? answerTournaments(path.split('/')[3], init)
+    : json(null, 404);
+}
+
+function answerTournaments(id: string | undefined, init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  const body = init?.body && JSON.parse(String(init.body));
+  if (init?.method === 'POST') {
+    const created = { ...body, id: `t${server.tournaments.length + 1}`, slug: 'slug' };
+    server.tournaments.push(created);
+    return json(created, 201);
+  }
+  if (!id) return json(server.tournaments);
+  const found = server.tournaments.find((tournament) => tournament.id === id);
+  if (!found) return json(null, 404);
+  return json(Object.assign(found, body));
 }
 
 const lastRequest = () => server.requests[server.requests.length - 1];
@@ -67,6 +83,7 @@ beforeEach(() => {
     offline: false,
     signedIn: false,
     linkStatus: 200,
+    tournaments: [],
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -80,6 +97,12 @@ afterEach(() => {
 
 describe('until tournament mode is ready', () => {
   beforeEach(() => vi.stubEnv('VITE_TOURNAMENTS', ''));
+
+  it('a tournament’s address leads nowhere either', async () => {
+    await openApp('/organize/t1');
+    expect(location.pathname).toBe('/');
+    expect(server.requests).toEqual([]);
+  });
 
   it('nothing leads to the page, nor does its address', async () => {
     await openApp('/organize');
@@ -187,5 +210,161 @@ describe('the organizers’ page', () => {
     server.offline = false;
     fireEvent.click(retry);
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+  });
+});
+
+describe('an organizer’s tournaments', () => {
+  const SPRING: Tournament = {
+    id: 't1',
+    slug: 'spring-cup',
+    name: 'Spring Cup',
+    startsOn: '2027-04-10',
+    endsOn: '2027-04-11',
+    venue: 'Riverside',
+  };
+
+  const fill = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const row = () => screen.findByRole('button', { name: /^Spring Cup/ });
+  const press = async (name: string) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+
+  beforeEach(() => {
+    server.signedIn = true;
+    server.tournaments = [{ ...SPRING }];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [new Date(2027, 3, 9, 23, 59), 'In preparation'],
+    [new Date(2027, 3, 10, 0, 0), 'In progress'],
+    [new Date(2027, 3, 11, 23, 59), 'In progress'],
+    [new Date(2027, 3, 12, 0, 0), 'Finished'],
+  ])('are listed with their status, at %s', async (now, status) => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    await openApp('/organize');
+
+    expect(await row()).toHaveTextContent('10/04/2027 – 11/04/2027 · Riverside');
+    expect(await row()).toHaveTextContent(status);
+  });
+
+  it('start empty, and the first one is created from there', async () => {
+    server.tournaments = [];
+    await openApp('/organize');
+    expect(await screen.findByText(/No tournaments yet/)).toBeVisible();
+
+    await press('New');
+    fill('Name', ' Autumn Cup ');
+    fill('First day', '2027-10-02');
+    fill('Last day', '2027-10-01');
+    expect(screen.getByRole('alert')).toHaveTextContent('cannot be before the first');
+    expect(button('Create')).toBeDisabled();
+
+    fill('Last day', '2027-10-03');
+    await press('Create');
+
+    expect(await screen.findByRole('heading', { name: 'Autumn Cup' })).toBeVisible();
+    expect(location.pathname).toBe('/organize/t1');
+    expect(server.tournaments).toMatchObject([
+      { name: 'Autumn Cup', startsOn: '2027-10-02', endsOn: '2027-10-03', venue: null },
+    ]);
+
+    await press('Back');
+    expect(await screen.findByRole('button', { name: /^Autumn Cup/ })).toBeVisible();
+    expect(location.pathname).toBe('/organize');
+  });
+
+  it('are not created without a name', async () => {
+    await openApp('/organize');
+    await press('New');
+    fill('First day', '2027-10-02');
+    fill('Last day', '2027-10-03');
+    for (const name of ['', '   ']) {
+      fill('Name', name);
+      await press('Create');
+    }
+    expect(server.tournaments).toHaveLength(1);
+  });
+
+  it('are edited at their own address, and the list follows', async () => {
+    await openApp('/organize');
+    fireEvent.click(await row());
+    await press('Edit');
+    expect(screen.getByLabelText('First day')).toHaveValue('2027-04-10');
+
+    fill('Name', 'Summer Cup');
+    fill('Venue (optional)', '');
+    await press('Save');
+
+    expect(await screen.findByRole('heading', { name: 'Summer Cup' })).toBeVisible();
+    expect(server.tournaments).toEqual([{ ...SPRING, name: 'Summer Cup', venue: null }]);
+
+    await press('Back');
+    expect(await screen.findByRole('button', { name: /^Summer Cup/ })).toBeVisible();
+  });
+
+  it('lead back to the list when opened by their address', async () => {
+    await openApp('/organize/t1');
+    expect(await screen.findByRole('heading', { name: 'Spring Cup' })).toBeVisible();
+
+    await press('Back');
+    expect(await row()).toBeVisible();
+    expect(location.pathname).toBe('/organize');
+  });
+
+  it('that are not theirs say so', async () => {
+    await openApp('/organize/t9');
+    expect(await screen.findByText(/does not exist, or you are not one/)).toBeVisible();
+  });
+
+  it.each(['/organize', '/organize/t1'])('can be asked for again at %s', async (path) => {
+    // Signing in answers, but the tournaments do not.
+    const tournaments = vi.fn(async () => new Response(null, { status: 502 }));
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).startsWith('/api/tournaments') ? tournaments() : answer(input, init),
+    );
+    await openApp(path);
+    expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
+
+    tournaments.mockImplementation(() => answer(`/api/tournaments${path.slice(9)}`));
+    await press('Try again');
+    expect((await screen.findAllByText('Spring Cup'))[0]).toBeVisible();
+  });
+
+  it('keep what was typed when saving fails', async () => {
+    await openApp('/organize/t1');
+    await press('Edit');
+    fill('Name', 'Summer Cup');
+    server.offline = true;
+    await press('Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
+    expect(screen.getByLabelText('Name')).toHaveValue('Summer Cup');
+
+    server.offline = false;
+    await press('Save');
+    expect(await screen.findByRole('heading', { name: 'Summer Cup' })).toBeVisible();
+  });
+
+  it('ask to sign in again once the session has expired, and to come back', async () => {
+    await openApp('/organize/t1');
+    await press('Edit');
+    server.signedIn = false;
+    await press('Save');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
+    await press('Email me a link');
+    await screen.findByText(/Open the link sent to/);
+    expect(lastRequest()).toMatchObject({ body: { callbackURL: '/organize/t1' } });
+  });
+
+  it('are not asked for until signing in', async () => {
+    server.signedIn = false;
+    await openApp('/organize/t1');
+    await screen.findByLabelText('Email');
+    expect(server.requests.filter(({ path }) => path.startsWith('/api/tournaments'))).toEqual([]);
   });
 });

@@ -7,10 +7,17 @@ import * as schema from './db/schema';
 import { smtpSender } from './email';
 import { LINK_MINUTES, signInEmail } from './signInEmail';
 
+/** Whoever a request comes from, once signed in. */
+export interface Organizer {
+  id: string;
+}
+
 export interface SignIn {
   methods: SignInMethods;
   /** Answers everything under `/api/auth`. */
   handler: (request: Request) => Response | Promise<Response>;
+  /** The organizer whose session a request carries, or null without a valid one. */
+  organizerOf: (request: Request) => Promise<Organizer | null>;
 }
 
 /**
@@ -29,6 +36,7 @@ export function createSignIn(
     return {
       methods: { google: false, email: false },
       handler: () => new Response(null, { status: 404 }),
+      organizerOf: async () => null,
     };
   }
 
@@ -66,5 +74,11 @@ export function createSignIn(
   return {
     methods: { google: google !== undefined, email: sendEmail !== null },
     handler: auth.handler,
+    organizerOf: async ({ headers }) => {
+      // Extending the session is left to the app's own requests for it: here the new
+      // cookie would not reach the browser.
+      const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
+      return session && { id: session.user.id };
+    },
   };
 }

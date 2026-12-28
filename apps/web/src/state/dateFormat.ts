@@ -33,6 +33,17 @@ export const formatTimeWithSeconds = digits({
 export const formatDateTime = (atMs: number, timeZone?: string) =>
   `${formatDate(atMs, timeZone)} ${formatTime(atMs, timeZone)}`;
 
+/** The calendar day of a moment, "2026-11-22", as our server writes the days of a tournament. */
+export const calendarDay = (atMs: number, timeZone?: string) =>
+  formatDate(atMs, timeZone).split('/').reverse().join('-');
+
+/** The days of a tournament: "10/04/2027 – 11/04/2027", or just "10/04/2027" if it is one. */
+export function formatDays(startsOn: string, endsOn: string): string {
+  // A day alone is read as midnight UTC, so it has to be written in UTC too.
+  const [first, last] = [startsOn, endsOn].map((day) => formatDate(Date.parse(day), 'UTC'));
+  return first === last ? first : `${first} – ${last}`;
+}
+
 /**
  * The zone a game's times have to be shown in, or undefined when the reader's own says
  * the same. It is the clocks that are compared and not the names, so Madrid and Paris

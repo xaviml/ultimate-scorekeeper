@@ -17,7 +17,10 @@ const db = drizzle(client, { schema });
 const inbox: Email[] = [];
 
 const serverWith = (env: NodeJS.ProcessEnv) =>
-  createApp(createSignIn(db, env, async (email) => void inbox.push(email)));
+  createApp(
+    db,
+    createSignIn(db, env, async (email) => void inbox.push(email)),
+  );
 const server = serverWith(SETTINGS);
 
 const post = (path: string, body: object, headers = {}) =>
@@ -70,7 +73,7 @@ describe('the ways to sign in', () => {
   it('are none without a public address or a secret', async () => {
     expect(methods({ ...SMTP, ...GOOGLE, PUBLIC_URL })).toEqual({ google: false, email: false });
 
-    const response = await createApp(createSignIn(db, {})).request('/api/auth/get-session');
+    const response = await createApp(db, createSignIn(db, {})).request('/api/auth/get-session');
     expect(response.status).toBe(404);
   });
 
@@ -134,6 +137,33 @@ describe('signing in with a link sent by email', () => {
 
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     expect(inbox).toHaveLength(5);
+  });
+});
+
+describe('the session', () => {
+  const tournaments = async (app: typeof server, cookie?: string) =>
+    (await app.request(`${PUBLIC_URL}/api/tournaments`, { headers: cookie ? { cookie } : {} }))
+      .status;
+
+  it('opens the rest of the API, until signing out', async () => {
+    await askForLink();
+    const cookie = cookieOf(await server.request(linkIn(inbox[0]!)));
+    expect(await tournaments(server, cookie)).toBe(200);
+
+    await post('/sign-out', {}, { Cookie: cookie });
+    expect(await tournaments(server, cookie)).toBe(401);
+  });
+
+  it('opens nothing once it has expired', async () => {
+    await askForLink();
+    const cookie = cookieOf(await server.request(linkIn(inbox[0]!)));
+    await db.update(schema.sessions).set({ expiresAt: new Date(Date.now() - 1000) });
+
+    expect(await tournaments(server, cookie)).toBe(401);
+  });
+
+  it('is nobody’s where signing in is not set up', async () => {
+    expect(await tournaments(serverWith({}))).toBe(401);
   });
 });
 
