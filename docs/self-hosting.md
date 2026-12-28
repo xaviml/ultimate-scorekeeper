@@ -2,7 +2,7 @@
 
 Run your own Ultimate Scorekeeper on any machine with [Docker](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or later. One container serves the app and its server, and another runs Postgres.
 
-The server is the start of [tournament mode](tournament-mode.md) and so far only stores the organizers' accounts and the basic details of their tournaments. Scoring games works in full: games live on each phone, as in the public app.
+The server is the start of [tournament mode](tournament-mode.md) and so far only stores the organizers' accounts, the basic details of their tournaments and who organizes each. Scoring games works in full: games live on each phone, as in the public app.
 
 ## Start it
 

@@ -1,4 +1,9 @@
-import type { SignInMethods, Tournament } from '@scorekeeper/contracts';
+import type {
+  ReceivedInvitation,
+  SignInMethods,
+  Tournament,
+  TournamentTeam,
+} from '@scorekeeper/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +16,11 @@ const server = {
   signedIn: false,
   linkStatus: 200,
   tournaments: [] as Tournament[],
+  team: { organizers: [], invitations: [] } as TournamentTeam,
+  received: [] as ReceivedInvitation[],
+  /** What inviting answers, and whether its email leaves. */
+  inviteStatus: 200,
+  emailSent: true,
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -35,9 +45,38 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       server.signedIn = false;
       return json({ success: true });
   }
-  return path.startsWith('/api/tournaments')
-    ? answerTournaments(path.split('/')[3], init)
-    : json(null, 404);
+  const [, , root, id, part, partId] = path.split('/');
+  if (root === 'invitations') return answerInvitations(id);
+  if (root !== 'tournaments') return json(null, 404);
+  return part ? answerTeam(part, partId, init) : answerTournaments(id, init);
+}
+
+/** Accepting adds the tournament, as `t2`. */
+function answerInvitations(id: string | undefined): Response {
+  if (!server.signedIn) return json(null, 401);
+  if (!id) return json(server.received);
+  const invitation = server.received.find((each) => each.id === id);
+  server.received = server.received.filter((each) => each !== invitation);
+  if (!invitation) return json(null, 404);
+  const accepted = { ...invitation.tournament, id: 't2', slug: 'slug' };
+  server.tournaments.push(accepted);
+  return json(accepted);
+}
+
+function answerTeam(part: string, partId: string | undefined, init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  const { team } = server;
+  if (init?.method === 'POST') {
+    if (server.inviteStatus !== 200) return json(null, server.inviteStatus);
+    team.invitations.push({ id: 'i1', email: JSON.parse(String(init.body)).email });
+    return json({ ...team, emailSent: server.emailSent });
+  }
+  if (init?.method === 'DELETE') {
+    if (part === 'invitations')
+      team.invitations = team.invitations.filter((each) => each.id !== partId);
+    else team.organizers = team.organizers.filter((each) => each.id !== partId);
+  }
+  return json(team);
 }
 
 function answerTournaments(id: string | undefined, init?: RequestInit): Response {
@@ -84,6 +123,10 @@ beforeEach(() => {
     signedIn: false,
     linkStatus: 200,
     tournaments: [],
+    team: { organizers: [], invitations: [] },
+    received: [],
+    inviteStatus: 200,
+    emailSent: true,
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -322,14 +365,14 @@ describe('an organizer’s tournaments', () => {
 
   it.each(['/organize', '/organize/t1'])('can be asked for again at %s', async (path) => {
     // Signing in answers, but the tournaments do not.
-    const tournaments = vi.fn(async () => new Response(null, { status: 502 }));
+    const tournaments = vi.fn<typeof answer>(async () => new Response(null, { status: 502 }));
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).startsWith('/api/tournaments') ? tournaments() : answer(input, init),
+      String(input).startsWith('/api/tournaments') ? tournaments(input, init) : answer(input, init),
     );
     await openApp(path);
     expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
 
-    tournaments.mockImplementation(() => answer(`/api/tournaments${path.slice(9)}`));
+    tournaments.mockImplementation(answer);
     await press('Try again');
     expect((await screen.findAllByText('Spring Cup'))[0]).toBeVisible();
   });
@@ -366,5 +409,115 @@ describe('an organizer’s tournaments', () => {
     await openApp('/organize/t1');
     await screen.findByLabelText('Email');
     expect(server.requests.filter(({ path }) => path.startsWith('/api/tournaments'))).toEqual([]);
+  });
+});
+
+describe('co-organizers', () => {
+  const SPRING: Tournament = {
+    id: 't1',
+    slug: 'spring-cup',
+    name: 'Spring Cup',
+    startsOn: '2027-04-10',
+    endsOn: '2027-04-11',
+    venue: null,
+  };
+  const me = { id: 'u', name: 'Ada', email: EMAIL, you: true };
+  const bob = { id: 'u2', name: '', email: 'bob@example.com', you: false };
+
+  const press = async (name: string) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  const sendTo = async (email: string) => {
+    await press('Invite');
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
+    await press('Send');
+  };
+
+  beforeEach(() => {
+    server.signedIn = true;
+    server.tournaments = [{ ...SPRING }];
+    server.team = { organizers: [me], invitations: [] };
+  });
+
+  it('are invited by email, in the language of the app', async () => {
+    await openApp('/organize/t1');
+    await sendTo('Bob@Example.com');
+
+    expect(await screen.findByText('Invitation sent to bob@example.com.')).toBeVisible();
+    expect(screen.getByText('Invited')).toBeVisible();
+    expect(server.requests).toContainEqual({
+      path: '/api/tournaments/t1/invitations',
+      body: { email: 'bob@example.com', language: 'en' },
+    });
+  });
+
+  it('can be told by hand when the email does not leave', async () => {
+    server.emailSent = false;
+    await openApp('/organize/t1');
+    await sendTo('bob@example.com');
+
+    expect(await screen.findByText(/the email could not be sent/)).toBeVisible();
+  });
+
+  it.each([
+    [409, 'already organizes'],
+    [429, 'Try again in an hour'],
+    [400, 'Check the email address'],
+  ])('say why an invitation was refused (%i)', async (status, why) => {
+    server.inviteStatus = status;
+    await openApp('/organize/t1');
+    await sendTo('bob@example.com');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(why);
+    expect(screen.getByLabelText('Email')).toHaveValue('bob@example.com');
+  });
+
+  it('can have their invitation cancelled', async () => {
+    server.team.invitations = [{ id: 'i1', email: 'bob@example.com' }];
+    await openApp('/organize/t1');
+    await press('Cancel the invitation to bob@example.com');
+
+    await waitFor(() => expect(screen.queryByText('bob@example.com')).toBeNull());
+    expect(server.team.invitations).toEqual([]);
+  });
+
+  it('are removed only after confirming, and nobody removes themselves', async () => {
+    server.team.organizers = [me, bob];
+    await openApp('/organize/t1');
+
+    await press('Remove bob@example.com');
+    expect(button(`Remove ${EMAIL}`)).toBeNull();
+    await press('Cancel');
+    expect(server.team.organizers).toHaveLength(2);
+
+    await press('Remove bob@example.com');
+    await press('Remove');
+    await waitFor(() => expect(screen.queryByText('bob@example.com')).toBeNull());
+    expect(server.team.organizers).toEqual([me]);
+  });
+
+  it('accept an invitation and find the tournament in their list', async () => {
+    const { name, startsOn, endsOn, venue } = SPRING;
+    server.tournaments = [];
+    server.received = [{ id: 'i1', tournament: { name, startsOn, endsOn, venue } }];
+    await openApp('/organize');
+
+    await press('Accept');
+    expect(await screen.findByRole('heading', { name: 'Spring Cup' })).toBeVisible();
+    expect(location.pathname).toBe('/organize/t2');
+
+    await press('Back');
+    expect(await screen.findByRole('button', { name: /^Spring Cup/ })).toBeVisible();
+    await waitFor(() => expect(button('Accept')).toBeNull());
+  });
+
+  it('see a cancelled invitation go when they try to accept it', async () => {
+    const { name, startsOn, endsOn, venue } = SPRING;
+    server.received = [{ id: 'i1', tournament: { name, startsOn, endsOn, venue } }];
+    await openApp('/organize');
+    const accept = await screen.findByRole('button', { name: 'Accept' });
+
+    server.received = [];
+    fireEvent.click(accept);
+    await waitFor(() => expect(button('Accept')).toBeNull());
   });
 });

@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { sql } from 'drizzle-orm';
 import { createApp } from './app';
 import { connect } from './db/connect';
+import { invitationSender } from './invitationEmail';
 import { createSignIn } from './signIn';
 import { web } from './web';
 
@@ -12,7 +13,7 @@ const db = connect();
 await db.execute(sql`select 1`);
 
 const signIn = createSignIn(db, process.env);
-const app = createApp(db, signIn);
+const app = createApp(db, signIn, invitationSender(process.env));
 
 // Set in the Docker image. In development, Vite serves the app instead.
 if (process.env.WEB_DIR) app.route('/', web(process.env.WEB_DIR));

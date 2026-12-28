@@ -8,10 +8,11 @@ import { PencilIcon, TrophyIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
+import { TournamentOrganizers } from './TournamentOrganizers';
 import { Refusal, TournamentStatusTag } from './tournamentParts';
 import { bodyText, cardAction, fieldLabel, screenClass } from './ui';
 
-/** One tournament (/organize/<id>), where its organizers see and edit its details. */
+/** One tournament (/organize/<id>), where its organizers see and edit it. */
 export function TournamentPage({ id, onExpired }: { id: string; onExpired: () => void }) {
   const { t } = useT();
   const load = useCallback(() => fetchTournament(id), [id]);
@@ -65,6 +66,8 @@ export function TournamentPage({ id, onExpired }: { id: string; onExpired: () =>
           )}
         </SectionCard>
       )}
+
+      {tournament && <TournamentOrganizers id={id} onExpired={onExpired} />}
 
       {editing && tournament && (
         <TournamentDialog

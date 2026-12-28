@@ -21,6 +21,9 @@ export interface TournamentEnv {
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/** Whether an id from an address can be asked of the database, which refuses anything else. */
+export const isUuid = (id: string) => UUID.test(id);
+
 /** Lets through only whoever is signed in. */
 export const signedIn = (signIn: SignIn) =>
   createMiddleware<OrganizerEnv>(async (c, next) => {
@@ -38,7 +41,7 @@ export const signedIn = (signIn: SignIn) =>
 export const organizesTournament = (db: Database) =>
   createMiddleware<TournamentEnv, '/:tournamentId'>(async (c, next) => {
     const id = c.req.param('tournamentId');
-    const [tournament] = UUID.test(id)
+    const [tournament] = isUuid(id)
       ? await db
           .select(getTableColumns(tournaments))
           .from(tournaments)

@@ -9,6 +9,8 @@ import { validator } from 'hono/validator';
 import { organizesTournament, signedIn, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { tournamentOrganizers, tournaments } from './db/schema';
+import type { SendInvitation } from './invitationEmail';
+import { organizerRoutes } from './organizers';
 import type { SignIn } from './signIn';
 import { slugOf, withRandomEnding } from './slug';
 
@@ -21,7 +23,7 @@ const details = validator('json', (body, c) => {
  * An organizer's tournaments. Whatever hangs from `/:tournamentId` is already only for
  * that tournament's organizers.
  */
-export function tournamentRoutes(db: Database, signIn: SignIn) {
+export function tournamentRoutes(db: Database, signIn: SignIn, sendInvitation: SendInvitation) {
   const routes = new Hono<TournamentEnv>();
 
   routes.use(signedIn(signIn));
@@ -51,6 +53,8 @@ export function tournamentRoutes(db: Database, signIn: SignIn) {
       .returning();
     return c.json<Tournament>(edited!);
   });
+
+  routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));
 
   return routes;
 }
