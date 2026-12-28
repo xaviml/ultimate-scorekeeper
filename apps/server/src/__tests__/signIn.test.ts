@@ -7,6 +7,7 @@ import { createApp } from '../app';
 import * as schema from '../db/schema';
 import { smtpSender, type Email } from '../email';
 import { createSignIn } from '../signIn';
+import type { LiveEvents } from '../liveEvents';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const SETTINGS = { PUBLIC_URL, AUTH_SECRET: 'a secret only for the tests, long enough' };
@@ -21,6 +22,7 @@ const serverWith = (env: NodeJS.ProcessEnv) =>
     db,
     createSignIn(db, env, async (email) => void inbox.push(email)),
     async () => false,
+    {} as LiveEvents,
   );
 const server = serverWith(SETTINGS);
 
@@ -74,9 +76,12 @@ describe('the ways to sign in', () => {
   it('are none without a public address or a secret', async () => {
     expect(methods({ ...SMTP, ...GOOGLE, PUBLIC_URL })).toEqual({ google: false, email: false });
 
-    const response = await createApp(db, createSignIn(db, {}), async () => false).request(
-      '/api/auth/get-session',
-    );
+    const response = await createApp(
+      db,
+      createSignIn(db, {}),
+      async () => false,
+      {} as LiveEvents,
+    ).request('/api/auth/get-session');
     expect(response.status).toBe(404);
   });
 

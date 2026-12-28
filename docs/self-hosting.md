@@ -51,7 +51,7 @@ Set `DOCKER_DATABASE_URL` in `.env` to the connection URL of a database elsewher
 DOCKER_DATABASE_URL=postgresql://user:password@db.example.com/scorekeeper?sslmode=verify-full
 ```
 
-The server and the backups then use that one, and the Postgres container still runs, unused. `DATABASE_URL` is a different setting, only for developing the app outside Docker: compose ignores it. The database may not be newer than Postgres 18, or the backups fail.
+It has to be a direct address, or a pooler in session mode: [live updates](architecture.md#live-updates) do not work through one in transaction mode. The server and the backups then use that one, and the Postgres container still runs, unused. `DATABASE_URL` is a different setting, only for developing the app outside Docker: compose ignores it. The database may not be newer than Postgres 18, or the backups fail.
 
 ## Backups
 

@@ -1,0 +1,341 @@
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import {
+  defaultConfig,
+  emptyReplay,
+  receiveEvents,
+  type GameEvent,
+  type GameReplay,
+} from '@scorekeeper/core';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../app';
+import * as schema from '../db/schema';
+import { appendEvents, type GameRef } from '../gameEvents';
+import { createLiveEvents, type LiveEvents, type OpenListener } from '../liveEvents';
+import { recordGame } from './recordedGame';
+
+const client = new PGlite();
+const db = drizzle(client, { schema });
+
+const ADA = 'aaaaaaaa-0000-4000-8000-000000000001';
+const BOB = 'bbbbbbbb-0000-4000-8000-000000000002';
+
+/** The listeners of PGlite, which can be cut off or made deaf like a real connection. */
+function listeners() {
+  const open = new Set<{ cut: () => void }>();
+  let opened = 0;
+  const state = { down: false, deaf: false };
+  const openListener: OpenListener = async (onLost) => {
+    if (state.down) throw new Error('unreachable');
+    opened++;
+    const deaf = state.deaf;
+    const unlisten: (() => Promise<void>)[] = [];
+    const close = async () => {
+      open.delete(connection);
+      await Promise.all(unlisten.splice(0).map((stop) => stop()));
+    };
+    const connection = {
+      cut: () => {
+        void close();
+        onLost(new Error('cut'));
+      },
+    };
+    open.add(connection);
+    return {
+      listen: async (channel, onPayload) => {
+        if (!deaf) unlisten.push(await client.listen(channel, onPayload));
+      },
+      close,
+    };
+  };
+  return {
+    openListener,
+    state,
+    cutAll: () => [...open].forEach((c) => c.cut()),
+    get open() {
+      return open.size;
+    },
+    get opened() {
+      return opened;
+    },
+  };
+}
+
+let instances: LiveEvents[] = [];
+
+/** One server instance, with its own listener and its own memory. */
+function instance(timings = {}) {
+  const connections = listeners();
+  const live = createLiveEvents(db, connections.openListener, {
+    retryMs: 10,
+    checkTimeoutMs: 100,
+    ...timings,
+  });
+  instances.push(live);
+  const app = createApp(
+    db,
+    {
+      methods: { google: false, email: true },
+      handler: () => new Response(null, { status: 404 }),
+      organizerOf: async (request) => {
+        const id = request.headers.get('X-Test-Organizer');
+        return id ? { id } : null;
+      },
+    },
+    async () => false,
+    live,
+  );
+  return { live, app, connections };
+}
+type Instance = ReturnType<typeof instance>;
+
+let tournamentId: string;
+let divisionId: string;
+let game: GameRef;
+let scored: GameReplay;
+let events: GameEvent[];
+
+const newGame = async (): Promise<GameRef> => {
+  const [added] = await db.insert(schema.games).values({ tournamentId, divisionId }).returning();
+  return { tournamentId, gameId: added!.id };
+};
+
+const append = async (from: number, to: number) => {
+  const sent = JSON.parse(JSON.stringify(events.slice(from, to))) as unknown[];
+  expect(await appendEvents(db, game, sent)).toMatchObject({ ok: true });
+};
+
+const pathOf = (ref: GameRef, query = '') =>
+  `/api/tournaments/${ref.tournamentId}/games/${ref.gameId}/events${query}`;
+
+/** What a viewer reads of a stream. */
+function reading(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  const next = async () => {
+    const { value, done } = await reader.read();
+    if (done) return false;
+    text += decoder.decode(value, { stream: true });
+    return true;
+  };
+  const received = () =>
+    [...text.matchAll(/^id: (\d+)\ndata: (.*)\n\n/gm)].map(([, id, data]) => {
+      const event = JSON.parse(data!) as GameEvent;
+      expect(Number(id)).toBe(event.order);
+      return event;
+    });
+  return {
+    received,
+    text: () => text,
+    /** Reads until the event of this order has arrived. */
+    async until(order: number) {
+      while ((received().at(-1)?.order ?? 0) < order) expect(await next()).toBe(true);
+      return received().map((event) => event.order);
+    },
+    async untilText(part: string | RegExp) {
+      while (text.search(part) === -1) expect(await next()).toBe(true);
+    },
+    async untilEnd() {
+      while (await next());
+    },
+    leave: () => reader.cancel(),
+  };
+}
+
+async function watch(at: Instance, query = '', headers: Record<string, string> = {}) {
+  const response = await at.app.request(pathOf(game, query), {
+    headers: { 'X-Test-Organizer': ADA, ...headers },
+  });
+  expect(response.status).toBe(200);
+  return reading(response.body!);
+}
+
+const orders = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+beforeAll(async () => {
+  await migrate(db, {
+    migrationsFolder: fileURLToPath(new URL('../../migrations', import.meta.url)),
+  });
+  await db.insert(schema.users).values([
+    { id: ADA, name: 'Ada', email: 'ada@example.com' },
+    { id: BOB, name: 'Bob', email: 'bob@example.com' },
+  ]);
+  const [tournament] = await db
+    .insert(schema.tournaments)
+    .values({ name: 'Cup', slug: 'cup', startsOn: '2027-04-10', endsOn: '2027-04-11' })
+    .returning();
+  tournamentId = tournament!.id;
+  await db.insert(schema.tournamentOrganizers).values({ tournamentId, userId: ADA });
+  const [division] = await db
+    .insert(schema.divisions)
+    .values({ tournamentId, name: 'Mixed', rules: defaultConfig })
+    .returning();
+  divisionId = division!.id;
+});
+beforeEach(async () => {
+  game = await newGame();
+  scored = recordGame(game.gameId);
+  events = [...scored.events];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  for (const live of instances) live.close();
+  instances = [];
+  vi.restoreAllMocks();
+});
+afterAll(() => client.close());
+
+describe('who may follow a game', () => {
+  it('is only the organizers of its tournament', async () => {
+    const { app, connections } = instance();
+    const ask = (who: string | null, ref = game) =>
+      app.request(pathOf(ref), { headers: who ? { 'X-Test-Organizer': who } : {} });
+
+    expect((await ask(null)).status).toBe(401);
+    expect((await ask(BOB)).status).toBe(404);
+    for (const gameId of [crypto.randomUUID(), 'nothing'])
+      expect((await ask(ADA, { tournamentId, gameId })).status).toBe(404);
+    expect(connections.opened).toBe(0);
+  });
+
+  it('gets a stream that nothing on the way may hold back', async () => {
+    const response = await instance().app.request(pathOf(game), {
+      headers: { 'X-Test-Organizer': ADA },
+    });
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no',
+    });
+    await response.body!.cancel();
+  });
+});
+
+describe('following a game', () => {
+  it('sends what is stored and then each new event, and rebuilds the game as scored', async () => {
+    const viewer = await watch(instance());
+    await append(0, 5);
+    expect(await viewer.until(5)).toEqual(orders(1, 5));
+    for (let i = 5; i < events.length; i++) await append(i, i + 1);
+    expect(await viewer.until(events.length)).toEqual(orders(1, events.length));
+
+    const { confirmed } = receiveEvents(emptyReplay(game.gameId), viewer.received());
+    expect(JSON.parse(JSON.stringify(confirmed.state))).toEqual(
+      JSON.parse(JSON.stringify(scored.state)),
+    );
+  });
+
+  it('carries on after the last event a viewer got', async () => {
+    const at = instance();
+    await append(0, 10);
+    const resumed = await watch(at, '?from=3', { 'Last-Event-ID': '7' });
+    expect(await resumed.until(10)).toEqual(orders(8, 10));
+    const asked = await watch(at, '?from=9');
+    expect(await asked.until(10)).toEqual([9, 10]);
+    const nonsense = await watch(at, '?from=-4', { 'Last-Event-ID': 'x' });
+    expect(await nonsense.until(10)).toEqual(orders(1, 10));
+  });
+
+  it('gives the server’s time first, and again while nothing happens', async () => {
+    const before = Date.now();
+    const viewer = await watch(instance({ heartbeatMs: 20 }));
+    await viewer.untilText(/(event: clock\ndata: \d+\n\n[^]*){3}/);
+    expect(viewer.text().startsWith('retry: 2000\nevent: clock\n')).toBe(true);
+    const [, at] = /data: (\d+)/.exec(viewer.text())!;
+    expect(Number(at)).toBeGreaterThanOrEqual(before);
+    expect(Number(at)).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('works with the events arriving through another instance', async () => {
+    const first = await watch(instance());
+    const second = await watch(instance());
+    await append(0, 4);
+    expect(await first.until(4)).toEqual(orders(1, 4));
+    expect(await second.until(4)).toEqual(orders(1, 4));
+  });
+
+  it('turns each event into text once, the same for every viewer', async () => {
+    const { live, connections } = instance();
+    await append(0, 3);
+    const eventsOf = async (reader: ReadableStreamDefaultReader<Uint8Array>) => {
+      const chunks: Uint8Array[] = [];
+      while (chunks.length < 3) {
+        const { value } = await reader.read();
+        if (new TextDecoder().decode(value).startsWith('id: ')) chunks.push(value!);
+      }
+      return chunks;
+    };
+    const one = live.stream(game, 1).getReader();
+    const first = await eventsOf(one);
+    const other = live.stream(game, 1).getReader();
+    const second = await eventsOf(other);
+    second.forEach((chunk, i) => expect(chunk).toBe(first[i]));
+    expect(connections.opened).toBe(1);
+  });
+
+  it('listens only while somebody is watching', async () => {
+    const at = instance();
+    expect(at.connections.opened).toBe(0);
+    const one = await watch(at);
+    const two = await watch(at);
+    await vi.waitFor(() => expect(at.connections.open).toBe(1));
+    await one.leave();
+    expect(at.connections.open).toBe(1);
+    await two.leave();
+    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+
+    await append(0, 2);
+    const later = await watch(at);
+    expect(await later.until(2)).toEqual([1, 2]);
+  });
+
+  it('ends the streams when the server stops', async () => {
+    const at = instance();
+    const viewer = await watch(at);
+    await append(0, 2);
+    await viewer.until(2);
+    at.live.close();
+    await viewer.untilEnd();
+    await (await watch(at)).untilEnd();
+    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+  });
+});
+
+describe('losing the listener', () => {
+  it('sends what was stored while it was down', async () => {
+    const at = instance();
+    const viewer = await watch(at);
+    await append(0, 3);
+    await viewer.until(3);
+
+    at.connections.state.down = true;
+    at.connections.cutAll();
+    await append(3, 6);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(viewer.received()).toHaveLength(3);
+    at.connections.state.down = false;
+
+    expect(await viewer.until(6)).toEqual(orders(1, 6));
+    await append(6, 8);
+    expect(await viewer.until(8)).toEqual(orders(1, 8));
+  });
+
+  it('notices a connection that hears nothing, without being told', async () => {
+    const at = instance({ checkMs: 20 });
+    // As through a pooler, or a connection that died in silence.
+    at.connections.state.deaf = true;
+    const viewer = await watch(at);
+    await vi.waitFor(() => expect(at.connections.opened).toBeGreaterThan(1));
+    await append(0, 3);
+    // Not even then does a viewer miss anything: each new connection reads again.
+    expect(await viewer.until(3)).toEqual(orders(1, 3));
+
+    at.connections.state.deaf = false;
+    await append(3, 5);
+    expect(await viewer.until(5)).toEqual(orders(1, 5));
+  });
+});

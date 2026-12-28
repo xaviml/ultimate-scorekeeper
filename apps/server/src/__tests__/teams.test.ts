@@ -11,6 +11,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import * as schema from '../db/schema';
+import type { LiveEvents } from '../liveEvents';
 
 const client = new PGlite();
 const db = drizzle(client, { schema });
@@ -30,6 +31,7 @@ const server = createApp(
     },
   },
   async () => false,
+  {} as LiveEvents,
 );
 
 const ask = (who: string | null, method: string, path: string, body?: unknown) =>
