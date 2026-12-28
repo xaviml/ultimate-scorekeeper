@@ -15,6 +15,7 @@ export function Modal({
   size = 'lg',
   showClose = false,
   headerAction,
+  keepOnBackdrop = false,
   children,
 }: {
   title?: string;
@@ -24,6 +25,8 @@ export function Modal({
   showClose?: boolean;
   /** Control rendered in the header, to the left of the ✕. */
   headerAction?: ReactNode;
+  /** For a long draft, which a stray click outside must not throw away. */
+  keepOnBackdrop?: boolean;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -47,6 +50,7 @@ export function Modal({
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
+        if (keepOnBackdrop) return;
         if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
       }}
     >

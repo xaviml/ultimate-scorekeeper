@@ -4,6 +4,7 @@ import { back } from '../hooks/useRoute';
 import { useT } from '../i18n/useT';
 import { formatDays } from '../state/dateFormat';
 import { editTournament, fetchTournament } from '../state/tournamentsApi';
+import { DivisionList } from './DivisionList';
 import { PencilIcon, TrophyIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
@@ -11,7 +12,7 @@ import { TournamentDialog } from './TournamentDialog';
 import { Refusal, TournamentStatusTag } from './tournamentParts';
 import { bodyText, cardAction, fieldLabel, screenClass } from './ui';
 
-/** One tournament (/organize/<id>), where its organizers see and edit its details. */
+/** One tournament (/organize/<id>), where its organizers edit its details and divisions. */
 export function TournamentPage({ id, onExpired }: { id: string; onExpired: () => void }) {
   const { t } = useT();
   const load = useCallback(() => fetchTournament(id), [id]);
@@ -27,35 +28,38 @@ export function TournamentPage({ id, onExpired }: { id: string; onExpired: () =>
         onBack={() => back({ name: 'organize', failed: false })}
       />
       {tournament ? (
-        <SectionCard
-          title={t('tournamentDetails')}
-          icon={<TrophyIcon size="w-4 h-4" />}
-          action={
-            <button type="button" className={cardAction} onClick={() => setEditing(true)}>
-              <PencilIcon size="w-3.5 h-3.5" />
-              {t('tournamentEdit')}
-            </button>
-          }
-        >
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 break-words font-board text-lg leading-tight">
-              {tournament.name}
-            </p>
-            <TournamentStatusTag tournament={tournament} />
-          </div>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className={fieldLabel}>{t('tournamentDates')}</dt>
-              <dd className="text-sm">{formatDays(tournament.startsOn, tournament.endsOn)}</dd>
+        <>
+          <SectionCard
+            title={t('tournamentDetails')}
+            icon={<TrophyIcon size="w-4 h-4" />}
+            action={
+              <button type="button" className={cardAction} onClick={() => setEditing(true)}>
+                <PencilIcon size="w-3.5 h-3.5" />
+                {t('tournamentEdit')}
+              </button>
+            }
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 break-words font-board text-lg leading-tight">
+                {tournament.name}
+              </p>
+              <TournamentStatusTag tournament={tournament} />
             </div>
-            {tournament.venue && (
-              <div className="min-w-0">
-                <dt className={fieldLabel}>{t('tournamentVenue')}</dt>
-                <dd className="break-words text-sm">{tournament.venue}</dd>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt className={fieldLabel}>{t('tournamentDates')}</dt>
+                <dd className="text-sm">{formatDays(tournament.startsOn, tournament.endsOn)}</dd>
               </div>
-            )}
-          </dl>
-        </SectionCard>
+              {tournament.venue && (
+                <div className="min-w-0">
+                  <dt className={fieldLabel}>{t('tournamentVenue')}</dt>
+                  <dd className="break-words text-sm">{tournament.venue}</dd>
+                </div>
+              )}
+            </dl>
+          </SectionCard>
+          <DivisionList tournamentId={id} onExpired={onExpired} />
+        </>
       ) : (
         <SectionCard>
           {answer && !answer.ok ? (

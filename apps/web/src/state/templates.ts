@@ -1,3 +1,5 @@
+import type { DivisionRules } from '@scorekeeper/contracts';
+import { defaultConfig } from '@scorekeeper/core';
 import type { GameConfig, SavedTemplate, TemplateSettings } from '@scorekeeper/core';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:saved-templates';
@@ -118,6 +120,30 @@ export function applyTemplate(
     trackTurnoverPlayers: stats.trackTurnoverPlayers,
     trackPasses: stats.trackPasses,
     lines: { ...cfg.lines, enabled: stats.linesEnabled },
+  };
+}
+
+/**
+ * What a template says of a tournament division: its rules, without the field and the
+ * statistics, which are each game's own.
+ */
+export function divisionRulesFrom(settings: Parameters<typeof applyTemplate>[1]): DivisionRules {
+  const cfg = applyTemplate(defaultConfig, settings);
+  return {
+    division: cfg.division,
+    mixedRule: cfg.mixedRule,
+    lineSize: cfg.lineSize,
+    winConditionsEnabled: cfg.winConditionsEnabled,
+    targetScore: cfg.targetScore,
+    timeLimitMinutes: cfg.timeLimitMinutes,
+    endCap: cfg.endCap,
+    halfTimeEnabled: cfg.halfTimeEnabled,
+    halfScore: cfg.halfScore,
+    halfTimeLimitMinutes: cfg.halfTimeLimitMinutes,
+    halfTimeBreakSeconds: cfg.halfTimeBreakSeconds,
+    halfCap: cfg.halfCap,
+    timeouts: cfg.timeouts,
+    waterBreaks: cfg.waterBreaks,
   };
 }
 
