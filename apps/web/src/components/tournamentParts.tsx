@@ -49,6 +49,7 @@ export function ConfirmRemoveDialog({
   title,
   question,
   confirmLabel,
+  blocked,
   remove,
   onRemoved,
   onExpired,
@@ -57,6 +58,8 @@ export function ConfirmRemoveDialog({
   title: string;
   question: string;
   confirmLabel: string;
+  /** Why it cannot be removed, when our server answers 409: there is nothing to confirm then. */
+  blocked?: string;
   remove: () => Promise<Answer<null>>;
   onRemoved: () => void;
   onExpired: () => void;
@@ -76,6 +79,18 @@ export function ConfirmRemoveDialog({
     setRefused(answer.status);
     if (answer.status === 401) onExpired();
   };
+
+  if (blocked !== undefined && refused === 409)
+    return (
+      <Modal title={title} onClose={onClose} size="sm">
+        <p role="alert" className="text-sm text-chalk/80 break-words">
+          {blocked}
+        </p>
+        <button type="button" className={`${secondaryButton} w-full`} onClick={onClose}>
+          {t('btnOk')}
+        </button>
+      </Modal>
+    );
 
   return (
     <Modal title={title} onClose={onClose} size="sm">

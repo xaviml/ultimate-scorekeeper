@@ -27,16 +27,3 @@ export const tournamentDivisionSchema = z.object({
 });
 
 export type TournamentDivision = z.infer<typeof tournamentDivisionSchema>;
-
-/**
- * What would be lost with a division: the body of the 409 that answers removing one that
- * has something in it, until the request says how many played games it accepts losing
- * (`?games=`).
- */
-export const divisionContentsSchema = z.object({
-  /** Those with at least one event stored. */
-  games: z.int().min(0),
-  teams: z.int().min(0),
-});
-
-export type DivisionContents = z.infer<typeof divisionContentsSchema>;

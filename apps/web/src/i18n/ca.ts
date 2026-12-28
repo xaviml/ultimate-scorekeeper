@@ -1382,10 +1382,7 @@ export const ca: typeof en = {
   divisionRemove: 'Eliminar {name}',
   divisionRemoveTitle: 'Eliminar aquesta divisió?',
   divisionRemoveConfirm: 'Eliminar "{name}", amb les seves regles i equips? No es pot desfer.',
-  divisionRemoveGame:
-    'Eliminar "{name}", amb les seves regles i equips? Es perdrà 1 partit jugat. No es pot desfer.',
-  divisionRemoveGames:
-    'Eliminar "{name}", amb les seves regles i equips? Es perdran {n} partits jugats. No es pot desfer.',
+  divisionHasGames: '"{name}" té partits, així que no es pot eliminar.',
   divisionRemoveButton: 'Eliminar la divisió',
   divisionPerSide: '{n} per equip',
   divisionWaterOn: 'Amb pauses d’hidratació',

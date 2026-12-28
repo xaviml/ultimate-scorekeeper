@@ -1,15 +1,14 @@
-import type { DivisionContents, TournamentDivision } from '@scorekeeper/contracts';
+import type { TournamentDivision } from '@scorekeeper/contracts';
 import { useCallback, useState } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
 import { useT } from '../i18n/useT';
-import { refusalKey } from '../state/tournaments';
 import { addDivision, editDivision, fetchDivisions, removeDivision } from '../state/tournamentsApi';
 import { DivisionDialog } from './DivisionDialog';
 import { PencilIcon, PlayersIcon, PlusIcon, BinIcon } from './icons';
 import { SectionCard } from './SectionCard';
 import { TeamList } from './TeamList';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
-import { bodyText, cardAction, errorText } from './ui';
+import { bodyText, cardAction } from './ui';
 
 const CATEGORY_LABEL = {
   open: 'divisionOpen',
@@ -33,14 +32,7 @@ export function DivisionList({
   const { answer, setAnswer, retry } = useAnswer(load, onExpired);
   /** The division in the dialog, or 'new' while adding one. */
   const [editing, setEditing] = useState<TournamentDivision | 'new' | null>(null);
-  /** The division being asked about, with what would be lost. */
-  const [removing, setRemoving] = useState<{
-    division: TournamentDivision;
-    contents: DivisionContents;
-  } | null>(null);
-  /** The division whose removal is on its way, and the one that could not be removed. */
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ id: string; status: number } | null>(null);
+  const [removing, setRemoving] = useState<TournamentDivision | null>(null);
   const divisions = answer?.ok ? answer.data : null;
 
   /** The list without the division `id`, and with `saved` in its place by name. */
@@ -51,25 +43,6 @@ export function DivisionList({
       if (saved) data.push(saved);
       return { ok: true, data: data.sort((a, b) => a.name.localeCompare(b.name)) };
     });
-
-  /** Removes it straight away when nothing is lost with it, and asks otherwise. */
-  const remove = async (division: TournamentDivision) => {
-    setBusy(division.id);
-    setFailed(null);
-    const answer = await removeDivision(tournamentId, division.id);
-    setBusy(null);
-    if (answer.ok || answer.status === 404) return replace(division.id);
-    if ('contents' in answer) return setRemoving({ division, contents: answer.contents });
-    setFailed({ id: division.id, status: answer.status });
-    if (answer.status === 401) onExpired();
-  };
-
-  const question = ({ division: { name }, contents: { games } }: NonNullable<typeof removing>) => {
-    if (games === 0) return t('divisionRemoveConfirm', { name });
-    return games === 1
-      ? t('divisionRemoveGame', { name })
-      : t('divisionRemoveGames', { name, n: games });
-  };
 
   const summary = ({ rules }: TournamentDivision) =>
     [
@@ -127,17 +100,11 @@ export function DivisionList({
                   className={cardAction}
                   aria-label={t('divisionRemove', { name: division.name })}
                   title={t('divisionRemove', { name: division.name })}
-                  disabled={busy !== null}
-                  onClick={() => void remove(division)}
+                  onClick={() => setRemoving(division)}
                 >
                   <BinIcon size="w-3.5 h-3.5" />
                 </button>
               </div>
-              {failed?.id === division.id && (
-                <p role="alert" className={errorText}>
-                  {t(refusalKey(failed.status))}
-                </p>
-              )}
               <TeamList
                 tournamentId={tournamentId}
                 divisionId={division.id}
@@ -167,20 +134,13 @@ export function DivisionList({
       )}
       {removing && (
         <ConfirmRemoveDialog
-          // Asked anew when there turn out to be more games than it said.
-          key={removing.contents.games}
           title={t('divisionRemoveTitle')}
-          question={question(removing)}
+          question={t('divisionRemoveConfirm', { name: removing.name })}
           confirmLabel={t('divisionRemoveButton')}
-          remove={async () => {
-            const { division, contents } = removing;
-            const answer = await removeDivision(tournamentId, division.id, contents.games);
-            if (!answer.ok && 'contents' in answer)
-              setRemoving({ division, contents: answer.contents });
-            return answer;
-          }}
+          blocked={t('divisionHasGames', { name: removing.name })}
+          remove={() => removeDivision(tournamentId, removing.id)}
           onRemoved={() => {
-            replace(removing.division.id);
+            replace(removing.id);
             setRemoving(null);
           }}
           onExpired={onExpired}

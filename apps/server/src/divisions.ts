@@ -1,13 +1,9 @@
-import {
-  divisionDetailsSchema,
-  type DivisionContents,
-  type TournamentDivision,
-} from '@scorekeeper/contracts';
-import { and, asc, count, countDistinct, eq } from 'drizzle-orm';
+import { divisionDetailsSchema, type TournamentDivision } from '@scorekeeper/contracts';
+import { and, asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { divisionOfTournament, UUID, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { divisions, gameEvents, games, teams } from './db/schema';
+import { divisions, gameEvents, games } from './db/schema';
 import { jsonBody } from './jsonBody';
 import { teamRoutes } from './teams';
 
@@ -21,42 +17,31 @@ const addressed = (tournamentId: string, divisionId: string) =>
   and(eq(divisions.tournamentId, tournamentId), eq(divisions.id, divisionId));
 
 /**
- * Removes a division and all that is in it. One with teams or played games stays, and
- * its contents are answered, unless `accepted` is the number of games it has now: what
- * is lost is what was last shown to whoever asks. Null when there is no such division.
+ * Removes a division, with its teams, unless it has games: one with an event stored,
+ * played or being played, stays.
  */
-const removeDivision = (
-  db: Database,
-  tournamentId: string,
-  divisionId: string,
-  accepted: string | undefined,
-) =>
-  db.transaction(async (tx): Promise<DivisionContents | null | undefined> => {
-    // Until the end of the transaction no team or game can be added to it, and no
-    // event to its games (`appendEvents` locks the game), so what is counted holds.
+const removeDivision = (db: Database, tournamentId: string, divisionId: string) =>
+  db.transaction(async (tx) => {
+    // Until the end of the transaction no game can be added to it, and no event to its
+    // games (`appendEvents` locks the game), so what is read holds.
     const [found] = await tx
       .select({ id: divisions.id })
       .from(divisions)
       .where(addressed(tournamentId, divisionId))
       .for('update');
-    if (!found) return null;
+    if (!found) return 'notFound';
     const inDivision = and(eq(games.tournamentId, tournamentId), eq(games.divisionId, divisionId));
     await tx.select({ id: games.id }).from(games).where(inDivision).for('update');
 
     const [played] = await tx
-      .select({ games: countDistinct(gameEvents.gameId) })
+      .select({ id: games.id })
       .from(gameEvents)
       .innerJoin(games, eq(games.id, gameEvents.gameId))
-      .where(inDivision);
-    const [own] = await tx
-      .select({ teams: count() })
-      .from(teams)
-      .where(and(eq(teams.tournamentId, tournamentId), eq(teams.divisionId, divisionId)));
-    const contents = { games: played!.games, teams: own!.teams };
-
-    const empty = contents.games === 0 && contents.teams === 0;
-    if (!empty && accepted !== String(contents.games)) return contents;
+      .where(inDivision)
+      .limit(1);
+    if (played) return 'hasGames';
     await tx.delete(divisions).where(addressed(tournamentId, divisionId));
+    return 'removed';
   });
 
 /**
@@ -97,10 +82,9 @@ export function divisionRoutes(db: Database) {
 
   routes.delete('/:divisionId', async (c) => {
     const id = c.req.param('divisionId');
-    if (!UUID.test(id)) return c.body(null, 404);
-    const refused = await removeDivision(db, c.var.tournament.id, id, c.req.query('games'));
-    if (refused === null) return c.body(null, 404);
-    return refused ? c.json<DivisionContents>(refused, 409) : c.body(null, 204);
+    const outcome = UUID.test(id) ? await removeDivision(db, c.var.tournament.id, id) : 'notFound';
+    if (outcome === 'notFound') return c.body(null, 404);
+    return c.body(null, outcome === 'hasGames' ? 409 : 204);
   });
 
   routes.use('/:divisionId/teams/*', divisionOfTournament(db));
