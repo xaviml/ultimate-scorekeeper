@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -38,6 +39,50 @@ export const divisions = pgTable(
     rules: jsonb('rules').$type<DivisionRules>().notNull(),
   },
   (table) => [index('divisions_tournament_id_idx').on(table.tournamentId)],
+);
+
+export const teams = pgTable(
+  'teams',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    divisionId: uuid('division_id')
+      .notNull()
+      .references(() => divisions.id, { onDelete: 'cascade' }),
+    /** In capitals, and no two of a division alike, as the two teams of a game cannot be. */
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+  },
+  (table) => [
+    unique('teams_division_id_name_unique').on(table.divisionId, table.name),
+    index('teams_tournament_id_idx').on(table.tournamentId),
+  ],
+);
+
+/** The teams' rosters. */
+export const players = pgTable(
+  'players',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    teamId: uuid('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    /** Its place on the roster, which is kept as it was written. */
+    position: integer('position').notNull(),
+    /** Empty when the player is known by name alone, as the name is by number alone. */
+    number: text('number').notNull(),
+    name: text('name').notNull(),
+    gender: text('gender', { enum: ['male', 'female'] }),
+  },
+  (table) => [
+    index('players_team_id_idx').on(table.teamId),
+    index('players_tournament_id_idx').on(table.tournamentId),
+  ],
 );
 
 /** Who organizes each tournament. All of its organizers can do the same. */
