@@ -26,6 +26,7 @@ import { SectionCard } from './SectionCard';
 import { Segmented } from './Segmented';
 import { TeamEditDialog } from './TeamEditDialog';
 import {
+  cardAction,
   dangerButton,
   errorText,
   fieldLabel,
@@ -242,11 +243,7 @@ export default function TeamsScreen({ onBack }: { onBack: () => void }) {
           icon={<ShirtIcon size="w-4 h-4" />}
           className="!space-y-0"
           action={
-            <button
-              type="button"
-              className="flex items-center gap-1 h-8 rounded-md px-2.5 text-xs border border-line bg-pitch text-accent font-board font-semibold active:scale-[0.99]"
-              onClick={() => setCreating(true)}
-            >
+            <button type="button" className={cardAction} onClick={() => setCreating(true)}>
               <PlusIcon size="w-3.5 h-3.5" />
               {t('teamsNewTeam')}
             </button>

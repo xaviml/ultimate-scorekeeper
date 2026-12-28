@@ -1,9 +1,15 @@
 import { healthSchema, signInMethodsSchema } from '@scorekeeper/contracts';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import type { Database } from '../db/connect';
 
-const signIn = { methods: { google: false, email: true }, handler: () => new Response('auth') };
-const app = createApp(signIn);
+const signIn = {
+  methods: { google: false, email: true },
+  handler: () => new Response('auth'),
+  organizerOf: async () => null,
+};
+// None of these routes reads the database.
+const app = createApp({} as Database, signIn);
 
 describe('GET /health', () => {
   it('answers what the contract says', async () => {

@@ -5,6 +5,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -22,6 +23,23 @@ export const tournaments = pgTable('tournaments', {
   endsOn: date('ends_on').notNull(),
   venue: text('venue'),
 });
+
+/** Who organizes each tournament. All of its organizers can do the same. */
+export const tournamentOrganizers = pgTable(
+  'tournament_organizers',
+  {
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tournamentId, table.userId] }),
+    index('tournament_organizers_user_id_idx').on(table.userId),
+  ],
+);
 
 /*
  * The organizers' accounts. Better Auth (src/signIn.ts) reads and writes these five

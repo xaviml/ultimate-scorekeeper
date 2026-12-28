@@ -1,0 +1,76 @@
+import {
+  tournamentDetailsSchema,
+  type Tournament,
+  type TournamentDetails,
+} from '@scorekeeper/contracts';
+import { asc, desc, eq, getTableColumns } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { validator } from 'hono/validator';
+import { organizesTournament, signedIn, type TournamentEnv } from './access';
+import type { Database } from './db/connect';
+import { tournamentOrganizers, tournaments } from './db/schema';
+import type { SignIn } from './signIn';
+import { slugOf, withRandomEnding } from './slug';
+
+const details = validator('json', (body, c) => {
+  const { data, error } = tournamentDetailsSchema.safeParse(body);
+  return data ?? c.json({ issues: error!.issues }, 400);
+});
+
+/**
+ * An organizer's tournaments. Whatever hangs from `/:tournamentId` is already only for
+ * that tournament's organizers.
+ */
+export function tournamentRoutes(db: Database, signIn: SignIn) {
+  const routes = new Hono<TournamentEnv>();
+
+  routes.use(signedIn(signIn));
+  routes.use('/:tournamentId/*', organizesTournament(db));
+
+  routes.get('/', async (c) => {
+    const own = await db
+      .select(getTableColumns(tournaments))
+      .from(tournaments)
+      .innerJoin(tournamentOrganizers, eq(tournamentOrganizers.tournamentId, tournaments.id))
+      .where(eq(tournamentOrganizers.userId, c.var.organizer.id))
+      .orderBy(desc(tournaments.startsOn), asc(tournaments.name), asc(tournaments.id));
+    return c.json<Tournament[]>(own);
+  });
+
+  routes.post('/', details, async (c) =>
+    c.json<Tournament>(await createTournament(db, c.var.organizer.id, c.req.valid('json')), 201),
+  );
+
+  routes.get('/:tournamentId', (c) => c.json<Tournament>(c.var.tournament));
+
+  routes.put('/:tournamentId', details, async (c) => {
+    const [edited] = await db
+      .update(tournaments)
+      .set(c.req.valid('json'))
+      .where(eq(tournaments.id, c.var.tournament.id))
+      .returning();
+    return c.json<Tournament>(edited!);
+  });
+
+  return routes;
+}
+
+/** Stores a tournament together with its first organizer, under a slug nobody else has. */
+function createTournament(db: Database, userId: string, details: TournamentDetails) {
+  return db.transaction(async (tx) => {
+    const base = slugOf(details.name);
+    let slug = base;
+    for (;;) {
+      const [created] = await tx
+        .insert(tournaments)
+        .values({ ...details, slug })
+        .onConflictDoNothing({ target: tournaments.slug })
+        .returning();
+      if (created) {
+        await tx.insert(tournamentOrganizers).values({ tournamentId: created.id, userId });
+        return created;
+      }
+      slug = withRandomEnding(base);
+    }
+  });
+}

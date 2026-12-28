@@ -22,6 +22,16 @@ export const hintText = 'text-xs leading-snug text-chalk/50 pt-1';
 /** What went wrong with a field, under it. */
 export const errorText = 'text-xs leading-snug text-signal';
 
+/** What a page says in a sentence: loading, nothing yet, why something failed. */
+export const bodyText = 'text-sm text-chalk/70';
+
+/** A page's body, under its PageHeader. */
+export const screenClass = 'min-h-dvh bg-pitch text-chalk p-4 pb-10 max-w-2xl mx-auto space-y-4';
+
+/** The small button in the corner of a SectionCard's heading. */
+export const cardAction =
+  'flex items-center gap-1 h-8 rounded-md px-2.5 text-xs border border-line bg-pitch text-accent font-board font-semibold active:scale-[0.99]';
+
 export const sectionTitle =
   'font-board text-accent text-sm font-semibold uppercase tracking-widest';
 

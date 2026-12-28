@@ -12,7 +12,7 @@ const db = connect();
 await db.execute(sql`select 1`);
 
 const signIn = createSignIn(db, process.env);
-const app = createApp(signIn);
+const app = createApp(db, signIn);
 
 // Set in the Docker image. In development, Vite serves the app instead.
 if (process.env.WEB_DIR) app.route('/', web(process.env.WEB_DIR));

@@ -20,8 +20,10 @@ export type Route =
   | { name: 'teams' }
   | { name: 'guide' }
   | { name: 'statsGuide' }
-  /** Where an organizer signs in. `failed` is where a link or a visit to Google that did not work leads. */
-  | { name: 'organize'; failed: boolean };
+  /** Where an organizer signs in, and then finds their tournaments. `failed` is where a link or a visit to Google that did not work leads. */
+  | { name: 'organize'; failed: boolean }
+  /** One of the organizer's tournaments. */
+  | { name: 'tournament'; id: string };
 
 /**
  * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and the
@@ -56,6 +58,10 @@ export function parseRoute(pathname: string): Route {
   if (tournamentsEnabled()) {
     if (path === 'organize') return { name: 'organize', failed: false };
     if (path === 'organize/failed') return { name: 'organize', failed: true };
+    if (path.startsWith('organize/')) {
+      const id = safeDecode(path.slice('organize/'.length));
+      if (id) return { name: 'tournament', id };
+    }
   }
   return { name: 'setup' };
 }
@@ -91,6 +97,8 @@ function relativePath(route: Route): string {
       return 'guide/advanced';
     case 'organize':
       return route.failed ? 'organize/failed' : 'organize';
+    case 'tournament':
+      return `organize/${encodeURIComponent(route.id)}`;
   }
 }
 
