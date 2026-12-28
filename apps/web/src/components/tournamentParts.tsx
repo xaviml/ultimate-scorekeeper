@@ -1,8 +1,11 @@
 import type { Tournament } from '@scorekeeper/contracts';
+import { useState } from 'react';
 import { useT } from '../i18n/useT';
 import { calendarDay } from '../state/dateFormat';
 import { refusalKey, tournamentStatus } from '../state/tournaments';
-import { bodyText, secondaryButton } from './ui';
+import type { Answer } from '../state/tournamentsApi';
+import { Modal } from './Modal';
+import { bodyText, dangerButton, errorText, secondaryButton } from './ui';
 
 const STATUS_LABEL = {
   preparation: 'tournamentPreparation',
@@ -38,5 +41,63 @@ export function Refusal({ status, onRetry }: { status: number; onRetry: () => vo
         </button>
       )}
     </>
+  );
+}
+
+/** Asks before removing something from our server, and says why it could not. */
+export function ConfirmRemoveDialog({
+  title,
+  question,
+  confirmLabel,
+  remove,
+  onRemoved,
+  onExpired,
+  onClose,
+}: {
+  title: string;
+  question: string;
+  confirmLabel: string;
+  remove: () => Promise<Answer<null>>;
+  onRemoved: () => void;
+  onExpired: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<number | null>(null);
+
+  const confirm = async () => {
+    setBusy(true);
+    setRefused(null);
+    const answer = await remove();
+    setBusy(false);
+    // Someone else removed it first, which is what was asked for.
+    if (answer.ok || answer.status === 404) return onRemoved();
+    setRefused(answer.status);
+    if (answer.status === 401) onExpired();
+  };
+
+  return (
+    <Modal title={title} onClose={onClose} size="sm">
+      <p className="text-sm text-chalk/80 break-words">{question}</p>
+      {refused !== null && (
+        <p role="alert" className={errorText}>
+          {t(refusalKey(refused))}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" className={secondaryButton} onClick={onClose}>
+          {t('btnCancel')}
+        </button>
+        <button
+          type="button"
+          className={dangerButton}
+          disabled={busy}
+          onClick={() => void confirm()}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
   );
 }

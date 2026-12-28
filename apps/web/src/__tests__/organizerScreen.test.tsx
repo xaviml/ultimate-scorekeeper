@@ -1,4 +1,9 @@
-import type { SignInMethods, Tournament, TournamentDivision } from '@scorekeeper/contracts';
+import type {
+  SignInMethods,
+  Tournament,
+  TournamentDivision,
+  TournamentTeam,
+} from '@scorekeeper/contracts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +18,8 @@ const server = {
   tournaments: [] as Tournament[],
   divisions: [] as TournamentDivision[],
   divisionStatus: 200,
+  teams: [] as TournamentTeam[],
+  teamStatus: 200,
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -37,10 +44,27 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       server.signedIn = false;
       return json({ success: true });
   }
+  if (path.split('/')[6] === 'teams') return answerTeams(path.split('/')[7], init);
   if (path.split('/')[4] === 'divisions') return answerDivisions(path.split('/')[5], init);
   return path.startsWith('/api/tournaments')
     ? answerTournaments(path.split('/')[3], init)
     : json(null, 404);
+}
+
+/** The teams of whichever division: the tests that add any have only one. */
+function answerTeams(id: string | undefined, init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  const method = init?.method ?? 'GET';
+  if (method === 'GET') return json(server.teams);
+  if (server.teamStatus !== 200) return json(null, server.teamStatus);
+  if (method === 'DELETE') {
+    server.teams = server.teams.filter((team) => team.id !== id);
+    return new Response(null, { status: 204 });
+  }
+  const body = JSON.parse(String(init?.body));
+  const saved = { ...body, id: id ?? `e${server.teams.length + 1}`, name: body.name.toUpperCase() };
+  server.teams = [...server.teams.filter((team) => team.id !== id), saved];
+  return json(saved, id ? 200 : 201);
 }
 
 function answerDivisions(id: string | undefined, init?: RequestInit): Response {
@@ -103,6 +127,8 @@ beforeEach(() => {
     tournaments: [],
     divisions: [],
     divisionStatus: 200,
+    teams: [],
+    teamStatus: 200,
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -519,5 +545,109 @@ describe('a tournament’s divisions', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
     expect(dialog().getByLabelText('Name')).toHaveValue('Open');
+  });
+});
+
+describe('a division’s teams', () => {
+  const press = async (name: string | RegExp) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  /** The open dialog: the setup screen, hidden underneath, has the same fields. */
+  const dialog = (heading: string | RegExp = /^(New|Edit) team$/) =>
+    within(screen.getByRole('heading', { name: heading }).closest('.fixed') as HTMLElement);
+  const nameIt = (value: string) =>
+    fireEvent.change(dialog().getByLabelText('Team name'), { target: { value } });
+  const closed = () =>
+    waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+  const create = async () => {
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+    await closed();
+  };
+
+  beforeEach(async () => {
+    server.signedIn = true;
+    server.tournaments = [
+      {
+        id: 't1',
+        slug: 'spring-cup',
+        name: 'Spring Cup',
+        startsOn: '2027-04-10',
+        endsOn: '2027-04-11',
+        venue: null,
+      },
+    ];
+    server.divisions = [
+      { id: 'd1', name: 'Mixed', rules: { division: 'mixed' } } as TournamentDivision,
+    ];
+    server.divisions[0]!.rules.waterBreaks = { enabled: false } as never;
+    await openApp('/organize/t1');
+    await screen.findByRole('button', { name: 'Add team' });
+  });
+
+  it('are added without a roster', async () => {
+    await press('Add team');
+    expect(dialog().getByRole('button', { name: 'Create' })).toBeDisabled();
+    nameIt(' Ravens ');
+    await create();
+
+    expect(server.teams).toMatchObject([{ name: 'RAVENS', players: [] }]);
+    expect(screen.getByRole('button', { name: /RAVENS.*0 players/ })).toBeVisible();
+    expect(lastRequest()?.path).toBe('/api/tournaments/t1/divisions/d1/teams');
+  });
+
+  it('take a pasted roster and players typed one by one', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    fireEvent.click(dialog().getByRole('button', { name: 'Import' }));
+    fireEvent.change(screen.getByLabelText('Players to import'), {
+      target: { value: '12 Marc MMP\n7 Ada FMP' },
+    });
+    await press('Import 2');
+    fireEvent.change(dialog().getByPlaceholderText('Name'), { target: { value: 'Kim' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add' }));
+    await create();
+
+    expect(server.teams[0]!.players).toMatchObject([
+      { number: '12', name: 'Marc', gender: 'male' },
+      { number: '7', name: 'Ada', gender: 'female' },
+      { number: '', name: 'Kim' },
+    ]);
+    expect(screen.getByRole('button', { name: /RAVENS.*3 players/ })).toBeVisible();
+  });
+
+  it('are edited, and removed after asking', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    await create();
+
+    await press(/RAVENS/);
+    nameIt('Crows');
+    fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await closed();
+    expect(server.teams).toMatchObject([{ id: 'e1', name: 'CROWS' }]);
+
+    await press(/CROWS/);
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove team' }));
+    expect(server.teams).toHaveLength(1);
+    fireEvent.click(dialog('Remove this team?').getByRole('button', { name: 'Remove team' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /CROWS/ })).toBeNull());
+    expect(server.teams).toEqual([]);
+  });
+
+  it('cannot take another’s name, here or on our server', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    await create();
+
+    await press('Add team');
+    nameIt('ravens');
+    expect(dialog().getByText('Another team already has this name')).toBeVisible();
+    expect(dialog().getByRole('button', { name: 'Create' })).toBeDisabled();
+
+    // Another organizer took the name since the list was asked for.
+    nameIt('Foxes');
+    server.teamStatus = 409;
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already has this name');
+    expect(dialog().getByLabelText('Team name')).toHaveValue('Foxes');
   });
 });

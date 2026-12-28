@@ -2,14 +2,13 @@ import type { TournamentDivision } from '@scorekeeper/contracts';
 import { useCallback, useState } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
 import { useT } from '../i18n/useT';
-import { refusalKey } from '../state/tournaments';
 import { addDivision, editDivision, fetchDivisions, removeDivision } from '../state/tournamentsApi';
 import { DivisionDialog } from './DivisionDialog';
 import { PencilIcon, PlayersIcon, PlusIcon, BinIcon } from './icons';
-import { Modal } from './Modal';
 import { SectionCard } from './SectionCard';
-import { Refusal } from './tournamentParts';
-import { bodyText, cardAction, dangerButton, errorText, secondaryButton } from './ui';
+import { TeamList } from './TeamList';
+import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
+import { bodyText, cardAction } from './ui';
 
 const CATEGORY_LABEL = {
   open: 'divisionOpen',
@@ -17,7 +16,10 @@ const CATEGORY_LABEL = {
   mixed: 'divisionMixed',
 } as const;
 
-/** A tournament's divisions, on its page: each with the rules its new games are played by. */
+/**
+ * A tournament's divisions, on its page: each with the rules its new games are played by,
+ * and its teams.
+ */
 export function DivisionList({
   tournamentId,
   onExpired,
@@ -77,30 +79,37 @@ export function DivisionList({
             <li
               key={division.id}
               data-division={division.id}
-              className="flex items-center gap-3 border-t border-line py-3 first:border-t-0"
+              className="space-y-2 border-t border-line py-3 first:border-t-0"
             >
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-board leading-tight">{division.name}</p>
-                <p className="pt-0.5 text-xs text-chalk/60">{summary(division)}</p>
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-board leading-tight">{division.name}</p>
+                  <p className="pt-0.5 text-xs text-chalk/60">{summary(division)}</p>
+                </div>
+                <button
+                  type="button"
+                  className={cardAction}
+                  aria-label={t('divisionEdit', { name: division.name })}
+                  title={t('divisionEdit', { name: division.name })}
+                  onClick={() => setEditing(division)}
+                >
+                  <PencilIcon size="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  className={cardAction}
+                  aria-label={t('divisionRemove', { name: division.name })}
+                  title={t('divisionRemove', { name: division.name })}
+                  onClick={() => setRemoving(division)}
+                >
+                  <BinIcon size="w-3.5 h-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                className={cardAction}
-                aria-label={t('divisionEdit', { name: division.name })}
-                title={t('divisionEdit', { name: division.name })}
-                onClick={() => setEditing(division)}
-              >
-                <PencilIcon size="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                className={cardAction}
-                aria-label={t('divisionRemove', { name: division.name })}
-                title={t('divisionRemove', { name: division.name })}
-                onClick={() => setRemoving(division)}
-              >
-                <BinIcon size="w-3.5 h-3.5" />
-              </button>
+              <TeamList
+                tournamentId={tournamentId}
+                divisionId={division.id}
+                onExpired={onExpired}
+              />
             </li>
           ))}
         </ul>
@@ -124,8 +133,10 @@ export function DivisionList({
         />
       )}
       {removing && (
-        <RemoveDivisionDialog
-          division={removing}
+        <ConfirmRemoveDialog
+          title={t('divisionRemoveTitle')}
+          question={t('divisionRemoveConfirm', { name: removing.name })}
+          confirmLabel={t('divisionRemoveButton')}
           remove={() => removeDivision(tournamentId, removing.id)}
           onRemoved={() => {
             replace(removing.id);
@@ -136,60 +147,5 @@ export function DivisionList({
         />
       )}
     </SectionCard>
-  );
-}
-
-function RemoveDivisionDialog({
-  division,
-  remove,
-  onRemoved,
-  onExpired,
-  onClose,
-}: {
-  division: TournamentDivision;
-  remove: () => ReturnType<typeof removeDivision>;
-  onRemoved: () => void;
-  onExpired: () => void;
-  onClose: () => void;
-}) {
-  const { t } = useT();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<number | null>(null);
-
-  const confirm = async () => {
-    setBusy(true);
-    setRefused(null);
-    const answer = await remove();
-    setBusy(false);
-    // Someone else removed it first, which is what was asked for.
-    if (answer.ok || answer.status === 404) return onRemoved();
-    setRefused(answer.status);
-    if (answer.status === 401) onExpired();
-  };
-
-  return (
-    <Modal title={t('divisionRemoveTitle')} onClose={onClose} size="sm">
-      <p className="text-sm text-chalk/80 break-words">
-        {t('divisionRemoveConfirm', { name: division.name })}
-      </p>
-      {refused !== null && (
-        <p role="alert" className={errorText}>
-          {t(refusalKey(refused))}
-        </p>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" className={secondaryButton} onClick={onClose}>
-          {t('btnCancel')}
-        </button>
-        <button
-          type="button"
-          className={dangerButton}
-          disabled={busy}
-          onClick={() => void confirm()}
-        >
-          {t('divisionRemoveButton')}
-        </button>
-      </div>
-    </Modal>
   );
 }

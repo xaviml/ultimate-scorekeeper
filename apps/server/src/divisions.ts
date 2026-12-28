@@ -1,10 +1,11 @@
 import { divisionDetailsSchema, type TournamentDivision } from '@scorekeeper/contracts';
 import { and, asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { UUID, type TournamentEnv } from './access';
+import { divisionOfTournament, UUID, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { divisions } from './db/schema';
 import { jsonBody } from './jsonBody';
+import { teamRoutes } from './teams';
 
 const details = jsonBody(divisionDetailsSchema);
 
@@ -58,6 +59,9 @@ export function divisionRoutes(db: Database) {
       : [];
     return c.body(null, removed ? 204 : 404);
   });
+
+  routes.use('/:divisionId/teams/*', divisionOfTournament(db));
+  routes.route('/:divisionId/teams', teamRoutes(db));
 
   return routes;
 }

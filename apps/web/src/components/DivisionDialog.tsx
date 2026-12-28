@@ -22,7 +22,15 @@ import { ChevronRightIcon } from './icons';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
 import { Segmented } from './Segmented';
-import { errorText, fieldLabel, inputClass, pillClass, primaryButton, secondaryButton } from './ui';
+import {
+  dialogFooter,
+  errorText,
+  fieldLabel,
+  inputClass,
+  pillClass,
+  primaryButton,
+  secondaryButton,
+} from './ui';
 
 /** The setup screen stays mounted, hidden, under this page: see `GameRulesForm`. */
 const ID_PREFIX = 'division-';
@@ -184,7 +192,7 @@ export function DivisionDialog({
         flat
       />
 
-      <div className="sticky -bottom-5 -mx-5 !-mb-5 space-y-2 border-t border-line bg-panel px-5 py-3">
+      <div className={dialogFooter}>
         {!halfScoreValid && (
           <button
             type="button"

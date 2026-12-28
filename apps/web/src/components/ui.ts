@@ -28,6 +28,10 @@ export const bodyText = 'text-sm text-chalk/70';
 /** A page's body, under its PageHeader. */
 export const screenClass = 'min-h-dvh bg-pitch text-chalk p-4 pb-10 max-w-2xl mx-auto space-y-4';
 
+/** A long dialog's buttons, pinned to its foot. */
+export const dialogFooter =
+  'sticky -bottom-5 -mx-5 !-mb-5 space-y-2 border-t border-line bg-panel px-5 py-3';
+
 /** The small button in the corner of a SectionCard's heading. */
 export const cardAction =
   'flex items-center gap-1 h-8 rounded-md px-2.5 text-xs border border-line bg-pitch text-accent font-board font-semibold active:scale-[0.99]';

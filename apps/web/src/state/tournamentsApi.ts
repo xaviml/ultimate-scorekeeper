@@ -1,8 +1,10 @@
 import type {
   DivisionDetails,
+  TeamDetails,
   Tournament,
   TournamentDetails,
   TournamentDivision,
+  TournamentTeam,
 } from '@scorekeeper/contracts';
 
 /** What our server answered: the data, or the status that says why not, 0 if no answer came. */
@@ -19,7 +21,11 @@ async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   }
 }
 
-const send = <T>(method: string, path: string, details: TournamentDetails | DivisionDetails) =>
+const send = <T>(
+  method: string,
+  path: string,
+  details: TournamentDetails | DivisionDetails | TeamDetails,
+) =>
   ask<T>(path, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -47,3 +53,21 @@ export const editDivision = (tournamentId: string, id: string, details: Division
   send<TournamentDivision>('PUT', divisionPath(tournamentId, id), details);
 export const removeDivision = (tournamentId: string, id: string) =>
   ask<null>(divisionPath(tournamentId, id), { method: 'DELETE' });
+
+const teamsOf = (tournamentId: string, divisionId: string) =>
+  `${divisionPath(tournamentId, divisionId)}/teams`;
+const teamPath = (tournamentId: string, divisionId: string, id: string) =>
+  teamsOf(tournamentId, divisionId) + pathOf(id);
+
+export const fetchTeams = (tournamentId: string, divisionId: string) =>
+  ask<TournamentTeam[]>(teamsOf(tournamentId, divisionId));
+export const addTeam = (tournamentId: string, divisionId: string, details: TeamDetails) =>
+  send<TournamentTeam>('POST', teamsOf(tournamentId, divisionId), details);
+export const editTeam = (
+  tournamentId: string,
+  divisionId: string,
+  id: string,
+  details: TeamDetails,
+) => send<TournamentTeam>('PUT', teamPath(tournamentId, divisionId, id), details);
+export const removeTeam = (tournamentId: string, divisionId: string, id: string) =>
+  ask<null>(teamPath(tournamentId, divisionId, id), { method: 'DELETE' });
