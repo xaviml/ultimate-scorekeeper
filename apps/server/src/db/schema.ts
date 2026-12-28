@@ -221,6 +221,11 @@ export const games = pgTable(
       .references(() => divisions.id, { onDelete: 'cascade' }),
     /** Goes up at every handover. Only events carrying it are accepted. */
     control: integer('control').notNull().default(1),
+    /**
+     * The name of whoever started it, when they gave one. Only for the tournament's
+     * organizers: never in an event, nor in anything the public can read.
+     */
+    scorekeeper: text('scorekeeper'),
   },
   (table) => [
     index('games_tournament_id_idx').on(table.tournamentId),

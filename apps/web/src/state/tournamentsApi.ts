@@ -2,6 +2,7 @@ import type {
   DivisionDetails,
   InvitationRequest,
   InvitationSent,
+  OrganizerGame,
   ReceivedInvitation,
   TeamDetails,
   Tournament,
@@ -61,9 +62,17 @@ export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
 export const acceptInvitation = (invitationId: string) =>
   ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
 
+const gamesOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/games`;
+const gamePath = (tournamentId: string, id: string) => gamesOf(tournamentId) + pathOf(id);
+
+export const fetchGames = (tournamentId: string) => ask<OrganizerGame[]>(gamesOf(tournamentId));
+export const removeGame = (tournamentId: string, id: string) =>
+  ask<null>(gamePath(tournamentId, id), { method: 'DELETE' });
+/** The live stream of the tournament's games, for `useGameList`. */
+export const gamesLivePath = (tournamentId: string) => `/api${gamesOf(tournamentId)}/live`;
 /** The live stream of a game's events, for `useLiveGame`. */
 export const gameEventsPath = (tournamentId: string, gameId: string) =>
-  `/api${tournamentPath(tournamentId)}/games${pathOf(gameId)}/events`;
+  `/api${gamePath(tournamentId, gameId)}/events`;
 
 const divisionsOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/divisions`;
 const divisionPath = (tournamentId: string, id: string) => divisionsOf(tournamentId) + pathOf(id);

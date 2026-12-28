@@ -32,7 +32,12 @@ export async function streamGame(
   if (!game) return new Response(null, { status: 404 });
 
   // The id as stored, which is what notifications carry.
-  return new Response(live.stream({ ...ref, gameId: game.id }, firstWanted(request)), {
+  return eventStream(live.streamGame({ ...ref, gameId: game.id }, firstWanted(request)));
+}
+
+/** Answers with Server-Sent Events. */
+export const eventStream = (messages: ReadableStream<Uint8Array>) =>
+  new Response(messages, {
     headers: {
       'Content-Type': 'text/event-stream',
       // `no-transform` keeps Caddy and Cloudflare from compressing it, which would
@@ -41,4 +46,3 @@ export async function streamGame(
       'X-Accel-Buffering': 'no',
     },
   });
-}

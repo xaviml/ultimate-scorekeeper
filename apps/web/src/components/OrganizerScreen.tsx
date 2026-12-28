@@ -3,9 +3,10 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'reac
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { useT } from '../i18n/useT';
 import { authClient, fetchSignInMethods, statusOf } from '../state/authClient';
-import { routePath, type Route } from '../state/route';
+import { routePath, type OrganizerRoute, type Route } from '../state/route';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
+import { TournamentGames } from './TournamentGames';
 import { TournamentList } from './TournamentList';
 import { TournamentPage } from './TournamentPage';
 import {
@@ -19,24 +20,24 @@ import {
 } from './ui';
 
 /**
- * The organizers' pages: signing in and their tournaments (/organize), and one of those
- * tournaments (/organize/<id>). They are the only ones that need our server or know about
- * accounts: the rest of the app never asks for one.
+ * The organizers' pages: signing in and their tournaments (/organize), one of those
+ * tournaments (/organize/<id>) and its games (/organize/<id>/games). They are the only ones
+ * that need our server or know about accounts: the rest of the app never asks for one.
  *
- * The list stays mounted under an open tournament, so backing out of it comes back to
- * the list where it was.
+ * Each page stays mounted under the one opened from it, so backing out comes back to it
+ * where it was.
  */
 export default function OrganizerScreen({
-  openId,
-  failed,
+  route,
   onBack,
 }: {
-  /** The tournament that is open, or null on the list. */
-  openId: string | null;
-  /** Back from a link or from Google without having signed in. */
-  failed: boolean;
+  route: OrganizerRoute;
   onBack: () => void;
 }) {
+  /** The tournament that is open, or null on the list. */
+  const openId = route.name === 'organize' ? null : route.id;
+  /** Back from a link or from Google without having signed in. */
+  const failed = route.name === 'organize' && route.failed;
   const { t } = useT();
   const session = authClient.useSession();
   /** Undefined while asking, null when the server does not answer. */
@@ -62,7 +63,22 @@ export default function OrganizerScreen({
     const { id, email } = session.data.user;
     return (
       <Fragment key={id}>
-        {openId !== null && <TournamentPage key={openId} id={openId} onExpired={onExpired} />}
+        {openId !== null && (
+          <Fragment key={openId}>
+            <TournamentPage
+              id={openId}
+              covered={route.name !== 'tournament'}
+              onExpired={onExpired}
+            />
+            {(route.name === 'tournamentGames' || route.name === 'tournamentGame') && (
+              <TournamentGames
+                tournamentId={openId}
+                openGame={route.name === 'tournamentGame' ? route.gameId : null}
+                onExpired={onExpired}
+              />
+            )}
+          </Fragment>
+        )}
         <div hidden={openId !== null} className={screenClass}>
           <PageHeader title={t('organizeTitle')} backLabel={t('guideBackShort')} onBack={onBack} />
           <TournamentList active={openId === null} onExpired={onExpired} />
@@ -91,9 +107,7 @@ export default function OrganizerScreen({
     return (
       <SignInForm
         methods={methods}
-        returnTo={
-          openId === null ? { name: 'organize', failed: false } : { name: 'tournament', id: openId }
-        }
+        returnTo={route.name === 'organize' ? { name: 'organize', failed: false } : route}
         problem={failed ? t('organizeFailed') : expired ? t('organizeExpired') : ''}
       />
     );

@@ -1419,4 +1419,26 @@ export const ca: typeof en = {
   teamRemoveTitle: 'Esborrar aquest equip?',
   teamRemoveConfirm: 'Esborrar "{name}" i el seu roster? No es pot desfer.',
   teamGone: 'Aquest equip s’ha eliminat.',
+  gamesTitle: 'Partits',
+  gamesIntro: 'Marcadors en directe i resultats de tots els partits.',
+  gamesLoading: 'Carregant els partits…',
+  gamesEmpty: 'Encara no hi ha partits. Apareixeran aquí quan els anotadors els comencin.',
+  gameNotStarted: 'Sense començar',
+  gameInProgress: 'En curs',
+  gameFinished: 'Acabat',
+  gameNoTeams: 'Encara no hi ha res registrat',
+  gameUnreadable:
+    'Una part d’aquest partit no es pot llegir, així que pot anar més avançat del que es veu aquí.',
+  gameScorekeeper: 'Porta el partit: {name}',
+  gameDelete: 'Eliminar {match}',
+  gameDeleteConfirm: 'Eliminar {match}, amb el seu informe? No es pot desfer.',
+  gameDeleteConfirmNoTeams: 'Eliminar aquest partit? Encara no té res a mostrar. No es pot desfer.',
+  liveLost: 'S’ha perdut la connexió. Tornant-ho a provar…',
+  followWaiting: 'Carregant el partit. Si encara no ha començat, apareixerà aquí tot sol.',
+  followDeleted: 'Aquest partit s’ha eliminat.',
+  followNotFound: 'Aquest partit no existeix. Potser s’ha eliminat.',
+  followNewerVersion:
+    'Aquest partit continua en una versió més nova de l’app. Tanca i torna a obrir l’app per veure la resta.',
+  followCannotShow:
+    'Aquest partit no es pot mostrar en aquesta versió de l’app. Tanca i torna a obrir l’app per actualitzar-la.',
 };

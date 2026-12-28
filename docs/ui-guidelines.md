@@ -110,7 +110,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 
 ### Destructive actions
 
-- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template or an archived game, and leave a game in progress.
+- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template, an archived game or a tournament's game, and leave a game in progress.
 - **Reversible is not destructive.** "End game" pauses (it can be resumed) and pausing stops a clock; both keep the primary button.
 - **Never fill the danger button.** Filled, it reads as the obvious tap, which is the one thing it must not be.
 

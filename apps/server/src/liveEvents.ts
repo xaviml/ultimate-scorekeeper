@@ -1,16 +1,21 @@
 import type { GameEvent } from '@scorekeeper/core';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
+import { games } from './db/schema';
 import { EVENTS_CHANNEL, readEvents, type GameRef } from './gameEvents';
+import { forOrganizers, gameList } from './gameList';
 
 /**
- * Sends a game's events to whoever is following it, as Server-Sent Events: the stored
- * ones first, then each new one. Any instance can serve any viewer, because what is new
- * arrives through Postgres (`LISTEN`, notified by `appendEvents`) and is read from the
- * table. A notification only says which game to read again, so losing one delays
- * events and never skips them: a viewer is sent them strictly in order.
+ * Sends what happens to whoever is watching, as Server-Sent Events. There are two things
+ * to watch: a game, whose events are sent, the stored ones first and then each new one;
+ * and a tournament's list of games, sent whole and then each game that changes.
  *
- * What is kept in memory lasts as long as somebody is watching: the events of the games
+ * Any instance can serve any viewer, because what is new arrives through Postgres
+ * (`LISTEN`, notified by `announce`) and is read from the tables. A notification only
+ * says what to read again, so losing one delays things and never skips them: a viewer is
+ * sent events strictly in order.
+ *
+ * What is kept in memory lasts as long as somebody is watching: the games and lists
  * watched, as the text that is sent, and the one connection that listens.
  */
 
@@ -48,24 +53,106 @@ const RECONNECT_MS = 2_000;
 const encoder = new TextEncoder();
 
 /** Its id is what a viewer says it got last when it connects again (`Last-Event-ID`). */
-const frameOf = (event: GameEvent) =>
+const eventFrame = (event: GameEvent) =>
   encoder.encode(`id: ${event.order}\ndata: ${JSON.stringify(event)}\n\n`);
 
+const frame = (type: string, data: string) => encoder.encode(`event: ${type}\ndata: ${data}\n\n`);
+
 /** The server's time, by which a viewer corrects its own clock. Also the heartbeat. */
-const clockFrame = () => encoder.encode(`event: clock\ndata: ${Date.now()}\n\n`);
+const clockFrame = () => frame('clock', String(Date.now()));
+
+/**
+ * What is watched, as it is sent. Each thing that happens to it has a number, from 1, and
+ * a viewer is known by the last one it has been sent.
+ */
+interface Source {
+  /** The number of the last thing that has happened, 0 until it has been read once. */
+  last(): number;
+  /** What brings a viewer up to `last` from `seen`. */
+  after(seen: number): Uint8Array[];
+  /** Reads whatever has been stored since the last time. False if it is no longer there. */
+  read(): Promise<boolean>;
+}
 
 interface Viewer {
   wake(): void;
-  end(): void;
+  /** Ends its stream, for it to connect again, or for good after a last message. */
+  end(message?: Uint8Array): void;
 }
 
-/** A game being watched. */
 interface Feed {
-  /** Its events as they are sent, the one of order `n` at `n - 1`. */
-  readonly frames: Uint8Array[];
+  readonly source: Source;
   readonly viewers: Set<Viewer>;
-  /** Reads whatever has been stored since the last time, and wakes the viewers. */
+  /** Reads the source again, and wakes the viewers. */
   pull(): void;
+}
+
+/** A game: its events, numbered by their order. */
+function gameSource(db: Database, ref: GameRef): Source {
+  const frames: Uint8Array[] = [];
+  return {
+    last: () => frames.length,
+    after: (seen) => frames.slice(seen),
+    async read() {
+      const events = await readEvents(db, ref, frames.length + 1);
+      for (const event of events) frames.push(eventFrame(event));
+      if (events.length > 0) return true;
+      // Called for no new event: it may be because there is no game any more.
+      const [game] = await db
+        .select({ id: games.id })
+        .from(games)
+        .where(and(eq(games.tournamentId, ref.tournamentId), eq(games.id, ref.gameId)));
+      return game !== undefined;
+    },
+  };
+}
+
+/**
+ * A tournament's games as its organizers see them: `games` is the whole list, which is
+ * how every stream starts, `game` one that is new or has changed, and `gone` the id of
+ * one that has been removed.
+ */
+function organizerGamesSource(db: Database, tournamentId: string): Source {
+  const list = gameList(db, tournamentId);
+  let last = 0;
+  let whole: Uint8Array | undefined;
+  /** Each game as text, and the number of its last change. */
+  const texts = new Map<string, { text: string; frame: Uint8Array; changed: number }>();
+  const removed = new Map<string, number>();
+  return {
+    last: () => last,
+    after(seen) {
+      if (seen === 0)
+        return [(whole ??= frame('games', `[${[...texts.values()].map((g) => g.text).join()}]`))];
+      return [
+        ...[...texts.values()].filter((game) => game.changed > seen).map((game) => game.frame),
+        ...[...removed].filter(([, at]) => at > seen).map(([id]) => frame('gone', id)),
+      ];
+    },
+    async read() {
+      const next = last + 1;
+      let changed = last === 0;
+      const ids = new Set<string>();
+      for (const game of await list.read()) {
+        const { id } = game.listing;
+        ids.add(id);
+        const text = JSON.stringify(forOrganizers(game));
+        if (texts.get(id)?.text === text) continue;
+        texts.set(id, { text, frame: frame('game', text), changed: next });
+        changed = true;
+      }
+      for (const id of [...texts.keys()].filter((id) => !ids.has(id))) {
+        texts.delete(id);
+        removed.set(id, next);
+        changed = true;
+      }
+      if (changed) {
+        last = next;
+        whole = undefined;
+      }
+      return true;
+    },
+  };
 }
 
 export type LiveEvents = ReturnType<typeof createLiveEvents>;
@@ -76,6 +163,7 @@ export function createLiveEvents(
   timings: Partial<LiveTimings> = {},
 ) {
   const { heartbeatMs, checkMs, checkTimeoutMs, retryMs } = { ...TIMINGS, ...timings };
+  /** By the id of the game or the tournament watched. */
   const feeds = new Map<string, Feed>();
   let closed = false;
 
@@ -120,7 +208,9 @@ export function createLiveEvents(
       // and an address that goes through a pooler, where LISTEN hears nothing.
       const check = `live_check_${crypto.randomUUID().replaceAll('-', '')}`;
       let heard = false;
-      await opened.listen(EVENTS_CHANNEL, (gameId) => feeds.get(gameId)?.pull());
+      await opened.listen(EVENTS_CHANNEL, (ids) => {
+        for (const id of ids.split('/')) feeds.get(id)?.pull();
+      });
       await opened.listen(check, () => (heard = true));
       if (mine !== attempt) return;
       // What was stored while nobody was listening.
@@ -142,11 +232,11 @@ export function createLiveEvents(
     }
   }
 
-  function openFeed(ref: GameRef): Feed {
+  function openFeed(id: string, source: Source): Feed {
     let stale = false;
     let reading = false;
     const feed: Feed = {
-      frames: [],
+      source,
       viewers: new Set(),
       pull() {
         stale = true;
@@ -159,77 +249,89 @@ export function createLiveEvents(
       try {
         while (stale) {
           stale = false;
-          const events = await readEvents(db, ref, feed.frames.length + 1);
-          if (events.length === 0) continue;
-          for (const event of events) feed.frames.push(frameOf(event));
-          for (const viewer of feed.viewers) viewer.wake();
+          const before = source.last();
+          const there = await source.read();
+          for (const viewer of [...feed.viewers]) {
+            if (!there) viewer.end(frame('gone', id));
+            // Not for nothing new, which would put off the heartbeat of a quiet stream.
+            else if (source.last() > before) viewer.wake();
+          }
         }
       } catch (error) {
-        console.error('Live updates: could not read a game.', error);
+        console.error('Live updates: could not read what is watched.', error);
         // They connect again, and it is tried again.
         for (const viewer of [...feed.viewers]) viewer.end();
       }
       reading = false;
     };
-    feeds.set(ref.gameId, feed);
+    feeds.set(id, feed);
     feed.pull();
     return feed;
   }
 
+  /** A stream of what happens to `id` after `seen`. */
+  function stream(id: string, sourceOf: () => Source, seen: number): ReadableStream<Uint8Array> {
+    let feed: Feed | undefined;
+    let ended = false;
+    let wake = () => {};
+    let viewer: Viewer;
+
+    const leave = () => {
+      ended = true;
+      wake();
+      if (!feed?.viewers.delete(viewer) || feed.viewers.size > 0) return;
+      if (feeds.get(id) === feed) feeds.delete(id);
+      if (feeds.size === 0) stopListening();
+    };
+
+    return new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(`retry: ${RECONNECT_MS}\n`));
+        controller.enqueue(clockFrame());
+        if (closed) return controller.close();
+        viewer = {
+          wake: () => wake(),
+          end: (message) => {
+            leave();
+            if (message) controller.enqueue(message);
+            controller.close();
+          },
+        };
+        feed = feeds.get(id) ?? openFeed(id, sourceOf());
+        feed.viewers.add(viewer);
+        if (!listening) void startListening();
+      },
+      // Called when the viewer is ready for more. It has to send something.
+      async pull(controller) {
+        const { source } = feed!;
+        while (!ended && seen >= source.last()) {
+          const quiet = await new Promise<boolean>((resolve) => {
+            const heartbeat = setTimeout(() => resolve(true), heartbeatMs);
+            wake = () => {
+              clearTimeout(heartbeat);
+              resolve(false);
+            };
+          });
+          if (quiet && !ended) return controller.enqueue(clockFrame());
+        }
+        if (ended) return;
+        for (const message of source.after(seen)) controller.enqueue(message);
+        seen = source.last();
+      },
+      cancel: leave,
+    });
+  }
+
+  // Neither stream ends by itself while what it is about exists. Whoever calls has
+  // already decided that this viewer may see it.
   return {
-    /**
-     * The stream of a game's events from the order `from` on. It does not end by
-     * itself. Whoever calls has already decided that this viewer may see the game.
-     */
-    stream(ref: GameRef, from: number): ReadableStream<Uint8Array> {
-      let next = from;
-      let feed: Feed | undefined;
-      let ended = false;
-      let wake = () => {};
-      let viewer: Viewer;
+    /** A game's events from the order `from` on, and `gone` if it is deleted. */
+    streamGame: (ref: GameRef, from: number) =>
+      stream(ref.gameId, () => gameSource(db, ref), from - 1),
 
-      const leave = () => {
-        ended = true;
-        wake();
-        if (!feed?.viewers.delete(viewer) || feed.viewers.size > 0) return;
-        if (feeds.get(ref.gameId) === feed) feeds.delete(ref.gameId);
-        if (feeds.size === 0) stopListening();
-      };
-
-      return new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(`retry: ${RECONNECT_MS}\n`));
-          controller.enqueue(clockFrame());
-          if (closed) return controller.close();
-          viewer = {
-            wake: () => wake(),
-            end: () => {
-              leave();
-              controller.close();
-            },
-          };
-          feed = feeds.get(ref.gameId) ?? openFeed(ref);
-          feed.viewers.add(viewer);
-          if (!listening) void startListening();
-        },
-        // Called when the viewer is ready for more. It has to send something.
-        async pull(controller) {
-          while (!ended && next > feed!.frames.length) {
-            const quiet = await new Promise<boolean>((resolve) => {
-              const heartbeat = setTimeout(() => resolve(true), heartbeatMs);
-              wake = () => {
-                clearTimeout(heartbeat);
-                resolve(false);
-              };
-            });
-            if (quiet && !ended) return controller.enqueue(clockFrame());
-          }
-          if (ended) return;
-          while (next <= feed!.frames.length) controller.enqueue(feed!.frames[next++ - 1]!);
-        },
-        cancel: leave,
-      });
-    },
+    /** A tournament's games with what only its organizers may see. */
+    streamOrganizerGames: (tournamentId: string) =>
+      stream(tournamentId, () => organizerGamesSource(db, tournamentId), 0),
 
     /** Ends every stream, for the server to stop. */
     close() {

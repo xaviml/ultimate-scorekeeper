@@ -143,10 +143,10 @@ export function passesTracked(config: GameConfig): boolean {
 const other = (t: TeamId): TeamId => (t === 'A' ? 'B' : 'A');
 
 /** How long an injury/technical stoppage may sit unresolved before the game clock auto-stops (see TICK), same threshold whether the stoppage started mid-point or between points. */
-const PROLONGED_STOPPAGE_SECONDS = 2 * 60;
+export const PROLONGED_STOPPAGE_SECONDS = 2 * 60;
 
 /** No more than this much real time is ever caught up in one TICK — see there. */
-const MAX_CATCH_UP_SECONDS = 6 * 60 * 60;
+export const MAX_CATCH_UP_SECONDS = 6 * 60 * 60;
 
 /**
  * The instant being replayed, while one is; null when "now" is the device's own

@@ -10,8 +10,21 @@ import { gameEvents, games } from './db/schema';
  * whoever calls, which also names the tournament the game has to be of.
  */
 
-/** Where a game with new events is announced, by its id (see liveEvents.ts). */
+/** Where changes to games are announced (see liveEvents.ts). */
 export const EVENTS_CHANNEL = 'game_events';
+
+/**
+ * Tells whoever is watching to read again: the tournament's games and, if it is named,
+ * that game. Anything that adds, changes or removes a game or its events has to call it,
+ * in the same transaction: Postgres delivers it on commit, and not if there is none.
+ */
+export async function announce(
+  db: Pick<Database, 'execute'>,
+  { tournamentId, gameId = '' }: { tournamentId: string; gameId?: string },
+): Promise<void> {
+  const ids = `${tournamentId}/${gameId}`.toLowerCase();
+  await db.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${ids})`);
+}
 
 export interface GameRef {
   readonly tournamentId: string;
@@ -96,8 +109,7 @@ export async function appendEvents(
     }
     if (added.length > 0) {
       await tx.insert(gameEvents).values(added);
-      // Postgres delivers it when the transaction commits, and not if it does not.
-      await tx.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${gameId.toLowerCase()})`);
+      await announce(tx, { tournamentId, gameId });
     }
     return { ok: true, last };
   });
