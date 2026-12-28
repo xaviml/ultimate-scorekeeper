@@ -3,9 +3,11 @@ import type {
   InvitationRequest,
   InvitationSent,
   ReceivedInvitation,
+  TeamDetails,
   Tournament,
   TournamentDetails,
   TournamentDivision,
+  TournamentStaff,
   TournamentTeam,
 } from '@scorekeeper/contracts';
 
@@ -30,25 +32,27 @@ const send = <T>(method: string, path: string, body: object) =>
     body: JSON.stringify(body),
   });
 
-const pathOf = (id: string) => `/tournaments/${encodeURIComponent(id)}`;
+const pathOf = (id: string) => `/${encodeURIComponent(id)}`;
+const tournamentPath = (id: string) => `/tournaments${pathOf(id)}`;
 
 /** The signed-in organizer's tournaments, the latest first. */
 export const fetchTournaments = () => ask<Tournament[]>('/tournaments');
-export const fetchTournament = (id: string) => ask<Tournament>(pathOf(id));
+export const fetchTournament = (id: string) => ask<Tournament>(tournamentPath(id));
 export const createTournament = (details: TournamentDetails) =>
   send<Tournament>('POST', '/tournaments', details);
 export const editTournament = (id: string, details: TournamentDetails) =>
-  send<Tournament>('PUT', pathOf(id), details);
+  send<Tournament>('PUT', tournamentPath(id), details);
 
-export const fetchTeam = (id: string) => ask<TournamentTeam>(`${pathOf(id)}/organizers`);
+export const fetchOrganizers = (id: string) =>
+  ask<TournamentStaff>(`${tournamentPath(id)}/organizers`);
 export const invite = (id: string, request: InvitationRequest) =>
-  send<InvitationSent>('POST', `${pathOf(id)}/invitations`, request);
+  send<InvitationSent>('POST', `${tournamentPath(id)}/invitations`, request);
 export const cancelInvitation = (id: string, invitationId: string) =>
-  ask<TournamentTeam>(`${pathOf(id)}/invitations/${encodeURIComponent(invitationId)}`, {
+  ask<TournamentStaff>(`${tournamentPath(id)}/invitations/${encodeURIComponent(invitationId)}`, {
     method: 'DELETE',
   });
 export const removeOrganizer = (id: string, userId: string) =>
-  ask<TournamentTeam>(`${pathOf(id)}/organizers/${encodeURIComponent(userId)}`, {
+  ask<TournamentStaff>(`${tournamentPath(id)}/organizers/${encodeURIComponent(userId)}`, {
     method: 'DELETE',
   });
 
@@ -57,9 +61,8 @@ export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
 export const acceptInvitation = (invitationId: string) =>
   ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
 
-const divisionsOf = (tournamentId: string) => `${pathOf(tournamentId)}/divisions`;
-const divisionPath = (tournamentId: string, id: string) =>
-  `${divisionsOf(tournamentId)}/${encodeURIComponent(id)}`;
+const divisionsOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/divisions`;
+const divisionPath = (tournamentId: string, id: string) => divisionsOf(tournamentId) + pathOf(id);
 
 export const fetchDivisions = (tournamentId: string) =>
   ask<TournamentDivision[]>(divisionsOf(tournamentId));
@@ -69,3 +72,21 @@ export const editDivision = (tournamentId: string, id: string, details: Division
   send<TournamentDivision>('PUT', divisionPath(tournamentId, id), details);
 export const removeDivision = (tournamentId: string, id: string) =>
   ask<null>(divisionPath(tournamentId, id), { method: 'DELETE' });
+
+const teamsOf = (tournamentId: string, divisionId: string) =>
+  `${divisionPath(tournamentId, divisionId)}/teams`;
+const teamPath = (tournamentId: string, divisionId: string, id: string) =>
+  teamsOf(tournamentId, divisionId) + pathOf(id);
+
+export const fetchTeams = (tournamentId: string, divisionId: string) =>
+  ask<TournamentTeam[]>(teamsOf(tournamentId, divisionId));
+export const addTeam = (tournamentId: string, divisionId: string, details: TeamDetails) =>
+  send<TournamentTeam>('POST', teamsOf(tournamentId, divisionId), details);
+export const editTeam = (
+  tournamentId: string,
+  divisionId: string,
+  id: string,
+  details: TeamDetails,
+) => send<TournamentTeam>('PUT', teamPath(tournamentId, divisionId, id), details);
+export const removeTeam = (tournamentId: string, divisionId: string, id: string) =>
+  ask<null>(teamPath(tournamentId, divisionId, id), { method: 'DELETE' });

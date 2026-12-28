@@ -3,6 +3,7 @@ import type {
   SignInMethods,
   Tournament,
   TournamentDivision,
+  TournamentStaff,
   TournamentTeam,
 } from '@scorekeeper/contracts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -17,13 +18,15 @@ const server = {
   signedIn: false,
   linkStatus: 200,
   tournaments: [] as Tournament[],
-  team: { organizers: [], invitations: [] } as TournamentTeam,
+  staff: { organizers: [], invitations: [] } as TournamentStaff,
   received: [] as ReceivedInvitation[],
   /** What inviting answers, and whether its email leaves. */
   inviteStatus: 200,
   emailSent: true,
   divisions: [] as TournamentDivision[],
   divisionStatus: 200,
+  teams: [] as TournamentTeam[],
+  teamStatus: 200,
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -48,11 +51,12 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       server.signedIn = false;
       return json({ success: true });
   }
-  const [, , root, id, part, partId] = path.split('/');
+  const [, , root, id, part, partId, sub, subId] = path.split('/');
   if (root === 'invitations') return answerInvitations(id);
   if (root !== 'tournaments') return json(null, 404);
+  if (sub === 'teams') return answerTeams(subId, init);
   if (part === 'divisions') return answerDivisions(partId, init);
-  return part ? answerTeam(part, partId, init) : answerTournaments(id, init);
+  return part ? answerStaff(part, partId, init) : answerTournaments(id, init);
 }
 
 /** Accepting adds the tournament, as `t2`. */
@@ -67,20 +71,36 @@ function answerInvitations(id: string | undefined): Response {
   return json(accepted);
 }
 
-function answerTeam(part: string, partId: string | undefined, init?: RequestInit): Response {
+function answerStaff(part: string, partId: string | undefined, init?: RequestInit): Response {
   if (!server.signedIn) return json(null, 401);
-  const { team } = server;
+  const { staff } = server;
   if (init?.method === 'POST') {
     if (server.inviteStatus !== 200) return json(null, server.inviteStatus);
-    team.invitations.push({ id: 'i1', email: JSON.parse(String(init.body)).email });
-    return json({ ...team, emailSent: server.emailSent });
+    staff.invitations.push({ id: 'i1', email: JSON.parse(String(init.body)).email });
+    return json({ ...staff, emailSent: server.emailSent });
   }
   if (init?.method === 'DELETE') {
     if (part === 'invitations')
-      team.invitations = team.invitations.filter((each) => each.id !== partId);
-    else team.organizers = team.organizers.filter((each) => each.id !== partId);
+      staff.invitations = staff.invitations.filter((each) => each.id !== partId);
+    else staff.organizers = staff.organizers.filter((each) => each.id !== partId);
   }
-  return json(team);
+  return json(staff);
+}
+
+/** The teams of whichever division: the tests that add any have only one. */
+function answerTeams(id: string | undefined, init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  const method = init?.method ?? 'GET';
+  if (method === 'GET') return json(server.teams);
+  if (server.teamStatus !== 200) return json(null, server.teamStatus);
+  if (method === 'DELETE') {
+    server.teams = server.teams.filter((team) => team.id !== id);
+    return new Response(null, { status: 204 });
+  }
+  const body = JSON.parse(String(init?.body));
+  const saved = { ...body, id: id ?? `e${server.teams.length + 1}`, name: body.name.toUpperCase() };
+  server.teams = [...server.teams.filter((team) => team.id !== id), saved];
+  return json(saved, id ? 200 : 201);
 }
 
 function answerDivisions(id: string | undefined, init?: RequestInit): Response {
@@ -141,12 +161,14 @@ beforeEach(() => {
     signedIn: false,
     linkStatus: 200,
     tournaments: [],
-    team: { organizers: [], invitations: [] },
+    staff: { organizers: [], invitations: [] },
     received: [],
     inviteStatus: 200,
     emailSent: true,
     divisions: [],
     divisionStatus: 200,
+    teams: [],
+    teamStatus: 200,
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -455,7 +477,7 @@ describe('co-organizers', () => {
   beforeEach(() => {
     server.signedIn = true;
     server.tournaments = [{ ...SPRING }];
-    server.team = { organizers: [me], invitations: [] };
+    server.staff = { organizers: [me], invitations: [] };
   });
 
   it('are invited by email, in the language of the app', async () => {
@@ -492,27 +514,27 @@ describe('co-organizers', () => {
   });
 
   it('can have their invitation cancelled', async () => {
-    server.team.invitations = [{ id: 'i1', email: 'bob@example.com' }];
+    server.staff.invitations = [{ id: 'i1', email: 'bob@example.com' }];
     await openApp('/organize/t1');
     await press('Cancel the invitation to bob@example.com');
 
     await waitFor(() => expect(screen.queryByText('bob@example.com')).toBeNull());
-    expect(server.team.invitations).toEqual([]);
+    expect(server.staff.invitations).toEqual([]);
   });
 
   it('are removed only after confirming, and nobody removes themselves', async () => {
-    server.team.organizers = [me, bob];
+    server.staff.organizers = [me, bob];
     await openApp('/organize/t1');
 
     await press('Remove bob@example.com');
     expect(button(`Remove ${EMAIL}`)).toBeNull();
     await press('Cancel');
-    expect(server.team.organizers).toHaveLength(2);
+    expect(server.staff.organizers).toHaveLength(2);
 
     await press('Remove bob@example.com');
     await press('Remove');
     await waitFor(() => expect(screen.queryByText('bob@example.com')).toBeNull());
-    expect(server.team.organizers).toEqual([me]);
+    expect(server.staff.organizers).toEqual([me]);
   });
 
   it('accept an invitation and find the tournament in their list', async () => {
@@ -671,5 +693,109 @@ describe('a tournament’s divisions', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
     expect(dialog().getByLabelText('Name')).toHaveValue('Open');
+  });
+});
+
+describe('a division’s teams', () => {
+  const press = async (name: string | RegExp) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  /** The open dialog: the setup screen, hidden underneath, has the same fields. */
+  const dialog = (heading: string | RegExp = /^(New|Edit) team$/) =>
+    within(screen.getByRole('heading', { name: heading }).closest('.fixed') as HTMLElement);
+  const nameIt = (value: string) =>
+    fireEvent.change(dialog().getByLabelText('Team name'), { target: { value } });
+  const closed = () =>
+    waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+  const create = async () => {
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+    await closed();
+  };
+
+  beforeEach(async () => {
+    server.signedIn = true;
+    server.tournaments = [
+      {
+        id: 't1',
+        slug: 'spring-cup',
+        name: 'Spring Cup',
+        startsOn: '2027-04-10',
+        endsOn: '2027-04-11',
+        venue: null,
+      },
+    ];
+    server.divisions = [
+      { id: 'd1', name: 'Mixed', rules: { division: 'mixed' } } as TournamentDivision,
+    ];
+    server.divisions[0]!.rules.waterBreaks = { enabled: false } as never;
+    await openApp('/organize/t1');
+    await screen.findByRole('button', { name: 'Add team' });
+  });
+
+  it('are added without a roster', async () => {
+    await press('Add team');
+    expect(dialog().getByRole('button', { name: 'Create' })).toBeDisabled();
+    nameIt(' Ravens ');
+    await create();
+
+    expect(server.teams).toMatchObject([{ name: 'RAVENS', players: [] }]);
+    expect(screen.getByRole('button', { name: /RAVENS.*0 players/ })).toBeVisible();
+    expect(lastRequest()?.path).toBe('/api/tournaments/t1/divisions/d1/teams');
+  });
+
+  it('take a pasted roster and players typed one by one', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    fireEvent.click(dialog().getByRole('button', { name: 'Import' }));
+    fireEvent.change(screen.getByLabelText('Players to import'), {
+      target: { value: '12 Marc MMP\n7 Ada FMP' },
+    });
+    await press('Import 2');
+    fireEvent.change(dialog().getByPlaceholderText('Name'), { target: { value: 'Kim' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add' }));
+    await create();
+
+    expect(server.teams[0]!.players).toMatchObject([
+      { number: '12', name: 'Marc', gender: 'male' },
+      { number: '7', name: 'Ada', gender: 'female' },
+      { number: '', name: 'Kim' },
+    ]);
+    expect(screen.getByRole('button', { name: /RAVENS.*3 players/ })).toBeVisible();
+  });
+
+  it('are edited, and removed after asking', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    await create();
+
+    await press(/RAVENS/);
+    nameIt('Crows');
+    fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await closed();
+    expect(server.teams).toMatchObject([{ id: 'e1', name: 'CROWS' }]);
+
+    await press(/CROWS/);
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove team' }));
+    expect(server.teams).toHaveLength(1);
+    fireEvent.click(dialog('Remove this team?').getByRole('button', { name: 'Remove team' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /CROWS/ })).toBeNull());
+    expect(server.teams).toEqual([]);
+  });
+
+  it('cannot take another’s name, here or on our server', async () => {
+    await press('Add team');
+    nameIt('Ravens');
+    await create();
+
+    await press('Add team');
+    nameIt('ravens');
+    expect(dialog().getByText('Another team already has this name')).toBeVisible();
+    expect(dialog().getByRole('button', { name: 'Create' })).toBeDisabled();
+
+    // Another organizer took the name since the list was asked for.
+    nameIt('Foxes');
+    server.teamStatus = 409;
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already has this name');
+    expect(dialog().getByLabelText('Team name')).toHaveValue('Foxes');
   });
 });

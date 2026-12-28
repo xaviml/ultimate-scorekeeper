@@ -1,6 +1,6 @@
 # Tournament mode
 
-Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, and invite others to organize them. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
+Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
 
 ## Vision
 

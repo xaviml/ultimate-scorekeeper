@@ -4,5 +4,6 @@ export * from './gameRules';
 export * from './health';
 export * from './organizers';
 export * from './signIn';
+export * from './team';
 export * from './tournament';
 export * from './tournamentLimits';

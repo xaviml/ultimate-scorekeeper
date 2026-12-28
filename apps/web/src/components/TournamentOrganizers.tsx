@@ -1,11 +1,11 @@
-import { EMAIL_MAX, type InvitationSent, type TournamentTeam } from '@scorekeeper/contracts';
+import { EMAIL_MAX, type InvitationSent, type TournamentStaff } from '@scorekeeper/contracts';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
 import { useT } from '../i18n/useT';
 import { refusalKey } from '../state/tournaments';
 import {
   cancelInvitation,
-  fetchTeam,
+  fetchOrganizers,
   invite,
   removeOrganizer,
   type Answer,
@@ -25,12 +25,12 @@ import {
   secondaryButton,
 } from './ui';
 
-type Organizer = TournamentTeam['organizers'][number];
+type Organizer = TournamentStaff['organizers'][number];
 
 /** A tournament's organizers and pending invitations, where any organizer manages both. */
 export function TournamentOrganizers({ id, onExpired }: { id: string; onExpired: () => void }) {
   const { t } = useT();
-  const load = useCallback(() => fetchTeam(id), [id]);
+  const load = useCallback(() => fetchOrganizers(id), [id]);
   const { answer, setAnswer, retry } = useAnswer(load, onExpired);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<Organizer | null>(null);
@@ -39,7 +39,7 @@ export function TournamentOrganizers({ id, onExpired }: { id: string; onExpired:
   const [busy, setBusy] = useState(false);
 
   /** Cancels an invitation or removes an organizer, and shows who is left. */
-  const take = async (request: Promise<Answer<TournamentTeam>>) => {
+  const take = async (request: Promise<Answer<TournamentStaff>>) => {
     setBusy(true);
     setNotice(null);
     const next = await request;
@@ -51,8 +51,8 @@ export function TournamentOrganizers({ id, onExpired }: { id: string; onExpired:
     setNotice({ text: t(refusalKey(next.status)), failed: true });
   };
 
-  const sent = (email: string, { emailSent, ...team }: InvitationSent) => {
-    setAnswer({ ok: true, data: team });
+  const sent = (email: string, { emailSent, ...staff }: InvitationSent) => {
+    setAnswer({ ok: true, data: staff });
     setNotice({
       text: t(emailSent ? 'organizersSent' : 'organizersNotSent', { email }),
       failed: !emailSent,

@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   invitationSentSchema,
   receivedInvitationSchema,
-  tournamentTeamSchema,
+  tournamentStaffSchema,
 } from '@scorekeeper/contracts';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -56,8 +56,10 @@ let id: string;
 const invite = (who: string, email: string, language = 'en', tournament = id) =>
   ask(who, 'POST', `/tournaments/${tournament}/invitations`, { email, language });
 
-const team = async (who = ADA) =>
-  tournamentTeamSchema.parse(await (await ask(who, 'GET', `/tournaments/${id}/organizers`)).json());
+const staff = async (who = ADA) =>
+  tournamentStaffSchema.parse(
+    await (await ask(who, 'GET', `/tournaments/${id}/organizers`)).json(),
+  );
 
 const received = async (who: string) =>
   receivedInvitationSchema.array().parse(await (await ask(who, 'GET', '/invitations')).json());
@@ -131,7 +133,7 @@ describe('inviting', () => {
     await invite(ADA, 'bob@example.com');
 
     expect(inbox).toHaveLength(2);
-    expect((await team()).invitations).toHaveLength(1);
+    expect((await staff()).invitations).toHaveLength(1);
   });
 
   it('stays pending when the email cannot be sent, and says so', async () => {
@@ -192,7 +194,7 @@ describe('an invitation', () => {
 
     expect(await tournamentsOf(BOB)).toMatchObject([{ id }]);
     expect(await received(BOB)).toEqual([]);
-    expect((await team(BOB)).invitations).toEqual([]);
+    expect((await staff(BOB)).invitations).toEqual([]);
     expect((await ask(BOB, 'PUT', `/tournaments/${id}`, SPRING)).status).toBe(200);
     expect((await invite(BOB, 'eve@example.com')).status).toBe(200);
     expect((await ask(BOB, 'DELETE', `/tournaments/${id}/organizers/${ADA}`)).status).toBe(200);
@@ -241,7 +243,7 @@ describe('removing an organizer', () => {
 
   it.each([EVE, NOTHING, 'not-an-id'])('answers 404 for %s, who is not one', async (userId) => {
     expect((await remove(ADA, userId)).status).toBe(404);
-    expect((await team()).organizers).toHaveLength(2);
+    expect((await staff()).organizers).toHaveLength(2);
   });
 });
 

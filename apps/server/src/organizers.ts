@@ -3,7 +3,7 @@ import {
   type InvitationSent,
   type ReceivedInvitation,
   type Tournament,
-  type TournamentTeam,
+  type TournamentStaff,
 } from '@scorekeeper/contracts';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -32,7 +32,7 @@ const request = jsonBody(invitationRequestSchema);
 export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
   const routes = new Hono<TournamentEnv>();
 
-  const teamOf = async (tournamentId: string, asking: string): Promise<TournamentTeam> => {
+  const staffOf = async (tournamentId: string, asking: string): Promise<TournamentStaff> => {
     const organizers = await db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(tournamentOrganizers)
@@ -51,14 +51,14 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
   };
 
   routes.get('/organizers', async (c) =>
-    c.json<TournamentTeam>(await teamOf(c.var.tournament.id, c.var.organizer.id)),
+    c.json<TournamentStaff>(await staffOf(c.var.tournament.id, c.var.organizer.id)),
   );
 
   // Inviting an address again sends its email again.
   routes.post('/invitations', request, async (c) => {
     const { id: tournamentId, name } = c.var.tournament;
     const { email, language } = c.req.valid('json');
-    const team = await teamOf(tournamentId, c.var.organizer.id);
+    const team = await staffOf(tournamentId, c.var.organizer.id);
     if (team.organizers.some((each) => each.email.toLowerCase() === email))
       return c.body(null, 409);
     if (!(await mayInvite(db, c.var.organizer.id))) return c.body(null, 429);
@@ -70,7 +70,7 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
       tournament: name,
       language,
     });
-    const now = await teamOf(tournamentId, c.var.organizer.id);
+    const now = await staffOf(tournamentId, c.var.organizer.id);
     return c.json<InvitationSent>({ ...now, emailSent });
   });
 
@@ -89,7 +89,7 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
           .returning()
       : [];
     if (!cancelled.length) return c.body(null, 404);
-    return c.json<TournamentTeam>(await teamOf(tournamentId, c.var.organizer.id));
+    return c.json<TournamentStaff>(await staffOf(tournamentId, c.var.organizer.id));
   });
 
   // Organizers remove each other, never themselves, so one is always left.
@@ -100,7 +100,7 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
     if (userId === asking) return c.body(null, 409);
     if (!UUID.test(userId) || !(await removeOrganizer(db, tournamentId, asking, userId)))
       return c.body(null, 404);
-    return c.json<TournamentTeam>(await teamOf(tournamentId, asking));
+    return c.json<TournamentStaff>(await staffOf(tournamentId, asking));
   });
 
   return routes;

@@ -13,7 +13,7 @@ export const invitationRequestSchema = z.object({
 export type InvitationRequest = z.infer<typeof invitationRequestSchema>;
 
 /** Who organizes a tournament and who has been invited to, as its organizers see them. */
-export const tournamentTeamSchema = z.object({
+export const tournamentStaffSchema = z.object({
   organizers: z.array(
     z.object({
       id: z.uuid(),
@@ -27,10 +27,10 @@ export const tournamentTeamSchema = z.object({
   invitations: z.array(z.object({ id: z.uuid(), email: z.string() })),
 });
 
-export type TournamentTeam = z.infer<typeof tournamentTeamSchema>;
+export type TournamentStaff = z.infer<typeof tournamentStaffSchema>;
 
 /** What inviting answers: who there is now, and whether the invitation's email left. */
-export const invitationSentSchema = tournamentTeamSchema.extend({ emailSent: z.boolean() });
+export const invitationSentSchema = tournamentStaffSchema.extend({ emailSent: z.boolean() });
 
 export type InvitationSent = z.infer<typeof invitationSentSchema>;
 
