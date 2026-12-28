@@ -114,6 +114,17 @@ The game an event belongs to is not in the event: it is the list the event is in
 
 Two limits come from trusting the device's clock. If it is changed in the middle of a game, the time between the last event and the change can be lost in the rebuild. And a rebuild counts at most six hours between two events, the limit the app already has for a wrong clock.
 
+### Following a game
+
+Anyone following a game keeps two copies of it, because an event always arrives after the moment it happened, while the clock on their screen keeps running:
+
+- **The confirmed game** changes only when an event arrives.
+- **The game on screen** is a copy of it with the clock advanced to now. It is thrown away when the next event arrives, so whatever it had got ahead of, such as a cap that a late goal came before, is corrected.
+
+Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
+
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and the `useFollowedGame` hook in the app. **No screen uses it yet**: sending the events is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
+
 ### In the app today
 
 The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
