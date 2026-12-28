@@ -57,7 +57,7 @@ PUBLIC_URL=https://ulti-scorekeeper.app
 DATABASE_URL=postgresql://user:password@db.example.com/scorekeeper?sslmode=verify-full
 ```
 
-`DATABASE_URL` is the database's direct address, **without** connection pooling: a pooled one does not support `LISTEN`, which [live updates](architecture.md#decisions) will need.
+`DATABASE_URL` is the database's direct address, **without** connection pooling: a pooled one does not support `LISTEN`, which [live updates](architecture.md#live-updates) need. If they get nothing but delays of half a minute and the server logs that no notification arrives, this address is the cause.
 
 ### GitHub
 

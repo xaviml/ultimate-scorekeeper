@@ -61,6 +61,10 @@ export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
 export const acceptInvitation = (invitationId: string) =>
   ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
 
+/** The live stream of a game's events, for `useLiveGame`. */
+export const gameEventsPath = (tournamentId: string, gameId: string) =>
+  `/api${tournamentPath(tournamentId)}/games${pathOf(gameId)}/events`;
+
 const divisionsOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/divisions`;
 const divisionPath = (tournamentId: string, id: string) => divisionsOf(tournamentId) + pathOf(id);
 

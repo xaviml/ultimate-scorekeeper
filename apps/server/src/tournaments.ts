@@ -9,8 +9,10 @@ import { organizesTournament, signedIn, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { tournamentOrganizers, tournaments } from './db/schema';
 import { divisionRoutes } from './divisions';
+import { streamGame } from './gameStream';
 import { jsonBody } from './jsonBody';
 import type { SendInvitation } from './invitationEmail';
+import type { LiveEvents } from './liveEvents';
 import { organizerRoutes } from './organizers';
 import type { SignIn } from './signIn';
 import { slugOf, withRandomEnding } from './slug';
@@ -21,7 +23,12 @@ const details = jsonBody(tournamentDetailsSchema);
  * An organizer's tournaments. Whatever hangs from `/:tournamentId` is already only for
  * that tournament's organizers.
  */
-export function tournamentRoutes(db: Database, signIn: SignIn, sendInvitation: SendInvitation) {
+export function tournamentRoutes(
+  db: Database,
+  signIn: SignIn,
+  sendInvitation: SendInvitation,
+  live: LiveEvents,
+) {
   const routes = new Hono<TournamentEnv>();
 
   routes.use(signedIn(signIn));
@@ -51,6 +58,15 @@ export function tournamentRoutes(db: Database, signIn: SignIn, sendInvitation: S
       .returning();
     return c.json<Tournament>(edited!);
   });
+
+  routes.get('/:tournamentId/games/:gameId/events', (c) =>
+    streamGame(
+      db,
+      live,
+      { tournamentId: c.var.tournament.id, gameId: c.req.param('gameId') },
+      c.req.raw,
+    ),
+  );
 
   routes.route('/:tournamentId/divisions', divisionRoutes(db));
   routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));

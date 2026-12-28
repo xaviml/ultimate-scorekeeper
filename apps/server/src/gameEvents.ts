@@ -1,6 +1,6 @@
 import { parseGameEvent } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
-import { and, asc, eq, gte, inArray, max } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, max, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { gameEvents, games } from './db/schema';
 
@@ -9,6 +9,9 @@ import { gameEvents, games } from './db/schema';
  * game's are numbered from 1 without gaps. Nothing here says who may ask: that is for
  * whoever calls, which also names the tournament the game has to be of.
  */
+
+/** Where a game with new events is announced, by its id (see liveEvents.ts). */
+export const EVENTS_CHANNEL = 'game_events';
 
 export interface GameRef {
   readonly tournamentId: string;
@@ -91,7 +94,11 @@ export async function appendEvents(
       last = order;
       added.push({ tournamentId, gameId, order, id, format: v, rules, control, atMs, action });
     }
-    if (added.length > 0) await tx.insert(gameEvents).values(added);
+    if (added.length > 0) {
+      await tx.insert(gameEvents).values(added);
+      // Postgres delivers it when the transaction commits, and not if it does not.
+      await tx.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${gameId.toLowerCase()})`);
+    }
     return { ok: true, last };
   });
 }

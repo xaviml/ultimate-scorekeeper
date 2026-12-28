@@ -14,6 +14,7 @@ import * as schema from '../db/schema';
 import type { Email } from '../email';
 import { invitationSender } from '../invitationEmail';
 import { INVITATIONS_PER_HOUR } from '../organizers';
+import type { LiveEvents } from '../liveEvents';
 
 const client = new PGlite();
 const db = drizzle(client, { schema });
@@ -40,6 +41,7 @@ const server = createApp(
     if (smtpDown) throw new Error('SMTP is down');
     inbox.push(email);
   }),
+  {} as LiveEvents,
 );
 
 const ask = (who: string | null, method: string, path: string, body?: unknown) =>
