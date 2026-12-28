@@ -15,14 +15,18 @@ const BOB = 'bbbbbbbb-0000-4000-8000-000000000002';
 const NOBODY = 'cccccccc-0000-4000-8000-000000000003';
 
 /** A header says who asks. signIn.test.ts covers how a real session does. */
-const server = createApp(db, {
-  methods: { google: false, email: true },
-  handler: () => new Response(null, { status: 404 }),
-  organizerOf: async (request) => {
-    const id = request.headers.get('X-Test-Organizer');
-    return id ? { id } : null;
+const server = createApp(
+  db,
+  {
+    methods: { google: false, email: true },
+    handler: () => new Response(null, { status: 404 }),
+    organizerOf: async (request) => {
+      const id = request.headers.get('X-Test-Organizer');
+      return id ? { id } : null;
+    },
   },
-});
+  async () => false,
+);
 
 const ask = (who: string | null, method: string, path = '', body?: unknown) =>
   server.request(`/api/tournaments${path}`, {

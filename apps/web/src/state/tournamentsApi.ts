@@ -1,9 +1,13 @@
 import type {
   DivisionDetails,
+  InvitationRequest,
+  InvitationSent,
+  ReceivedInvitation,
   TeamDetails,
   Tournament,
   TournamentDetails,
   TournamentDivision,
+  TournamentStaff,
   TournamentTeam,
 } from '@scorekeeper/contracts';
 
@@ -12,7 +16,7 @@ export type Answer<T> = { ok: true; data: T } | { ok: false; status: number };
 
 async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   try {
-    const res = await fetch(`/api/tournaments${path}`, init);
+    const res = await fetch(`/api${path}`, init);
     if (!res.ok) return { ok: false, status: res.status };
     // A removal answers with nothing.
     return { ok: true, data: (res.status === 204 ? null : await res.json()) as T };
@@ -21,28 +25,43 @@ async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   }
 }
 
-const send = <T>(
-  method: string,
-  path: string,
-  details: TournamentDetails | DivisionDetails | TeamDetails,
-) =>
+const send = <T>(method: string, path: string, body: object) =>
   ask<T>(path, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(details),
+    body: JSON.stringify(body),
   });
 
 const pathOf = (id: string) => `/${encodeURIComponent(id)}`;
+const tournamentPath = (id: string) => `/tournaments${pathOf(id)}`;
 
 /** The signed-in organizer's tournaments, the latest first. */
-export const fetchTournaments = () => ask<Tournament[]>('');
-export const fetchTournament = (id: string) => ask<Tournament>(pathOf(id));
+export const fetchTournaments = () => ask<Tournament[]>('/tournaments');
+export const fetchTournament = (id: string) => ask<Tournament>(tournamentPath(id));
 export const createTournament = (details: TournamentDetails) =>
-  send<Tournament>('POST', '', details);
+  send<Tournament>('POST', '/tournaments', details);
 export const editTournament = (id: string, details: TournamentDetails) =>
-  send<Tournament>('PUT', pathOf(id), details);
+  send<Tournament>('PUT', tournamentPath(id), details);
 
-const divisionsOf = (tournamentId: string) => `${pathOf(tournamentId)}/divisions`;
+export const fetchOrganizers = (id: string) =>
+  ask<TournamentStaff>(`${tournamentPath(id)}/organizers`);
+export const invite = (id: string, request: InvitationRequest) =>
+  send<InvitationSent>('POST', `${tournamentPath(id)}/invitations`, request);
+export const cancelInvitation = (id: string, invitationId: string) =>
+  ask<TournamentStaff>(`${tournamentPath(id)}/invitations/${encodeURIComponent(invitationId)}`, {
+    method: 'DELETE',
+  });
+export const removeOrganizer = (id: string, userId: string) =>
+  ask<TournamentStaff>(`${tournamentPath(id)}/organizers/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
+
+/** The invitations waiting for whoever is signed in. */
+export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
+export const acceptInvitation = (invitationId: string) =>
+  ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
+
+const divisionsOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/divisions`;
 const divisionPath = (tournamentId: string, id: string) => divisionsOf(tournamentId) + pathOf(id);
 
 export const fetchDivisions = (tournamentId: string) =>

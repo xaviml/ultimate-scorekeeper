@@ -184,3 +184,24 @@ export const rateLimits = pgTable('rate_limits', {
   count: integer('count').notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
+
+/**
+ * Who has been invited to organize a tournament and not accepted yet. An invitation is
+ * for whoever signs in with its email, so it needs no secret, and it goes once accepted.
+ */
+export const tournamentInvitations = pgTable(
+  'tournament_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    /** In lower case, as `users.email` is. */
+    email: text('email').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('tournament_invitations_tournament_id_email_unique').on(table.tournamentId, table.email),
+    index('tournament_invitations_email_idx').on(table.email),
+  ],
+);

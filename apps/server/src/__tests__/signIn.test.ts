@@ -20,6 +20,7 @@ const serverWith = (env: NodeJS.ProcessEnv) =>
   createApp(
     db,
     createSignIn(db, env, async (email) => void inbox.push(email)),
+    async () => false,
   );
 const server = serverWith(SETTINGS);
 
@@ -73,7 +74,9 @@ describe('the ways to sign in', () => {
   it('are none without a public address or a secret', async () => {
     expect(methods({ ...SMTP, ...GOOGLE, PUBLIC_URL })).toEqual({ google: false, email: false });
 
-    const response = await createApp(db, createSignIn(db, {})).request('/api/auth/get-session');
+    const response = await createApp(db, createSignIn(db, {}), async () => false).request(
+      '/api/auth/get-session',
+    );
     expect(response.status).toBe(404);
   });
 
