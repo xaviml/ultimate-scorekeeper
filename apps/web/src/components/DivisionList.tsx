@@ -137,6 +137,7 @@ export function DivisionList({
           title={t('divisionRemoveTitle')}
           question={t('divisionRemoveConfirm', { name: removing.name })}
           confirmLabel={t('divisionRemoveButton')}
+          blocked={t('divisionHasGames', { name: removing.name })}
           remove={() => removeDivision(tournamentId, removing.id)}
           onRemoved={() => {
             replace(removing.id);

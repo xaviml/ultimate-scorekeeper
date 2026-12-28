@@ -3,7 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { divisionOfTournament, UUID, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { divisions } from './db/schema';
+import { divisions, gameEvents, games } from './db/schema';
 import { jsonBody } from './jsonBody';
 import { teamRoutes } from './teams';
 
@@ -15,6 +15,34 @@ const columns = { id: divisions.id, name: divisions.name, rules: divisions.rules
 /** The one in the address, only if it belongs to the tournament in the address. */
 const addressed = (tournamentId: string, divisionId: string) =>
   and(eq(divisions.tournamentId, tournamentId), eq(divisions.id, divisionId));
+
+/**
+ * Removes a division, with its teams, unless it has games: one with an event stored,
+ * played or being played, stays.
+ */
+const removeDivision = (db: Database, tournamentId: string, divisionId: string) =>
+  db.transaction(async (tx) => {
+    // Until the end of the transaction no game can be added to it, and no event to its
+    // games (`appendEvents` locks the game), so what is read holds.
+    const [found] = await tx
+      .select({ id: divisions.id })
+      .from(divisions)
+      .where(addressed(tournamentId, divisionId))
+      .for('update');
+    if (!found) return 'notFound';
+    const inDivision = and(eq(games.tournamentId, tournamentId), eq(games.divisionId, divisionId));
+    await tx.select({ id: games.id }).from(games).where(inDivision).for('update');
+
+    const [played] = await tx
+      .select({ id: games.id })
+      .from(gameEvents)
+      .innerJoin(games, eq(games.id, gameEvents.gameId))
+      .where(inDivision)
+      .limit(1);
+    if (played) return 'hasGames';
+    await tx.delete(divisions).where(addressed(tournamentId, divisionId));
+    return 'removed';
+  });
 
 /**
  * A tournament's divisions. It goes under `/:tournamentId`, where whoever asks is
@@ -54,10 +82,9 @@ export function divisionRoutes(db: Database) {
 
   routes.delete('/:divisionId', async (c) => {
     const id = c.req.param('divisionId');
-    const [removed] = UUID.test(id)
-      ? await db.delete(divisions).where(addressed(c.var.tournament.id, id)).returning(columns)
-      : [];
-    return c.body(null, removed ? 204 : 404);
+    const outcome = UUID.test(id) ? await removeDivision(db, c.var.tournament.id, id) : 'notFound';
+    if (outcome === 'notFound') return c.body(null, 404);
+    return c.body(null, outcome === 'hasGames' ? 409 : 204);
   });
 
   routes.use('/:divisionId/teams/*', divisionOfTournament(db));

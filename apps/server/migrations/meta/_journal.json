@@ -43,6 +43,13 @@
       "when": 1798468830271,
       "tag": "0005_create_tournament_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798469329401,
+      "tag": "0006_create_games",
+      "breakpoints": true
     }
   ]
 }

@@ -226,6 +226,50 @@ it('a half out of reach does not matter without half-time', async () => {
   });
 });
 
+describe('a division with a game', () => {
+  /** A division with a team and a game, with an event stored or none yet. */
+  async function withGame(played: boolean) {
+    const { id } = await add(ADA, adas);
+    const tournamentId = adas.slice(1).split('/')[0]!;
+    await db
+      .insert(schema.teams)
+      .values({ tournamentId, divisionId: id, name: 'RAVENS', color: '#000000' });
+    const [game] = await db
+      .insert(schema.games)
+      .values({ tournamentId, divisionId: id })
+      .returning();
+    if (played)
+      await db.insert(schema.gameEvents).values({
+        tournamentId,
+        gameId: game!.id,
+        order: 1,
+        id: '1',
+        format: 1,
+        rules: 1,
+        control: 1,
+        atMs: 0,
+        action: { type: 'BEGIN_PLAY' },
+      });
+    return `${adas}/${id}`;
+  }
+
+  it('cannot be removed once it is played', async () => {
+    const division = await withGame(true);
+
+    expect((await ask(ADA, 'DELETE', division)).status).toBe(409);
+    expect(await list(ADA, adas)).toHaveLength(1);
+    expect(await db.select().from(schema.teams)).toHaveLength(1);
+    expect(await db.select().from(schema.gameEvents)).toHaveLength(1);
+  });
+
+  it('can be while nothing has happened in it', async () => {
+    const division = await withGame(false);
+
+    expect((await ask(ADA, 'DELETE', division)).status).toBe(204);
+    expect(await list(ADA, adas)).toEqual([]);
+  });
+});
+
 it('a tournament takes its divisions with it', async () => {
   await add(ADA, adas);
   await db.delete(schema.tournaments);

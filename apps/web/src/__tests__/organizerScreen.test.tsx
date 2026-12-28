@@ -671,6 +671,21 @@ describe('a tournament’s divisions', () => {
     expect(server.divisions).toEqual([]);
   });
 
+  it('cannot be removed once they have games', async () => {
+    await open();
+    await press('Add');
+    nameIt('Open');
+    await save();
+
+    server.divisionStatus = 409;
+    await press('Remove Open');
+    await press('Remove division');
+    expect(await screen.findByRole('alert')).toHaveTextContent('"Open" has games');
+    expect(button('Remove division')).toBeNull();
+    await press('OK');
+    expect(server.divisions).toHaveLength(1);
+  });
+
   it('are not saved with a half that is not before the end', async () => {
     await open();
     await press('Add');
