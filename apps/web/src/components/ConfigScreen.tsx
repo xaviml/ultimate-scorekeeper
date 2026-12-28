@@ -18,6 +18,7 @@ import type {
   TeamId,
 } from '@scorekeeper/core';
 import { useFieldDrafts } from '../hooks/useFieldDrafts';
+import { useStartingTime } from '../hooks/useStartingTime';
 import { useGame, useGameDispatch } from '../state/gameHooks';
 import { isHalfScoreValid } from '../state/gameRules';
 import {
@@ -28,6 +29,7 @@ import {
   subscribeSavedTeams,
 } from '../state/rosterStorage';
 import { syncFormTeams } from '../state/savedTeamSync';
+import { startingAtMs, startingTimeIsFuture, suggestedStartingTime } from '../state/startingTime';
 import {
   BEACH_TEMPLATE,
   GRASS_TEMPLATE,
@@ -39,10 +41,10 @@ import {
 } from '../state/templates';
 import { AppMenu } from './AppMenu';
 import { CheckField } from './CheckField';
+import { CoinTossSection } from './CoinTossSection';
 import { ConfirmDeleteTemplateDialog } from './ConfirmDeleteTemplateDialog';
 import {
   ChevronRightIcon,
-  CoinIcon,
   MenuIcon,
   PlayersIcon,
   PlusIcon,
@@ -59,6 +61,7 @@ import { Section } from './Section';
 import { TeamColorPicker } from './TeamColorPicker';
 import { TeamNameCombobox } from './TeamNameCombobox';
 import { TeamRosterDialog } from './TeamRosterDialog';
+import { VenueFields } from './VenueFields';
 import { AppLogo } from './AppLogo';
 import { Segmented, type SegmentOption } from './Segmented';
 import { errorText, fieldLabel, hintText, inputClass, pillClass } from './ui';
@@ -67,33 +70,6 @@ const PREDEFINED_TEMPLATES = {
   grass: GRASS_TEMPLATE,
   beach: BEACH_TEMPLATE,
 } as const;
-
-/** "HH:MM" for the next quarter-hour strictly after `date` (10:55→11:00, 10:31→10:45, 11:00→11:15). */
-function suggestedStartingTime(date: Date = new Date()): string {
-  const totalMinutes = date.getHours() * 60 + date.getMinutes();
-  const nextQuarter = (Math.floor(totalMinutes / 15) * 15 + 15) % (24 * 60);
-  const h = Math.floor(nextQuarter / 60);
-  const m = nextQuarter % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/** The instant a configured "HH:MM" falls on today, on this phone's clock; null if it isn't a time. */
-function todayAt(time: string, nowMs: number): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time);
-  if (!match) return null;
-  return new Date(nowMs).setHours(Number(match[1]), Number(match[2]), 0, 0);
-}
-
-/** Whole minutes from now until a configured "HH:MM" today, rounded up; null if not ahead. */
-function minutesUntil(time: string, nowMs: number): number | null {
-  const ms = (todayAt(time, nowMs) ?? nowMs) - nowMs;
-  return ms > 0 ? Math.ceil(ms / 60000) : null;
-}
-
-/** Whether a configured "HH:MM" starting time is still ahead of the current time (today). */
-function startingTimeIsFuture(time: string): boolean {
-  return minutesUntil(time, Date.now()) !== null;
-}
 
 const DIVISION_LABEL = {
   open: 'divisionOpen',
@@ -162,15 +138,6 @@ export default function ConfigScreen() {
   // mounted underneath so everything already typed into the form is still there when
   // the volunteer comes back.
   const [showMenu, setShowMenu] = useState(false);
-  // "Now", for the scheduled start's countdown. It only needs to move while a start
-  // time is set, and half a minute is fine-grained enough for a figure in minutes.
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    if (!cfg.startingTime.enabled) return;
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, [cfg.startingTime.enabled, cfg.startingTime.time]);
   // Which team's roster sheet is open, from its row in the Teams card.
   const [rosterTeam, setRosterTeam] = useState<TeamId | null>(null);
   // Which of the rule sections are unfolded. All start folded to their one-line
@@ -368,20 +335,8 @@ export default function ConfigScreen() {
   const duplicateTeamNames =
     teamsReady && normalizeTeamName(cfg.teams.A.name) === normalizeTeamName(cfg.teams.B.name);
   const halfScoreValid = isHalfScoreValid(cfg);
-  const startingTimeReady =
-    !cfg.startingTime.enabled || startingTimeIsFuture(cfg.startingTime.time);
-  const canStart = teamsReady && !duplicateTeamNames && halfScoreValid && startingTimeReady;
-  const minutesToStart = cfg.startingTime.enabled
-    ? minutesUntil(cfg.startingTime.time, nowMs)
-    : null;
-  const startsIn =
-    minutesToStart === null
-      ? null
-      : minutesToStart < 60
-        ? `${minutesToStart} ${t('unitMin')}`
-        : minutesToStart % 60 === 0
-          ? `${Math.floor(minutesToStart / 60)} h`
-          : `${Math.floor(minutesToStart / 60)} h ${minutesToStart % 60} ${t('unitMin')}`;
+  const start = useStartingTime(cfg.startingTime);
+  const canStart = teamsReady && !duplicateTeamNames && halfScoreValid && start.ready;
 
   // The Start bar: the headline rules, or the first thing holding the start up and a
   // way to it. The full wording of each problem sits at its field; the bar names it.
@@ -397,7 +352,7 @@ export default function ConfigScreen() {
     );
   const startProblem = !teamsReady
     ? { text: t('teamsRequired'), go: () => goTo('setup-match') }
-    : duplicateTeamNames || !startingTimeReady
+    : duplicateTeamNames || !start.ready
       ? { text: t('startFix', { section: t('matchTitle') }), go: () => goTo('setup-match') }
       : !halfScoreValid
         ? {
@@ -637,69 +592,24 @@ export default function ConfigScreen() {
         ))}
         {duplicateTeamNames && <p className={errorText}>{t('duplicateTeamNames')}</p>}
         <div className="border-t border-line pt-3 space-y-3">
-          <div>
-            <label className={fieldLabel}>{t('fieldNumber')}</label>
-            <input
-              className={inputClass}
-              maxLength={20}
-              value={cfg.fieldNumber}
-              onChange={(e) => set('fieldNumber', e.target.value)}
-            />
-          </div>
-
-          <CheckField
-            variant="switch"
-            label={t('startingTimeEnabled')}
-            checked={cfg.startingTime.enabled}
-            onChange={(v) => set('startingTime', { ...cfg.startingTime, enabled: v })}
+          <VenueFields
+            venue={cfg}
+            onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
+            start={start}
           />
-          {cfg.startingTime.enabled && (
-            <div>
-              <label className={fieldLabel}>{t('startingTimeLabel')}</label>
-              <input
-                type="time"
-                className={inputClass}
-                value={cfg.startingTime.time}
-                onChange={(e) => set('startingTime', { ...cfg.startingTime, time: e.target.value })}
-              />
-              {!startingTimeReady && <p className={errorText}>{t('startingTimeInPast')}</p>}
-              {/* How far away it is, so 14:00 typed for 16:00 is caught here rather
-                than when the countdown looks odd. */}
-              {startsIn !== null && <p className={hintText}>{t('startsIn', { d: startsIn })}</p>}
-            </div>
-          )}
         </div>
       </Section>
 
       {/* After the teams, which it asks about, and after Game setup, since its ratio
           question depends on the division and ABBA. Answered with the captains in
           front of you, so the choices are the teams by name. */}
-      <Section title={t('coinToss')} icon={<CoinIcon size="w-4 h-4" />}>
-        <p className={hintText}>{t('coinTossHelp')}</p>
-        <Segmented
-          label={t('startingOffense')}
-          value={cfg.startingOffense}
-          options={teamOptions}
-          onChange={(v) => set('startingOffense', v)}
-        />
-        <Segmented
-          label={t('startingSide')}
-          value={cfg.startingSide}
-          options={teamOptions}
-          onChange={(v) => set('startingSide', v)}
-        />
-        {cfg.division === 'mixed' && cfg.mixedRule === 'A' && (
-          <Segmented
-            label={t('startingRatio')}
-            value={cfg.startingRatio}
-            options={[
-              { value: 'female', label: t('ratioFemale') },
-              { value: 'male', label: t('ratioMale') },
-            ]}
-            onChange={(v) => set('startingRatio', v)}
-          />
-        )}
-      </Section>
+      <CoinTossSection
+        toss={cfg}
+        onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
+        teams={teamOptions}
+        division={cfg.division}
+        mixedRule={cfg.mixedRule}
+      />
 
       <GameRulesForm
         rules={cfg}
@@ -923,9 +833,7 @@ export default function ConfigScreen() {
               dispatch({
                 type: 'START_GAME',
                 config: cfg,
-                startingAtMs: cfg.startingTime.enabled
-                  ? (todayAt(cfg.startingTime.time, Date.now()) ?? undefined)
-                  : undefined,
+                startingAtMs: startingAtMs(cfg.startingTime),
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
               })
             }
