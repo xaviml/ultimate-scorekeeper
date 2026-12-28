@@ -2,9 +2,10 @@ import type {
   ReceivedInvitation,
   SignInMethods,
   Tournament,
+  TournamentDivision,
   TournamentTeam,
 } from '@scorekeeper/contracts';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const EMAIL = 'ada@example.com';
@@ -21,6 +22,8 @@ const server = {
   /** What inviting answers, and whether its email leaves. */
   inviteStatus: 200,
   emailSent: true,
+  divisions: [] as TournamentDivision[],
+  divisionStatus: 200,
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -48,6 +51,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const [, , root, id, part, partId] = path.split('/');
   if (root === 'invitations') return answerInvitations(id);
   if (root !== 'tournaments') return json(null, 404);
+  if (part === 'divisions') return answerDivisions(partId, init);
   return part ? answerTeam(part, partId, init) : answerTournaments(id, init);
 }
 
@@ -77,6 +81,20 @@ function answerTeam(part: string, partId: string | undefined, init?: RequestInit
     else team.organizers = team.organizers.filter((each) => each.id !== partId);
   }
   return json(team);
+}
+
+function answerDivisions(id: string | undefined, init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  const method = init?.method ?? 'GET';
+  if (method === 'GET') return json(server.divisions);
+  if (server.divisionStatus !== 200) return json(null, server.divisionStatus);
+  if (method === 'DELETE') {
+    server.divisions = server.divisions.filter((d) => d.id !== id);
+    return new Response(null, { status: 204 });
+  }
+  const saved = { ...JSON.parse(String(init!.body)), id: id ?? `d${server.divisions.length + 1}` };
+  server.divisions = [...server.divisions.filter((d) => d.id !== saved.id), saved];
+  return json(saved, method === 'POST' ? 201 : 200);
 }
 
 function answerTournaments(id: string | undefined, init?: RequestInit): Response {
@@ -127,6 +145,8 @@ beforeEach(() => {
     received: [],
     inviteStatus: 200,
     emailSent: true,
+    divisions: [],
+    divisionStatus: 200,
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -519,5 +539,137 @@ describe('co-organizers', () => {
     server.received = [];
     fireEvent.click(accept);
     await waitFor(() => expect(button('Accept')).toBeNull());
+  });
+});
+
+describe('a tournament’s divisions', () => {
+  const press = async (name: string) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  /** The open dialog: the setup screen, hidden underneath, has the same fields. */
+  const dialog = () =>
+    within(screen.getByRole('heading', { name: /^(New|Edit) division$/ }).closest('.fixed')!);
+  const inDialog = (name: string | RegExp) => dialog().getByRole('button', { name });
+  const type = (label: string, value: string) => {
+    const input = dialog().getByRole('textbox', { name: label });
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+  const nameIt = (value: string) =>
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value } });
+  const save = async (name = 'Create') => {
+    fireEvent.click(inDialog(name));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+  };
+
+  beforeEach(async () => {
+    server.signedIn = true;
+    server.tournaments = [
+      {
+        id: 't1',
+        slug: 'spring-cup',
+        name: 'Spring Cup',
+        startsOn: '2027-04-10',
+        endsOn: '2027-04-11',
+        venue: null,
+      },
+    ];
+  });
+
+  const open = async () => {
+    await openApp('/organize/t1');
+    await screen.findByRole('button', { name: 'Add' });
+  };
+
+  it('are added with the rules of a template, each with its own', async () => {
+    await open();
+    expect(screen.getByText(/No divisions yet/)).toBeVisible();
+
+    await press('Add');
+    expect(inDialog('Create')).toBeDisabled();
+    nameIt(' Mixed ');
+    await save();
+    expect(server.divisions[0]).toMatchObject({
+      name: 'Mixed',
+      rules: { division: 'mixed', mixedRule: 'A', lineSize: 7, targetScore: 15 },
+    });
+    expect(
+      screen.getByText('Mixed · 7 a side · 15 pts · 100 min · Water breaks off'),
+    ).toBeVisible();
+
+    await press('Add');
+    nameIt('Beach women');
+    fireEvent.click(dialog().getByRole('radio', { name: 'Beach' }));
+    fireEvent.click(dialog().getByRole('radio', { name: "Women's" }));
+    fireEvent.click(inDialog('Expand Water breaks'));
+    fireEvent.click(dialog().getByLabelText('Call water breaks automatically'));
+    await save();
+
+    expect(server.divisions[1]!.rules).toMatchObject({
+      division: 'women',
+      lineSize: 5,
+      targetScore: 13,
+      waterBreaks: { enabled: true },
+    });
+    expect(server.divisions[1]!.rules).not.toHaveProperty('fieldNumber');
+    expect(server.divisions[0]!.rules.waterBreaks.enabled).toBe(false);
+  });
+
+  it('offer the templates saved in this browser', async () => {
+    localStorage.setItem(
+      'ultimate-scorekeeper:saved-templates',
+      JSON.stringify([{ name: 'Juniors', settings: { targetScore: 11, halfScore: 6 } }]),
+    );
+    await open();
+    await press('Add');
+    nameIt('U15');
+    fireEvent.click(dialog().getByRole('radio', { name: 'Juniors' }));
+    await save();
+
+    expect(server.divisions[0]!.rules).toMatchObject({ targetScore: 11, halfScore: 6 });
+  });
+
+  it('are edited, keeping what is not touched, and removed after asking', async () => {
+    await open();
+    await press('Add');
+    nameIt('Open');
+    await save();
+    const before = server.divisions[0]!;
+
+    await press('Edit Open');
+    expect(dialog().getByLabelText('Name')).toHaveValue('Open');
+    fireEvent.click(inDialog('Expand Win conditions'));
+    type('Score', '13');
+    await save('Save');
+    expect(server.divisions).toEqual([{ ...before, rules: { ...before.rules, targetScore: 13 } }]);
+
+    await press('Remove Open');
+    expect(server.divisions).toHaveLength(1);
+    await press('Remove division');
+    expect(await screen.findByText(/No divisions yet/)).toBeVisible();
+    expect(server.divisions).toEqual([]);
+  });
+
+  it('are not saved with a half that is not before the end', async () => {
+    await open();
+    await press('Add');
+    nameIt('Open');
+    fireEvent.click(inDialog('Expand Half-time'));
+    type('Score', '15');
+    expect(inDialog('Create')).toBeDisabled();
+    expect(inDialog('Check Half-time to save')).toBeVisible();
+  });
+
+  it('keep what was typed when the server refuses, and a stray click outside', async () => {
+    server.divisionStatus = 502;
+    await open();
+    await press('Add');
+    nameIt('Open');
+    const backdrop = screen.getByRole('heading', { name: 'New division' }).closest('.fixed')!;
+    fireEvent.pointerDown(backdrop);
+    fireEvent.click(backdrop);
+    fireEvent.click(inDialog('Create'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
+    expect(dialog().getByLabelText('Name')).toHaveValue('Open');
   });
 });

@@ -5,19 +5,17 @@ import {
 } from '@scorekeeper/contracts';
 import { asc, desc, eq, getTableColumns } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { validator } from 'hono/validator';
 import { organizesTournament, signedIn, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { tournamentOrganizers, tournaments } from './db/schema';
+import { divisionRoutes } from './divisions';
+import { jsonBody } from './jsonBody';
 import type { SendInvitation } from './invitationEmail';
 import { organizerRoutes } from './organizers';
 import type { SignIn } from './signIn';
 import { slugOf, withRandomEnding } from './slug';
 
-const details = validator('json', (body, c) => {
-  const { data, error } = tournamentDetailsSchema.safeParse(body);
-  return data ?? c.json({ issues: error!.issues }, 400);
-});
+const details = jsonBody(tournamentDetailsSchema);
 
 /**
  * An organizer's tournaments. Whatever hangs from `/:tournamentId` is already only for
@@ -54,6 +52,7 @@ export function tournamentRoutes(db: Database, signIn: SignIn, sendInvitation: S
     return c.json<Tournament>(edited!);
   });
 
+  routes.route('/:tournamentId/divisions', divisionRoutes(db));
   routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));
 
   return routes;

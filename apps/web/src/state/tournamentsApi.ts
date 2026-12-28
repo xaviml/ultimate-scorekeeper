@@ -1,9 +1,11 @@
 import type {
+  DivisionDetails,
   InvitationRequest,
   InvitationSent,
   ReceivedInvitation,
   Tournament,
   TournamentDetails,
+  TournamentDivision,
   TournamentTeam,
 } from '@scorekeeper/contracts';
 
@@ -13,7 +15,9 @@ export type Answer<T> = { ok: true; data: T } | { ok: false; status: number };
 async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   try {
     const res = await fetch(`/api${path}`, init);
-    return res.ok ? { ok: true, data: (await res.json()) as T } : { ok: false, status: res.status };
+    if (!res.ok) return { ok: false, status: res.status };
+    // A removal answers with nothing.
+    return { ok: true, data: (res.status === 204 ? null : await res.json()) as T };
   } catch {
     return { ok: false, status: 0 };
   }
@@ -52,3 +56,16 @@ export const removeOrganizer = (id: string, userId: string) =>
 export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
 export const acceptInvitation = (invitationId: string) =>
   ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
+
+const divisionsOf = (tournamentId: string) => `${pathOf(tournamentId)}/divisions`;
+const divisionPath = (tournamentId: string, id: string) =>
+  `${divisionsOf(tournamentId)}/${encodeURIComponent(id)}`;
+
+export const fetchDivisions = (tournamentId: string) =>
+  ask<TournamentDivision[]>(divisionsOf(tournamentId));
+export const addDivision = (tournamentId: string, details: DivisionDetails) =>
+  send<TournamentDivision>('POST', divisionsOf(tournamentId), details);
+export const editDivision = (tournamentId: string, id: string, details: DivisionDetails) =>
+  send<TournamentDivision>('PUT', divisionPath(tournamentId, id), details);
+export const removeDivision = (tournamentId: string, id: string) =>
+  ask<null>(divisionPath(tournamentId, id), { method: 'DELETE' });

@@ -15,6 +15,7 @@ export function Section({
   fold,
   summary,
   enabled,
+  flat = false,
 }: {
   /** An anchor, so the Start bar can scroll to the section that is holding it up. */
   id?: string;
@@ -39,6 +40,8 @@ export function Section({
    * left to set, and the values stay as they were for when it is switched back on.
    */
   enabled?: { checked: boolean; onChange: (checked: boolean) => void; label: string };
+  /** In a dialog, which is already a panel: split by a hairline rather than boxed. */
+  flat?: boolean;
 }) {
   const on = !enabled || enabled.checked;
   const canOpen = fold !== undefined && on;
@@ -54,7 +57,10 @@ export function Section({
     </h2>
   );
   return (
-    <section id={id} className={`${specSection} scroll-mt-4`}>
+    <section
+      id={id}
+      className={`${flat ? 'border-t border-line pt-3 space-y-3' : specSection} scroll-mt-4`}
+    >
       <div className="relative flex items-center gap-3">
         <div className="flex-1 min-w-0">
           {heading}

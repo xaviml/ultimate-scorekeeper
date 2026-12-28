@@ -7,8 +7,7 @@ import {
 } from '@scorekeeper/contracts';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { validator } from 'hono/validator';
-import { isUuid, signedIn, type OrganizerEnv, type TournamentEnv } from './access';
+import { signedIn, UUID, type OrganizerEnv, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import {
   rateLimits,
@@ -18,15 +17,13 @@ import {
   users,
 } from './db/schema';
 import type { SendInvitation } from './invitationEmail';
+import { jsonBody } from './jsonBody';
 import type { SignIn } from './signIn';
 
 /** How many invitations an organizer may send in an hour, so nobody is flooded with them. */
 export const INVITATIONS_PER_HOUR = 20;
 
-const request = validator('json', (body, c) => {
-  const { data, error } = invitationRequestSchema.safeParse(body);
-  return data ?? c.json({ issues: error!.issues }, 400);
-});
+const request = jsonBody(invitationRequestSchema);
 
 /**
  * A tournament's organizers and invitations. It is mounted under
@@ -80,7 +77,7 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
   routes.delete('/invitations/:invitationId', async (c) => {
     const id = c.req.param('invitationId');
     const { id: tournamentId } = c.var.tournament;
-    const cancelled = isUuid(id)
+    const cancelled = UUID.test(id)
       ? await db
           .delete(tournamentInvitations)
           .where(
@@ -101,7 +98,7 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
     const asking = c.var.organizer.id;
     const { id: tournamentId } = c.var.tournament;
     if (userId === asking) return c.body(null, 409);
-    if (!isUuid(userId) || !(await removeOrganizer(db, tournamentId, asking, userId)))
+    if (!UUID.test(userId) || !(await removeOrganizer(db, tournamentId, asking, userId)))
       return c.body(null, 404);
     return c.json<TournamentTeam>(await teamOf(tournamentId, asking));
   });
@@ -186,7 +183,7 @@ export function invitationRoutes(db: Database, signIn: SignIn) {
   routes.post('/:invitationId/accept', async (c) => {
     const id = c.req.param('invitationId');
     const userId = c.var.organizer.id;
-    const accepted = isUuid(id)
+    const accepted = UUID.test(id)
       ? await db.transaction(async (tx) => {
           const [invitation] = await tx
             .select({ tournamentId: tournamentInvitations.tournamentId })

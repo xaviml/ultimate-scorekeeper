@@ -26,8 +26,15 @@
     {
       "idx": 3,
       "version": "7",
-      "when": 1798451885626,
-      "tag": "0003_create_tournament_invitations",
+      "when": 1798451086857,
+      "tag": "0003_create_divisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798453757244,
+      "tag": "0004_create_tournament_invitations",
       "breakpoints": true
     }
   ]

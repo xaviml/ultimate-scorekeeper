@@ -1,7 +1,7 @@
 import { EVENT_FORMAT, RULES_VERSION } from '@scorekeeper/core';
 import type { GameConfig, GameEvent, GameEventAction } from '@scorekeeper/core';
 import { z } from 'zod';
-import { gameRulesSchema, targetSchema } from './gameRules';
+import { divisionRulesSchema, targetSchema } from './gameRules';
 import { inStepWith } from './inStepWith';
 
 /**
@@ -54,15 +54,12 @@ const line = { playerIds: z.array(id).max(MAX_PLAYERS), lineName: name.nullable(
 
 export const gameConfigSchema = inStepWith<GameConfig>()(
   z.object({
-    ...gameRulesSchema.shape,
-    division: z.enum(['open', 'women', 'mixed']),
+    ...divisionRulesSchema.shape,
     fieldNumber: name,
     teams,
-    mixedRule: z.enum(['A', 'B']),
     startingOffense: teamId,
     startingSide: teamId,
     startingRatio: gender,
-    lineSize: z.int().min(1).max(15),
     // "HH:MM", or whatever was typed in a browser with no time field.
     startingTime: z.object({ enabled: z.boolean(), time: z.string().max(64) }),
     statsMode: z.enum(['none', 'teams', 'players']),

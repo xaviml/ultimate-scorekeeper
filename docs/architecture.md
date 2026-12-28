@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, behind the `VITE_TOURNAMENTS` flag. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments and divisions, behind the `VITE_TOURNAMENTS` flag. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -157,18 +157,18 @@ The server delivers the app at the same address as the API: its files, and `inde
 
 ## Data model
 
-| Entity               | Main fields                                                                                                         | Notes                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Organizer (`users`)  | id, email, name                                                                                                     | Better Auth account                                                       |
-| Tournament           | id, name, dates, venue, public slug                                                                                 | Can have several organizers                                               |
-| Tournament organizer | tournament, organizer                                                                                               | Many to many; invitations by email                                        |
-| Division             | id, tournament, name, rules, water break enabled                                                                    | The rules are today's game configuration. A change only affects new games |
-| Team                 | id, division, name, color                                                                                           | Belongs to a single division                                              |
-| Player               | id, team, name, number, gender                                                                                      | The roster is optional                                                    |
-| Scorekeeper link     | token (stored as a hash), division or game, revoked                                                                 | One per division, one per preconfigured game and one per started game     |
-| Game                 | id, tournament, division, teams, game colors, field, start time, type, streaming link, status, starting scorekeeper | Preconfigured by an organizer or created by a scorekeeper                 |
-| Control              | game, device, control number                                                                                        | Who is scoring now                                                        |
-| Event                | id, game, order, timestamp, control number, format and rules versions, action                                       | Append-only, organizer corrections included                               |
+| Entity               | Main fields                                                                                                         | Notes                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Organizer (`users`)  | id, email, name                                                                                                     | Better Auth account                                                                    |
+| Tournament           | id, name, dates, venue, public slug                                                                                 | Can have several organizers                                                            |
+| Tournament organizer | tournament, organizer                                                                                               | Many to many; invitations by email                                                     |
+| Division             | id, tournament, name, rules                                                                                         | The rules of today's game setup, water break included. A change only affects new games |
+| Team                 | id, division, name, color                                                                                           | Belongs to a single division                                                           |
+| Player               | id, team, name, number, gender                                                                                      | The roster is optional                                                                 |
+| Scorekeeper link     | token (stored as a hash), division or game, revoked                                                                 | One per division, one per preconfigured game and one per started game                  |
+| Game                 | id, tournament, division, teams, game colors, field, start time, type, streaming link, status, starting scorekeeper | Preconfigured by an organizer or created by a scorekeeper                              |
+| Control              | game, device, control number                                                                                        | Who is scoring now                                                                     |
+| Event                | id, game, order, timestamp, control number, format and rules versions, action                                       | Append-only, organizer corrections included                                            |
 
 One server hosts many tournaments at once, so every table with tournament data carries `tournamentId`, and queries and permissions filter by it. The server checks both the session and that the organizer belongs to the tournament in one place (`apps/server/src/access.ts`), and a tournament of someone else answers like one that does not exist.
 
