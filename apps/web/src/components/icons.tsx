@@ -376,6 +376,16 @@ export function TimeoutIcon({ size = 'w-5 h-5 lscape:w-4 lscape:h-4' }: { size?:
   );
 }
 
+/** Organizing a tournament: a cup. */
+export function TrophyIcon({ size }: { size?: string }) {
+  return (
+    <Glyph size={size}>
+      <path d="M7.5 3.5h9V10a4.5 4.5 0 0 1-9 0ZM12 14.5v6M8 20.5h8" />
+      <path d="M7.5 5.5h-4V7a3.5 3.5 0 0 0 4 3.5M16.5 5.5h4V7a3.5 3.5 0 0 1-4 3.5" />
+    </Glyph>
+  );
+}
+
 /* ---- Setup screen: one glyph per section, and the steppers' two signs. ---- */
 
 /** The teams: a jersey. */

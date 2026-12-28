@@ -1,3 +1,5 @@
+import { tournamentsEnabled } from './tournaments';
+
 /**
  * The app's pages and their addresses, which are paths (`/history`) under the
  * address the app is built for (Vite's `base`). Whatever serves the app has to
@@ -17,7 +19,9 @@ export type Route =
   | { name: 'shared'; linkId: string }
   | { name: 'teams' }
   | { name: 'guide' }
-  | { name: 'statsGuide' };
+  | { name: 'statsGuide' }
+  /** Where an organizer signs in. `failed` is where a link or a visit to Google that did not work leads. */
+  | { name: 'organize'; failed: boolean };
 
 /**
  * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and the
@@ -49,6 +53,10 @@ export function parseRoute(pathname: string): Route {
   if (path === 'teams') return { name: 'teams' };
   if (path === 'guide') return { name: 'guide' };
   if (path === 'guide/advanced') return { name: 'statsGuide' };
+  if (tournamentsEnabled()) {
+    if (path === 'organize') return { name: 'organize', failed: false };
+    if (path === 'organize/failed') return { name: 'organize', failed: true };
+  }
   return { name: 'setup' };
 }
 
@@ -81,6 +89,8 @@ function relativePath(route: Route): string {
       return 'guide';
     case 'statsGuide':
       return 'guide/advanced';
+    case 'organize':
+      return route.failed ? 'organize/failed' : 'organize';
   }
 }
 

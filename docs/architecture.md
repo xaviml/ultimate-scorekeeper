@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, only answers `/health`. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres and signs organizers in, behind the `VITE_TOURNAMENTS` flag. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -157,7 +157,7 @@ The server delivers the app at the same address as the API: its files, and `inde
 
 | Entity               | Main fields                                                                                                         | Notes                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Organizer            | id, email, name                                                                                                     | Better Auth account                                                       |
+| Organizer (`users`)  | id, email, name                                                                                                     | Better Auth account                                                       |
 | Tournament           | id, name, dates, venue, public slug                                                                                 | Can have several organizers                                               |
 | Tournament organizer | tournament, organizer                                                                                               | Many to many; invitations by email                                        |
 | Division             | id, tournament, name, rules, water break enabled                                                                    | The rules are today's game configuration. A change only affects new games |

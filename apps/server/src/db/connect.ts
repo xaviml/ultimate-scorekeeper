@@ -1,6 +1,10 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import * as schema from './schema';
+
+/** The database, whichever driver it is opened with: tests use PGlite. */
+export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 /** Opens the database named by `DATABASE_URL`, the only place its address comes from. */
 export function connect() {

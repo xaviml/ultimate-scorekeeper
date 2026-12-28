@@ -1385,4 +1385,23 @@ export const en = {
   teamsYamlErrLinePlayer: '{team}’s line {line} names {player}, who isn’t on the roster.',
   teamsYamlErrLineAmbiguous:
     '{team}’s line {line} names {player}, which fits more than one player. Write the number and the name.',
+
+  // The organizers' page (/organize), hidden until tournament mode is ready.
+  organizeTitle: 'Organize a tournament',
+  organizeLoading: 'Checking your session…',
+  organizeUnreachable: "Couldn't reach the server. Check your connection and try again.",
+  organizeNotSetUp: 'Signing in is not set up on this server.',
+  organizeIntro: 'Sign in to organize tournaments. Scoring games needs no account.',
+  organizeGoogle: 'Continue with Google',
+  organizeEmail: 'Email',
+  organizeSendLink: 'Email me a link',
+  organizeLinkSent:
+    'Open the link sent to {email} to sign in. It works once, for a few minutes. If it does not arrive, look in the spam folder.',
+  organizeOtherEmail: 'Use another email',
+  organizeFailed:
+    'You could not be signed in. A link works once, and only for a few minutes: ask for a new one.',
+  organizeTooMany: 'Too many attempts. Wait a minute and try again.',
+  organizeError: "That didn't work. Check your connection and try again.",
+  organizeSignedIn: 'Signed in as {email}',
+  organizeSignOut: 'Sign out',
 };

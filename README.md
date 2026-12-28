@@ -38,6 +38,14 @@ docker compose up -d --wait postgres
 pnpm db:migrate    # creates the tables, and applies new migrations later
 ```
 
+To try signing in as an organizer, run a mail server that keeps what it is sent, on <http://localhost:8025>:
+
+```bash
+docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+In `.env`, set `PUBLIC_URL=http://localhost:5173`, `AUTH_SECRET` to any text of 32 characters or more, `SMTP_HOST=localhost`, `SMTP_PORT=1025` and `SMTP_FROM=scorekeeper@example.com`. Then start with `VITE_TOURNAMENTS=true pnpm dev` and open "Organize a tournament" in the menu.
+
 Instead of Docker, `DATABASE_URL` in `.env` can be the connection URL of any other Postgres. Never develop against production data.
 
 To change the database, edit `apps/server/src/db/schema.ts`, run `pnpm db:generate --name what_changes` and commit the migration it writes.
