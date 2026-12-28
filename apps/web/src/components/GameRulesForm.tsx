@@ -36,6 +36,7 @@ export function GameRulesForm({
   open,
   onToggle,
   idPrefix = '',
+  flat,
 }: {
   rules: GameRules;
   /**
@@ -53,6 +54,8 @@ export function GameRulesForm({
    * under the pages opened over it), so the two forms' element ids don't collide.
    */
   idPrefix?: string;
+  /** Set it in a dialog: see `Section`. */
+  flat?: boolean;
 }) {
   const { t } = useT();
   const set = (patch: Partial<GameRules>) => onChange((r) => ({ ...r, ...patch }));
@@ -135,6 +138,7 @@ export function GameRulesForm({
   return (
     <>
       <Section
+        flat={flat}
         title={t('winConditions')}
         icon={<FlagIcon size="w-4 h-4" />}
         fold={foldFor('win', t('winConditions'))}
@@ -261,6 +265,7 @@ export function GameRulesForm({
       </Section>
 
       <Section
+        flat={flat}
         id={`${idPrefix}setup-half`}
         title={t('halfTimeTitle')}
         icon={<HalfIcon size="w-4 h-4" />}
@@ -328,6 +333,7 @@ export function GameRulesForm({
       </Section>
 
       <Section
+        flat={flat}
         title={t('timeoutsTitle')}
         icon={<TimeoutIcon size="w-4 h-4" />}
         fold={foldFor('timeouts', t('timeoutsTitle'))}
@@ -402,6 +408,7 @@ export function GameRulesForm({
           automatic ones: a break can always be called by hand from the game screen's
           raised-hand button, which is why the duration stays editable either way. */}
       <Section
+        flat={flat}
         title={t('waterBreakTitle')}
         icon={<DropIcon size="w-4 h-4" />}
         fold={foldFor('water', t('waterBreakTitle'))}

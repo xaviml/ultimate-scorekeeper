@@ -67,7 +67,8 @@ The rules this app's screens are built to. Read this before adding a page, a dia
   - a `panel` card;
   - a heading with an accent glyph and an uppercase tracked title (`specTitle`);
   - an optional small control in the heading's right corner, such as "Save template", "Logs" or open/fold all.
-- **Inside a dialog, don't nest cards.** Dialogs are already a panel. Split sections with a hairline (`border-t border-line`) and use the same glyph and title heading.
+- **Inside a dialog, don't nest cards.** Dialogs are already a panel. Split sections with a hairline (`border-t border-line`) and use the same glyph and title heading (`Section`'s `flat`).
+- **A long form in a dialog** pins its Cancel and Save to the dialog's foot, and a click outside doesn't close it (`Modal`'s `keepOnBackdrop`).
 - **A page's main action sits in a sticky bottom bar** when the page is long: the setup Start bar, and the report's Share and Copy text. Use the same style everywhere: `bg-pitch/95`, a top hairline, backdrop blur and safe-area padding.
 - **Destructive or rarely used actions** stay in the page flow (for example "New game" at the foot of the report), not in the sticky bar.
 

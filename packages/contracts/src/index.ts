@@ -1,3 +1,4 @@
+export * from './division';
 export * from './gameEvent';
 export * from './gameRules';
 export * from './health';

@@ -51,3 +51,17 @@ export const gameRulesSchema = z.object({
 });
 
 export type GameRules = z.infer<typeof gameRulesSchema>;
+
+/**
+ * The rules a tournament division sets: the ones above, its category, whether the
+ * gender ratio is announced (`mixedRule` 'A' is ABBA) and the players per side. What
+ * each game decides (teams, coin toss, field) or records (statistics) is not in it.
+ */
+export const divisionRulesSchema = z.object({
+  ...gameRulesSchema.shape,
+  division: z.enum(['open', 'women', 'mixed']),
+  mixedRule: z.enum(['A', 'B']),
+  lineSize: z.int().min(1).max(15),
+});
+
+export type DivisionRules = z.infer<typeof divisionRulesSchema>;

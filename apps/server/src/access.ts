@@ -19,7 +19,7 @@ export interface TournamentEnv {
   Variables: { organizer: Organizer; tournament: Tournament };
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Lets through only whoever is signed in. */
 export const signedIn = (signIn: SignIn) =>

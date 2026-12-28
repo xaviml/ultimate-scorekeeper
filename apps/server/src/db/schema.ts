@@ -1,9 +1,11 @@
+import type { DivisionRules } from '@scorekeeper/contracts';
 import {
   bigint,
   boolean,
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -23,6 +25,20 @@ export const tournaments = pgTable('tournaments', {
   endsOn: date('ends_on').notNull(),
   venue: text('venue'),
 });
+
+export const divisions = pgTable(
+  'divisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** What its new games are played by. */
+    rules: jsonb('rules').$type<DivisionRules>().notNull(),
+  },
+  (table) => [index('divisions_tournament_id_idx').on(table.tournamentId)],
+);
 
 /** Who organizes each tournament. All of its organizers can do the same. */
 export const tournamentOrganizers = pgTable(
