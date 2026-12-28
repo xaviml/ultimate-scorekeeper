@@ -1420,4 +1420,27 @@ export const es: typeof en = {
   teamRemoveTitle: '¿Borrar este equipo?',
   teamRemoveConfirm: '¿Borrar "{name}" y su roster? No se puede deshacer.',
   teamGone: 'Este equipo se ha eliminado.',
+  gamesTitle: 'Partidos',
+  gamesIntro: 'Marcadores en directo y resultados de todos los partidos.',
+  gamesLoading: 'Cargando los partidos…',
+  gamesEmpty: 'Todavía no hay partidos. Aparecerán aquí cuando los anotadores los empiecen.',
+  gameNotStarted: 'Sin empezar',
+  gameInProgress: 'En curso',
+  gameFinished: 'Terminado',
+  gameNoTeams: 'Nada registrado todavía',
+  gameUnreadable:
+    'Una parte de este partido no se puede leer, así que puede ir más avanzado de lo que se ve aquí.',
+  gameScorekeeper: 'Lleva el partido: {name}',
+  gameDelete: 'Eliminar {match}',
+  gameDeleteConfirm: '¿Eliminar {match}, con su informe? No se puede deshacer.',
+  gameDeleteConfirmNoTeams:
+    '¿Eliminar este partido? Todavía no tiene nada que mostrar. No se puede deshacer.',
+  liveLost: 'Se ha perdido la conexión. Volviendo a intentarlo…',
+  followWaiting: 'Cargando el partido. Si todavía no ha empezado, aparecerá aquí solo.',
+  followDeleted: 'Este partido se ha eliminado.',
+  followNotFound: 'Este partido no existe. Puede que se haya eliminado.',
+  followNewerVersion:
+    'Este partido sigue en una versión más nueva de la app. Cierra y vuelve a abrir la app para ver el resto.',
+  followCannotShow:
+    'Este partido no se puede mostrar en esta versión de la app. Cierra y vuelve a abrir la app para actualizarla.',
 };

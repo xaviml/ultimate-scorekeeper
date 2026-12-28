@@ -1,10 +1,11 @@
-import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { home } from '../hooks/useRoute';
 import { useOnline } from '../hooks/useOnline';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
 import { fetchSharedGame, type FetchedGame } from '../state/shareApi';
 import { PageHeader } from './PageHeader';
+import { ReportErrorBoundary } from './ReportErrorBoundary';
 import ReportScreen from './ReportScreen';
 import { SectionCard } from './SectionCard';
 import { primaryButton, secondaryButtonOnPitch } from './ui';
@@ -124,19 +125,6 @@ function NotFound() {
       </SectionCard>
     </SharedPage>
   );
-}
-
-class ReportErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
 }
 
 /** See PastGamesScreen: nothing here may change a game. */

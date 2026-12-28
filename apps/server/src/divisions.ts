@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { divisionOfTournament, UUID, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { divisions, gameEvents, games } from './db/schema';
+import { announce } from './gameEvents';
 import { jsonBody } from './jsonBody';
 import { teamRoutes } from './teams';
 
@@ -31,7 +32,7 @@ const removeDivision = (db: Database, tournamentId: string, divisionId: string) 
       .for('update');
     if (!found) return 'notFound';
     const inDivision = and(eq(games.tournamentId, tournamentId), eq(games.divisionId, divisionId));
-    await tx.select({ id: games.id }).from(games).where(inDivision).for('update');
+    const going = await tx.select({ id: games.id }).from(games).where(inDivision).for('update');
 
     const [played] = await tx
       .select({ id: games.id })
@@ -41,6 +42,7 @@ const removeDivision = (db: Database, tournamentId: string, divisionId: string) 
       .limit(1);
     if (played) return 'hasGames';
     await tx.delete(divisions).where(addressed(tournamentId, divisionId));
+    for (const { id: gameId } of going) await announce(tx, { tournamentId, gameId });
     return 'removed';
   });
 
@@ -77,7 +79,10 @@ export function divisionRoutes(db: Database) {
           .where(addressed(c.var.tournament.id, id))
           .returning(columns)
       : [];
-    return edited ? c.json<TournamentDivision>(edited) : c.body(null, 404);
+    if (!edited) return c.body(null, 404);
+    // Its name goes with its games in their list.
+    await announce(db, { tournamentId: c.var.tournament.id });
+    return c.json<TournamentDivision>(edited);
   });
 
   routes.delete('/:divisionId', async (c) => {

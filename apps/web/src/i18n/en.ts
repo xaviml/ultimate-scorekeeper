@@ -1478,4 +1478,26 @@ export const en = {
   teamRemoveTitle: 'Remove this team?',
   teamRemoveConfirm: 'Remove "{name}" and its roster? This cannot be undone.',
   teamGone: 'This team has been removed.',
+  // The organizer's live panel, and a game followed from it.
+  gamesTitle: 'Games',
+  gamesIntro: 'Live scores and results of every game.',
+  gamesLoading: 'Loading the games…',
+  gamesEmpty: 'No games yet. They appear here as scorekeepers start them.',
+  gameNotStarted: 'Not started',
+  gameInProgress: 'In progress',
+  gameFinished: 'Finished',
+  gameNoTeams: 'Nothing recorded yet',
+  gameUnreadable: "Part of this game can't be read, so it may be further on than shown here.",
+  gameScorekeeper: 'Scorekeeper: {name}',
+  gameDelete: 'Delete {match}',
+  gameDeleteConfirm: 'Delete {match}, with its report? This cannot be undone.',
+  gameDeleteConfirmNoTeams: 'Delete this game? It has nothing to show yet. This cannot be undone.',
+  liveLost: 'Connection lost. Trying again…',
+  followWaiting: 'Loading the game. If it has not started yet, it will appear here by itself.',
+  followDeleted: 'This game has been deleted.',
+  followNotFound: 'This game does not exist. It may have been deleted.',
+  followNewerVersion:
+    'This game goes on in a newer version of the app. Close and reopen the app to see the rest.',
+  followCannotShow:
+    "This game can't be shown on this version of the app. Close and reopen the app to update it.",
 };

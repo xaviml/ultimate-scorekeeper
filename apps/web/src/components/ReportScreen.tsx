@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useShareGame, type ShareAction, type ShareStatus } from '../hooks/useShareGame';
 import { useT, type TFunc } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
@@ -37,7 +37,7 @@ const VIEW_KEY = {
 } as const;
 
 /**
- * The report on a game, in four modes.
+ * The report on a game, in five modes.
  *
  * - `phase` (the default): the report the reducer switched to — reached from the
  *   game screen once the scoreline finished it, or from the header menu on the way
@@ -56,9 +56,12 @@ const VIEW_KEY = {
  *   way as `archived`, but a page on its own rather than over another, so it has no
  *   way back at all — its header carries only the menu — and its share buttons send
  *   on the link it was opened from (`linkId`).
+ * - `followed`: a game that another device scores, as it happens (FollowedGameScreen).
+ *   Like `archived`, a layer over the list it was opened from, but the game may be going
+ *   on, and it is not this device's to share: it has no share buttons at all.
  *
  * None of them carries a "Final report" heading or a "Final score" label over the
- * score boxes: in three of them coming back to the game is a door, so nothing here
+ * score boxes: in most of them coming back to the game is a door, so nothing here
  * claims the game is over.
  *
  * The bar at the foot shares the report as a link (see useShareGame), and only once
@@ -68,11 +71,14 @@ export default function ReportScreen({
   mode = 'phase',
   onBack,
   linkId,
+  notice,
 }: {
-  mode?: 'phase' | 'live' | 'archived' | 'shared';
+  mode?: 'phase' | 'live' | 'archived' | 'shared' | 'followed';
   onBack?: () => void;
   /** `shared` mode: the link the game was opened from, which its share buttons send on. */
   linkId?: string;
+  /** What there is to say of the game before its score. */
+  notice?: ReactNode;
 } = {}) {
   const state = useGame();
   const dispatch = useGameDispatch();
@@ -131,7 +137,7 @@ export default function ReportScreen({
   const meta = reportMeta(state, t);
   const loser = gameLoser(state);
 
-  const sharing = useShareGame(state, mode === 'shared' ? linkId : undefined);
+  const sharing = useShareGame(state, mode === 'shared' ? linkId : undefined, mode !== 'followed');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   const A = teamStats(state, 'A');
@@ -208,16 +214,17 @@ export default function ReportScreen({
     >
       {/* The way back, in every mode: the game for a report reached from it (live
           mode hands its own callback in, the dashboard being mounted underneath; the
-          report of a left game goes back by dispatching), the list for an archived
-          one — named per mode, since "Back to the game" is a lie from the archive.
+          report of a left game goes back by dispatching), the list for an archived or
+          a followed one — named per mode, since "Back to the game" is a lie there.
           Neutral title: nothing on this page claims the game is over. */}
       <PageHeader
         title={t('reportPageTitle')}
-        backLabel={mode === 'archived' ? t('btnBack') : t('btnBackToGame')}
+        backLabel={t(mode === 'archived' || mode === 'followed' ? 'btnBack' : 'btnBackToGame')}
         onBack={mode === 'shared' ? undefined : layered ? onBack! : backToGame}
       />
 
       <SectionCard data-score-card>
+        {notice}
         <p
           data-report-meta
           className="text-center font-board text-xs uppercase tracking-wide text-chalk/60"

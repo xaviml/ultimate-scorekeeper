@@ -5,7 +5,7 @@ import { PageHeader } from './PageHeader';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
 import { gameHasEnded } from '@scorekeeper/core';
-import type { GameState, TeamId } from '@scorekeeper/core';
+import type { GameState } from '@scorekeeper/core';
 import {
   deleteGameFromHistory,
   gameStartedAtMs,
@@ -13,11 +13,11 @@ import {
   loadGameHistory,
 } from '../state/gameHistory';
 import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
+import { GameScoreline } from './GameScoreline';
 import { CrossIcon, HistoryIcon } from './icons';
 import { SectionCard } from './SectionCard';
 import ReportScreen from './ReportScreen';
 import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFormat';
-import { contrastText, teamOutline } from './ui';
 
 /**
  * The archive of finished games, reached from the setup screen's menu.
@@ -136,36 +136,7 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        {(['A', 'B'] as TeamId[]).map((id, i) => (
-                          <div
-                            key={id}
-                            className={`flex-1 min-w-0 flex items-center gap-2 ${
-                              i === 1 ? 'flex-row-reverse text-right' : ''
-                            }`}
-                          >
-                            {/* The score in the team's own colour, as the report
-                              paints it — the two teams are told apart by colour on
-                              the dashboard all game, and this is the same scoreline. */}
-                            <span
-                              className="w-10 shrink-0 text-center font-clock text-2xl font-semibold rounded py-0.5"
-                              style={{
-                                backgroundColor: game.config.teams[id].color,
-                                ...teamOutline(game.config.teams[id].color),
-                                color: contrastText(game.config.teams[id].color),
-                              }}
-                            >
-                              {game.scores[id]}
-                            </span>
-                            {/* Wrapped rather than truncated: a club name is how a
-                              volunteer recognises the game in this list, and half of
-                              one identifies nothing. The row grows a line instead. */}
-                            <span className="min-w-0 font-board leading-tight break-words">
-                              {game.config.teams[id].name}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                      <GameScoreline teams={game.config.teams} scores={game.scores} />
                     </button>
                     <button
                       type="button"

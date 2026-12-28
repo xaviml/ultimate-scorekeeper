@@ -69,8 +69,9 @@ async function encode(state: GameState): Promise<Encoded> {
 /**
  * @param receivedLinkId the link a game was opened from (the shared page), which is
  *   the link to send on — a recipient never creates one of their own.
+ * @param offered false for a game that is not this phone's to share.
  */
-export function useShareGame(state: GameState, receivedLinkId?: string) {
+export function useShareGame(state: GameState, receivedLinkId?: string, offered = true) {
   const { t } = useT();
   const [status, setStatus] = useState<ShareStatus>({ kind: 'idle' });
   const encoded = useRef<Encoded | null>(null);
@@ -83,14 +84,14 @@ export function useShareGame(state: GameState, receivedLinkId?: string) {
   // A configured server, an ended game, and the server actually answering — not just
   // the browser saying it is online (see useShareServer).
   const { reachable: available, recheck } = useShareServer(
-    shareConfigured() && shouldArchiveGame(state),
+    offered && shareConfigured() && shouldArchiveGame(state),
   );
   const canShareSheet = typeof navigator.share === 'function';
 
   useEffect(() => {
     let alive = true;
     encoded.current = null;
-    if (!shouldArchiveGame(state)) return;
+    if (!offered || !shouldArchiveGame(state)) return;
     void encode(state)
       .then((e) => {
         if (!alive) return;
@@ -103,7 +104,7 @@ export function useShareGame(state: GameState, receivedLinkId?: string) {
     return () => {
       alive = false;
     };
-  }, [state]);
+  }, [state, offered]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

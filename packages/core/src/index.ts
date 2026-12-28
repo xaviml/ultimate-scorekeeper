@@ -2,6 +2,7 @@ export * from './types';
 export * from './followGame';
 export * from './gameEvent';
 export * from './gameReducer';
+export * from './gameSummary';
 export * from './lines';
 export * from './pointStory';
 export * from './rotation';

@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events and stream them live to the tournament's organizers, though nothing sends them to it yet and no screen follows them. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though nothing sends events to the server yet, so the panel has no games to show. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -125,7 +125,7 @@ Anyone following a game keeps two copies of it, because an event always arrives 
 
 Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
 
-The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). **No screen uses it yet**: sending the events to the server is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer opens a tournament's game with it, as the report the scorekeeper's phone would show. Sending the events to the server is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
 
 ## Live updates
 
@@ -140,14 +140,24 @@ id: 1
 data: {"v":1,"id":"…","order":1,…}
 ```
 
+- **A deleted game** ends its streams with a `gone` message, so its followers say so instead of connecting again.
 - **Each message's id is the event's order.** A browser that connects again sends the last one as `Last-Event-ID` and gets what follows. `?from=<order>` asks the same for a new connection.
-- **Between instances**, appending events notifies a Postgres channel with the game's id, in the same transaction. Every instance with viewers listens on a connection of its own and reads the new events from the table. The notification carries no events, and a viewer is always sent them in order, so a late or lost notification delays them and never skips one.
+- **Between instances**, whatever adds, changes or removes a game or its events notifies a Postgres channel with the tournament's id and the game's (`announce`), in the same transaction. Every instance with viewers listens on a connection of its own and reads the new events from the table. The notification carries no events, and a viewer is always sent them in order, so a late or lost notification delays them and never skips one.
 - **A listener that is lost is opened again**, and every game watched is read again. One that dies in silence, or hears nothing because the address goes through a pooler in transaction mode, is found by a check every 30 seconds: the database is asked to notify it.
 - **An idle server does not listen.** The connection is open only while somebody is watching, so a database that sleeps when unused can.
 - **An instance turns each event into text once**, however many are watching, and keeps it only while they are.
 - **Nothing on the way may hold it back.** The response says `Cache-Control: no-cache, no-transform`, so that neither Caddy (`encode`) nor Cloudflare compresses it, and a heartbeat every 15 seconds keeps a quiet game's connection open. Previews go through the same code and Caddy.
 - **A deploy** ends the streams, and viewers connect again. The app's hook also does so when the browser gives up, which it does on an error answer such as the one while the server restarts, and when the connection goes silent.
 - **The viewer's clock** is corrected with the server's time, sent first and as the heartbeat. This assumes that the scorekeeper's phone is on time: if it is ahead, the newest events give it away, but one that is behind makes the running clocks of its followers read ahead by as much until the next event. The score and the report are never affected.
+
+### The list of a tournament's games
+
+`GET /api/tournaments/:tournamentId/games/live` keeps the organizers' panel up to date over a single connection, however many games it shows. It sends the whole list first (`games`), then each game that is new or has changed (`game`) and the id of each one deleted (`gone`). `GET …/games` answers with the list once.
+
+- **A game's line is worked out from its events** (`gameSummary` in core), never stored: the teams and their colours, the score, and whether it is in progress, was left or has finished. While somebody watches, only the new events are read.
+- **The clock is sent as the instant it was at zero**, or as its seconds if it is stopped, so a game sends nothing just because time passes.
+- **One game cannot break the list.** Without events it is listed as not started. With an event that cannot be read, from a newer version for instance, it is listed as it was up to there, and says so.
+- **The scorekeeper's name is for organizers only.** It is a column of the game, not an event, and is added to the list only by the organizers' routes. What a public page can reuse (`GameListing` in contracts) does not have it.
 
 ### In the app today
 

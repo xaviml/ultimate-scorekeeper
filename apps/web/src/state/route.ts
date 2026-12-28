@@ -23,7 +23,17 @@ export type Route =
   /** Where an organizer signs in, and then finds their tournaments. `failed` is where a link or a visit to Google that did not work leads. */
   | { name: 'organize'; failed: boolean }
   /** One of the organizer's tournaments. */
-  | { name: 'tournament'; id: string };
+  | { name: 'tournament'; id: string }
+  /** That tournament's games, live. */
+  | { name: 'tournamentGames'; id: string }
+  /** One of those games. */
+  | { name: 'tournamentGame'; id: string; gameId: string };
+
+/** The organizers' pages, which are the ones that need our server. */
+export type OrganizerRoute = Extract<
+  Route,
+  { name: 'organize' | 'tournament' | 'tournamentGames' | 'tournamentGame' }
+>;
 
 /**
  * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and the
@@ -59,8 +69,12 @@ export function parseRoute(pathname: string): Route {
     if (path === 'organize') return { name: 'organize', failed: false };
     if (path === 'organize/failed') return { name: 'organize', failed: true };
     if (path.startsWith('organize/')) {
-      const id = safeDecode(path.slice('organize/'.length));
-      if (id) return { name: 'tournament', id };
+      const [id, part, gameId, ...rest] = path.split('/').slice(1).map(safeDecode);
+      if (id && part === undefined) return { name: 'tournament', id };
+      if (id && part === 'games' && rest.length === 0) {
+        if (gameId === undefined) return { name: 'tournamentGames', id };
+        if (gameId) return { name: 'tournamentGame', id, gameId };
+      }
     }
   }
   return { name: 'setup' };
@@ -99,6 +113,29 @@ function relativePath(route: Route): string {
       return route.failed ? 'organize/failed' : 'organize';
     case 'tournament':
       return `organize/${encodeURIComponent(route.id)}`;
+    case 'tournamentGames':
+      return `organize/${encodeURIComponent(route.id)}/games`;
+    case 'tournamentGame':
+      return `organize/${encodeURIComponent(route.id)}/games/${encodeURIComponent(route.gameId)}`;
+  }
+}
+
+/** The pages a page is reached through, the first one first, not counting setup or itself. */
+export function pagesUnder(route: Route): Route[] {
+  switch (route.name) {
+    case 'tournament':
+      return [{ name: 'organize', failed: false }];
+    case 'tournamentGames':
+      return [
+        ...pagesUnder({ name: 'tournament', id: route.id }),
+        { name: 'tournament', id: route.id },
+      ];
+    case 'tournamentGame': {
+      const games: Route = { name: 'tournamentGames', id: route.id };
+      return [...pagesUnder(games), games];
+    }
+    default:
+      return [];
   }
 }
 

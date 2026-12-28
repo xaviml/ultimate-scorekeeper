@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
+import type { OrganizerGame } from '@scorekeeper/contracts';
 import {
   defaultConfig,
   emptyReplay,
@@ -12,7 +13,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import * as schema from '../db/schema';
-import { appendEvents, type GameRef } from '../gameEvents';
+import { announce, appendEvents, type GameRef } from '../gameEvents';
 import { createLiveEvents, type LiveEvents, type OpenListener } from '../liveEvents';
 import { recordGame } from './recordedGame';
 
@@ -97,8 +98,11 @@ let game: GameRef;
 let scored: GameReplay;
 let events: GameEvent[];
 
-const newGame = async (): Promise<GameRef> => {
-  const [added] = await db.insert(schema.games).values({ tournamentId, divisionId }).returning();
+const newGame = async (inDivision = divisionId): Promise<GameRef> => {
+  const [added] = await db
+    .insert(schema.games)
+    .values({ tournamentId, divisionId: inDivision })
+    .returning();
   return { tournamentId, gameId: added!.id };
 };
 
@@ -145,13 +149,24 @@ function reading(body: ReadableStream<Uint8Array>) {
   };
 }
 
-async function watch(at: Instance, query = '', headers: Record<string, string> = {}) {
-  const response = await at.app.request(pathOf(game, query), {
+async function open(at: Instance, path: string, headers: Record<string, string> = {}) {
+  const response = await at.app.request(path, {
     headers: { 'X-Test-Organizer': ADA, ...headers },
   });
   expect(response.status).toBe(200);
   return reading(response.body!);
 }
+const watch = (at: Instance, query = '', headers: Record<string, string> = {}) =>
+  open(at, pathOf(game, query), headers);
+
+const remove = async (at: Instance, path: string) => {
+  const headers = { 'X-Test-Organizer': ADA };
+  const response = await at.app.request(`/api/tournaments/${tournamentId}${path}`, {
+    method: 'DELETE',
+    headers,
+  });
+  expect(response.status).toBe(204);
+};
 
 const orders = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -269,9 +284,9 @@ describe('following a game', () => {
       }
       return chunks;
     };
-    const one = live.stream(game, 1).getReader();
+    const one = live.streamGame(game, 1).getReader();
     const first = await eventsOf(one);
-    const other = live.stream(game, 1).getReader();
+    const other = live.streamGame(game, 1).getReader();
     const second = await eventsOf(other);
     second.forEach((chunk, i) => expect(chunk).toBe(first[i]));
     expect(connections.opened).toBe(1);
@@ -302,6 +317,146 @@ describe('following a game', () => {
     await viewer.untilEnd();
     await (await watch(at)).untilEnd();
     await vi.waitFor(() => expect(at.connections.open).toBe(0));
+  });
+});
+
+describe('a game that is deleted', () => {
+  it('ends the streams of whoever follows it, on any instance, and says why', async () => {
+    const at = instance();
+    const other = instance();
+    await append(0, 3);
+    const viewers = [await watch(at), await watch(other)];
+    for (const viewer of viewers) await viewer.until(3);
+
+    await remove(at, `/games/${game.gameId}`);
+    for (const viewer of viewers) {
+      await viewer.untilEnd();
+      expect(viewer.text().endsWith(`event: gone\ndata: ${game.gameId}\n\n`)).toBe(true);
+    }
+    await vi.waitFor(() => expect(at.connections.open + other.connections.open).toBe(0));
+  });
+
+  it('is said too when nothing had happened in it, and it goes with its division', async () => {
+    const [division] = await db
+      .insert(schema.divisions)
+      .values({ tournamentId, name: 'Empty', rules: defaultConfig })
+      .returning();
+    game = await newGame(division!.id);
+    const at = instance();
+    const viewer = await watch(at);
+
+    await remove(at, `/divisions/${division!.id}`);
+    await viewer.untilText('event: gone');
+    await viewer.untilEnd();
+  });
+});
+
+describe('following the games of a tournament', () => {
+  const watchList = async (at: Instance) => {
+    const viewer = await open(at, `/api/tournaments/${tournamentId}/games/live`);
+    let read = 0;
+    return {
+      ...viewer,
+      /** The next message that is not the clock. */
+      async next() {
+        for (;;) {
+          const messages = [...viewer.text().matchAll(/^event: (.*)\ndata: (.*)\n\n/gm)]
+            .map(([, type, data]) => ({ type, data: data! }))
+            .filter(({ type }) => type !== 'clock');
+          if (messages.length > read) return messages[read++]!;
+          await viewer.untilText(new RegExp(`(event: g[^]*){${read + 1}}`));
+        }
+      },
+    };
+  };
+  const parsed = async (message: Promise<{ type?: string; data: string }>) => {
+    const { type, data } = await message;
+    return { type, game: JSON.parse(data) as OrganizerGame };
+  };
+
+  beforeEach(async () => {
+    await db.delete(schema.games);
+    game = await newGame();
+  });
+
+  it('sends them all, and then each one that changes, on one connection', async () => {
+    const at = instance();
+    const other = await newGame();
+    const viewer = await watchList(instance());
+    const { type, data } = await viewer.next();
+    expect(type).toBe('games');
+    expect((JSON.parse(data) as OrganizerGame[]).map(({ id }) => id).sort()).toEqual(
+      [game.gameId, other.gameId].sort(),
+    );
+
+    await append(0, 3);
+    expect(await parsed(viewer.next())).toMatchObject({
+      type: 'game',
+      game: { id: game.gameId, summary: { scores: { A: 0, B: 0 } } },
+    });
+    const goal = events.findIndex(({ action }) => action.type === 'GOAL') + 1;
+    // Nothing but the goal changes what the list says: not the pass nor the turnover.
+    for (let i = 3; i < goal; i++) await append(i, i + 1);
+    expect(await parsed(viewer.next())).toMatchObject({
+      type: 'game',
+      game: { id: game.gameId, summary: { scores: { A: 1, B: 0 } } },
+    });
+    expect(at.connections.opened).toBe(0);
+  });
+
+  it('adds a game that is created and drops one that is deleted', async () => {
+    const at = instance();
+    const viewer = await watchList(at);
+    expect((await viewer.next()).type).toBe('games');
+
+    const created = await db.transaction(async (tx) => {
+      const [added] = await tx
+        .insert(schema.games)
+        .values({ tournamentId, divisionId, scorekeeper: 'Grace' })
+        .returning();
+      await announce(tx, { tournamentId, gameId: added!.id });
+      return added!.id;
+    });
+    expect(await parsed(viewer.next())).toEqual({
+      type: 'game',
+      game: {
+        id: created,
+        division: { id: divisionId, name: 'Mixed' },
+        summary: null,
+        readable: true,
+        scorekeeper: 'Grace',
+      },
+    });
+
+    await remove(at, `/games/${game.gameId}`);
+    expect(await viewer.next()).toEqual({ type: 'gone', data: game.gameId });
+    expect(JSON.parse((await (await watchList(at)).next()).data)).toHaveLength(1);
+  });
+
+  it('is not told of another tournament’s games', async () => {
+    const [cup] = await db
+      .insert(schema.tournaments)
+      .values({ name: 'Other', slug: 'other', startsOn: '2027-04-10', endsOn: '2027-04-11' })
+      .returning();
+    const [division] = await db
+      .insert(schema.divisions)
+      .values({ tournamentId: cup!.id, name: 'Open', rules: defaultConfig })
+      .returning();
+    const viewer = await watchList(instance());
+    await viewer.next();
+
+    await db.insert(schema.games).values({ tournamentId: cup!.id, divisionId: division!.id });
+    await announce(db, { tournamentId: cup!.id });
+    await append(0, 1);
+    expect(await parsed(viewer.next())).toMatchObject({ game: { id: game.gameId } });
+  });
+
+  it('keeps the heartbeat going while nothing that happens changes the list', async () => {
+    const viewer = await watchList(instance({ heartbeatMs: 60 }));
+    await viewer.next();
+    const busy = setInterval(() => void announce(db, { tournamentId }), 15);
+    await viewer.untilText(/(event: clock[^]*){3}/);
+    clearInterval(busy);
   });
 });
 

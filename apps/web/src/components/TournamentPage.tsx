@@ -1,28 +1,42 @@
 import { useCallback, useState } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
-import { back } from '../hooks/useRoute';
+import { usePreservedScroll } from '../hooks/usePreservedScroll';
+import { back, navigate } from '../hooks/useRoute';
 import { useT } from '../i18n/useT';
 import { formatDays } from '../state/dateFormat';
 import { editTournament, fetchTournament } from '../state/tournamentsApi';
 import { DivisionList } from './DivisionList';
-import { PencilIcon, TrophyIcon } from './icons';
+import { ChevronRightIcon, PencilIcon, PlayIcon, TrophyIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
 import { TournamentOrganizers } from './TournamentOrganizers';
 import { Refusal, TournamentStatusTag } from './tournamentParts';
-import { bodyText, cardAction, fieldLabel, screenClass } from './ui';
+import { bodyText, cardAction, fieldLabel, screenClass, specTitle } from './ui';
 
-/** One tournament (/organize/<id>), where its organizers edit its details, divisions and organizers. */
-export function TournamentPage({ id, onExpired }: { id: string; onExpired: () => void }) {
+/**
+ * One tournament (/organize/<id>), where its organizers edit its details, divisions and
+ * organizers, and find its games.
+ */
+export function TournamentPage({
+  id,
+  covered,
+  onExpired,
+}: {
+  id: string;
+  /** A page opened from this one is over it. */
+  covered: boolean;
+  onExpired: () => void;
+}) {
   const { t } = useT();
   const load = useCallback(() => fetchTournament(id), [id]);
   const { answer, setAnswer, retry } = useAnswer(load, onExpired);
   const [editing, setEditing] = useState(false);
   const tournament = answer?.ok ? answer.data : null;
+  usePreservedScroll(covered);
 
   return (
-    <div className={screenClass}>
+    <div hidden={covered} className={screenClass}>
       <PageHeader
         title={tournament?.name ?? t('tournamentTitle')}
         backLabel={t('btnBack')}
@@ -58,6 +72,22 @@ export function TournamentPage({ id, onExpired }: { id: string; onExpired: () =>
                 </div>
               )}
             </dl>
+          </SectionCard>
+          <SectionCard>
+            <button
+              type="button"
+              className="flex w-full items-center gap-3 text-left active:scale-[0.99]"
+              onClick={() => navigate({ name: 'tournamentGames', id })}
+            >
+              <span className={`${specTitle} flex items-center gap-2`}>
+                <PlayIcon size="w-4 h-4" />
+                {t('gamesTitle')}
+              </span>
+              <span className="min-w-0 flex-1 text-xs text-chalk/60">{t('gamesIntro')}</span>
+              <span className="shrink-0 text-chalk/40">
+                <ChevronRightIcon size="w-4 h-4" />
+              </span>
+            </button>
           </SectionCard>
           <DivisionList tournamentId={id} onExpired={onExpired} />
         </>

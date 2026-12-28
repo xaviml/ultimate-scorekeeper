@@ -9,7 +9,7 @@ import { organizesTournament, signedIn, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
 import { tournamentOrganizers, tournaments } from './db/schema';
 import { divisionRoutes } from './divisions';
-import { streamGame } from './gameStream';
+import { gameRoutes } from './games';
 import { jsonBody } from './jsonBody';
 import type { SendInvitation } from './invitationEmail';
 import type { LiveEvents } from './liveEvents';
@@ -59,16 +59,8 @@ export function tournamentRoutes(
     return c.json<Tournament>(edited!);
   });
 
-  routes.get('/:tournamentId/games/:gameId/events', (c) =>
-    streamGame(
-      db,
-      live,
-      { tournamentId: c.var.tournament.id, gameId: c.req.param('gameId') },
-      c.req.raw,
-    ),
-  );
-
   routes.route('/:tournamentId/divisions', divisionRoutes(db));
+  routes.route('/:tournamentId/games', gameRoutes(db, live));
   routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));
 
   return routes;
