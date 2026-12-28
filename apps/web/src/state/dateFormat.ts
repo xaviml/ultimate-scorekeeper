@@ -58,6 +58,40 @@ export function awayZone(atMs: number, gameZone: string | undefined): string | u
   }
 }
 
+/** Games played on one calendar day. */
+export interface GameDay<G> {
+  /** The day where they were played, `YYYY-MM-DD` — not what is displayed. */
+  key: string;
+  /** The first game of that day and its zone, so the heading can be formatted in the user's language. */
+  atMs: number;
+  timeZone: string | undefined;
+  games: G[];
+}
+
+/**
+ * Games by the day they were played on, days newest first and each day's games in the
+ * order they come. `playedAt` says when and in which zone each one was.
+ *
+ * The day is the one where the game was played, like the time in its row. Games from
+ * distant zones can therefore alternate between two days, so a day is looked up rather
+ * than expected to be the last one, and the days are sorted at the end.
+ */
+export function groupByDay<G>(
+  games: readonly G[],
+  playedAt: (game: G) => { atMs: number; timeZone: string | undefined },
+): GameDay<G>[] {
+  const days = new Map<string, GameDay<G>>();
+  for (const game of games) {
+    const { atMs, timeZone: gameZone } = playedAt(game);
+    const timeZone = awayZone(atMs, gameZone);
+    const key = calendarDay(atMs, timeZone);
+    const day = days.get(key);
+    if (day) day.games.push(game);
+    else days.set(key, { key, atMs, timeZone, games: [game] });
+  }
+  return [...days.values()].sort((a, b) => b.key.localeCompare(a.key));
+}
+
 /**
  * A moment of a game on the clock of where it was played. Read from somewhere with
  * another time it names the place: "09:00, Sydney time".

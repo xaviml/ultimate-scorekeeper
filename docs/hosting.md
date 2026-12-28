@@ -76,6 +76,27 @@ The first merge to `main` after that deploys the app. If the server is refused t
 curl https://ulti-scorekeeper.app/health    # {"status":"ok"}
 ```
 
+### Cloudflare's cache
+
+The report of a finished tournament game can come from Cloudflare instead of the server (`/api/public/tournaments/<slug>/games/<id>/events/<n>`). Everything works without this, only with more work for the server. Cloudflare does not cache JSON unless a rule says so. In its dashboard, under the domain → Caching → Cache Rules, create one:
+
+| Setting           | Value                                                                           |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Custom expression | `(http.request.uri.path wildcard "/api/public/tournaments/*/games/*/events/*")` |
+| Cache eligibility | Eligible for cache                                                              |
+| Edge TTL          | Use cache-control header if present, bypass cache if not                        |
+| Browser TTL       | Respect origin TTL                                                              |
+
+`deploy/caddy.sh` has to have run since the `Caddyfile` leaves those addresses out of its `no-store`. The previews are never cached: their Caddy configuration still says so.
+
+To check it, open a finished game on the public page, copy that address from the browser's network tools and ask for it twice. The second time has to say `HIT`:
+
+```bash
+curl -s -o /dev/null -D - <address> | grep -i cf-cache-status
+```
+
+A correction needs nothing: it changes the address. A copy is kept for an hour, so that is how long the events of a deleted game can still be read by someone who has their exact address. The page stops showing the game at once.
+
 ### Organizers' sign-in
 
 Everything works without this except signing in. Add to `/opt/ultiscorekeeper/.env`, and then run `docker compose up -d` next to it:

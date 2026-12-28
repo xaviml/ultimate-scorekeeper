@@ -30,11 +30,20 @@ export function TournamentStatusTag({ tournament }: { tournament: Tournament }) 
 }
 
 /** In place of what could not be loaded: why, and a way to try again unless it is not there. */
-export function Refusal({ status, onRetry }: { status: number; onRetry: () => void }) {
+export function Refusal({
+  status,
+  onRetry,
+  notFound,
+}: {
+  status: number;
+  onRetry: () => void;
+  /** What to say when there is no such thing, to someone who is not an organizer. */
+  notFound?: string;
+}) {
   const { t } = useT();
   return (
     <>
-      <p className={bodyText}>{t(refusalKey(status))}</p>
+      <p className={bodyText}>{status === 404 && notFound ? notFound : t(refusalKey(status))}</p>
       {status !== 404 && (
         <button type="button" className={`${secondaryButton} w-full`} onClick={onRetry}>
           {t('btnRetry')}

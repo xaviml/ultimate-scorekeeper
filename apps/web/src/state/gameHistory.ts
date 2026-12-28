@@ -1,4 +1,4 @@
-import { awayZone, formatDate } from './dateFormat';
+import { groupByDay } from './dateFormat';
 import { reviveGameState } from './persistence';
 import type { GameState } from '@scorekeeper/core';
 
@@ -128,34 +128,9 @@ function sortNewestFirst(games: GameState[]): GameState[] {
   return [...games].sort((a, b) => gameStartedAtMs(b) - gameStartedAtMs(a));
 }
 
-export interface GameHistoryGroup {
-  /** Calendar day where the games were played, `YYYY-MM-DD` — not what is displayed. */
-  key: string;
-  /** The first game of that day and its zone, so the heading can be formatted in the user's language. */
-  atMs: number;
-  timeZone: string | undefined;
-  games: GameState[];
-}
-
 /**
- * The archive as the list draws it: one group per calendar day, days newest first
- * and games newest first inside each. Grouping is done here rather than in the
- * component so the "which day is this game on" rule lives next to the sort that
- * assumes it.
- *
- * The day is the one where the game was played, like the time in its row. Games from
- * distant zones can therefore alternate between two days, so a day is looked up rather
- * than expected to be the last one, and the days are sorted at the end.
+ * The archive as the list draws it: one group per calendar day, days newest first and,
+ * as `loadGameHistory` returns them, games newest first inside each.
  */
-export function groupGamesByDate(games: GameState[]): GameHistoryGroup[] {
-  const groups = new Map<string, GameHistoryGroup>();
-  for (const game of games) {
-    const atMs = gameStartedAtMs(game);
-    const timeZone = awayZone(atMs, game.timeZone);
-    const key = formatDate(atMs, timeZone).split('/').reverse().join('-');
-    const group = groups.get(key);
-    if (group) group.games.push(game);
-    else groups.set(key, { key, atMs, timeZone, games: [game] });
-  }
-  return [...groups.values()].sort((a, b) => b.key.localeCompare(a.key));
-}
+export const groupGamesByDate = (games: GameState[]) =>
+  groupByDay(games, (game) => ({ atMs: gameStartedAtMs(game), timeZone: game.timeZone }));

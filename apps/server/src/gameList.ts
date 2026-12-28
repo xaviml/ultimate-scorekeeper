@@ -25,6 +25,8 @@ export const forOrganizers = ({ listing, scorekeeper }: ListedGame): OrganizerGa
   scorekeeper,
 });
 
+export const forPublic = ({ listing }: ListedGame): GameListing => listing;
+
 /** What has been read of a game so far. */
 interface Read {
   /** The order of the last event read, whether or not it was understood. */
@@ -94,7 +96,9 @@ export function gameList(db: Database, tournamentId: string) {
         if (last > read.last) read = await readOn(db, tournamentId, id, read);
         current.set(id, read);
         const { summary, readable } = read;
-        list.push({ listing: { id, division, summary, readable }, scorekeeper });
+        const over = readable && summary !== null && summary.status !== 'inProgress';
+        const lastEvent = over ? read.last : null;
+        list.push({ listing: { id, division, summary, readable, lastEvent }, scorekeeper });
       }
       known = current;
       return list;

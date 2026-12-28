@@ -149,6 +149,7 @@ describe('the list of games', () => {
         division: { id: mixed, name: 'Mixed' },
         summary: null,
         readable: true,
+        lastEvent: null,
         scorekeeper: null,
       },
     ]);

@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though nothing sends events to the server yet, so the panel has no games to show. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though nothing sends events to the server yet, so the panel has no games to show. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -125,11 +125,11 @@ Anyone following a game keeps two copies of it, because an event always arrives 
 
 Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
 
-The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer opens a tournament's game with it, as the report the scorekeeper's phone would show. Sending the events to the server is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer or the public opens a tournament's game with it, as the report the scorekeeper's phone would show. Sending the events to the server is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
 
 ## Live updates
 
-`GET /api/tournaments/:tournamentId/games/:gameId/events` is a game's events as Server-Sent Events: the stored ones, then each new one. Only the tournament's organizers can open it today. A public route for the public page can answer with the same function (`streamGame`, in [`apps/server/src/gameStream.ts`](../apps/server/src/gameStream.ts)) once it has decided who may see the game.
+`GET /api/tournaments/:tournamentId/games/:gameId/events` is a game's events as Server-Sent Events: the stored ones, then each new one. Only the tournament's organizers can open it. The [public page](#the-public-page) has a route of its own, which answers with the same function (`streamGame`, in [`apps/server/src/gameStream.ts`](../apps/server/src/gameStream.ts)).
 
 ```
 retry: 2000
@@ -157,7 +157,23 @@ data: {"v":1,"id":"…","order":1,…}
 - **A game's line is worked out from its events** (`gameSummary` in core), never stored: the teams and their colours, the score, and whether it is in progress, was left or has finished. While somebody watches, only the new events are read.
 - **The clock is sent as the instant it was at zero**, or as its seconds if it is stopped, so a game sends nothing just because time passes.
 - **One game cannot break the list.** Without events it is listed as not started. With an event that cannot be read, from a newer version for instance, it is listed as it was up to there, and says so.
-- **The scorekeeper's name is for organizers only.** It is a column of the game, not an event, and is added to the list only by the organizers' routes. What a public page can reuse (`GameListing` in contracts) does not have it.
+- **The scorekeeper's name is for organizers only.** It is a column of the game, not an event, and is added to the list only by the organizers' routes. What the public page gets (`GameListing` in contracts) does not have it.
+
+### The public page
+
+`/t/<slug>` shows a tournament to anyone with the link, and `/t/<slug>/games/<gameId>` one of its games. Its routes only read, never ask who is reading, and find the tournament by its slug ([`apps/server/src/publicPage.ts`](../apps/server/src/publicPage.ts)). An unknown slug and a game of another tournament are a 404.
+
+| Under `/api/public/tournaments/:slug` | What it answers                                                                  |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `/`                                   | Name, days and venue                                                             |
+| `/games/live`                         | The list of games, as the organizers' stream but without the scorekeepers' names |
+| `/games/:gameId/events`               | A game's events, live                                                            |
+| `/games/:gameId/events/:last`         | Its events up to the order `last`, all at once, in an answer that can be cached  |
+
+- **An instance works the public list out once** and sends the same text to everyone, however many are watching. It is kept apart from the organizers' list, so that neither can be sent to the wrong reader.
+- **A finished game is read from a cache.** The list says the order of its last event (`lastEvent`), and the page asks for the events at the address that includes it. Stored events never change, so that answer never goes stale: a correction is one more event, and so another address. Nothing has to be purged, and the code does not know which cache there is, if any: Cloudflare in production, the browser's own everywhere.
+- **The cache has a limit of one hour**, only because of deleted games. The page itself drops a deleted game at once, since it is no longer in the list.
+- **There is one connection per viewer.** While a finished game is open, the list's goes on, and says when the game is corrected, deleted or resumed. A game in progress has its own, and the list waits.
 
 ### In the app today
 
@@ -212,7 +228,7 @@ The slug is made from the name when the tournament is created, and renaming it d
 
 - One deployment hosts many tournaments. There is no server per tournament.
 - To grow: first a larger Hetzner plan (CX33), then more instances behind a load balancer.
-- Finished games only change when an organizer corrects them, so they are served from Cloudflare's cache.
+- Finished games only change when an organizer corrects them, so the public page reads them from Cloudflare's cache (see [The public page](#the-public-page)).
 - When an event arrives, the server serializes it once and sends that same text to every viewer.
 - A load test before the first large tournament decides the server size.
 

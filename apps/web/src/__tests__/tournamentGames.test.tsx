@@ -43,6 +43,7 @@ const listed = (game: GameReplay, more: Partial<OrganizerGame> = {}): OrganizerG
   division: MIXED,
   summary: gameSummary(game.state),
   readable: true,
+  lastEvent: null,
   scorekeeper: null,
   ...more,
 });

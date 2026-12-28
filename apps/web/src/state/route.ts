@@ -27,9 +27,13 @@ export type Route =
   /** That tournament's games, live. */
   | { name: 'tournamentGames'; id: string }
   /** One of those games. */
-  | { name: 'tournamentGame'; id: string; gameId: string };
+  | { name: 'tournamentGame'; id: string; gameId: string }
+  /** A tournament's public page, for anyone with the link, which never changes. */
+  | { name: 'publicTournament'; slug: string }
+  /** One of its games. */
+  | { name: 'publicGame'; slug: string; gameId: string };
 
-/** The organizers' pages, which are the ones that need our server. */
+/** The organizers' pages, which are the ones that need an account. */
 export type OrganizerRoute = Extract<
   Route,
   { name: 'organize' | 'tournament' | 'tournamentGames' | 'tournamentGame' }
@@ -66,6 +70,12 @@ export function parseRoute(pathname: string): Route {
   if (path === 'guide') return { name: 'guide' };
   if (path === 'guide/advanced') return { name: 'statsGuide' };
   if (tournamentsEnabled()) {
+    if (path.startsWith('t/')) {
+      const [slug, part, gameId, ...rest] = path.split('/').slice(1).map(safeDecode);
+      if (slug && part === undefined) return { name: 'publicTournament', slug };
+      if (slug && part === 'games' && gameId && rest.length === 0)
+        return { name: 'publicGame', slug, gameId };
+    }
     if (path === 'organize') return { name: 'organize', failed: false };
     if (path === 'organize/failed') return { name: 'organize', failed: true };
     if (path.startsWith('organize/')) {
@@ -117,6 +127,10 @@ function relativePath(route: Route): string {
       return `organize/${encodeURIComponent(route.id)}/games`;
     case 'tournamentGame':
       return `organize/${encodeURIComponent(route.id)}/games/${encodeURIComponent(route.gameId)}`;
+    case 'publicTournament':
+      return `t/${encodeURIComponent(route.slug)}`;
+    case 'publicGame':
+      return `t/${encodeURIComponent(route.slug)}/games/${encodeURIComponent(route.gameId)}`;
   }
 }
 
@@ -134,6 +148,8 @@ export function pagesUnder(route: Route): Route[] {
       const games: Route = { name: 'tournamentGames', id: route.id };
       return [...pagesUnder(games), games];
     }
+    case 'publicGame':
+      return [{ name: 'publicTournament', slug: route.slug }];
     default:
       return [];
   }
