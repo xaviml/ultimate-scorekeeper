@@ -182,7 +182,8 @@ const version = z.int().min(1);
 export const gameEventSchema = inStepWith<GameEvent>()(
   z.object({
     v: version.max(EVENT_FORMAT),
-    id,
+    // The server's database keys events by it, and no text there can hold a NUL.
+    id: id.refine((value) => !value.includes('\0')),
     // A two-hour game with every pass recorded is about 1,300 events.
     order: z.int().min(1).max(100_000),
     atMs: instant,

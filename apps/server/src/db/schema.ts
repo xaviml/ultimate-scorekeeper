@@ -1,10 +1,12 @@
 import type { DivisionRules } from '@scorekeeper/contracts';
+import type { GameEventAction } from '@scorekeeper/core';
 import {
   bigint,
   boolean,
   date,
   index,
   integer,
+  json,
   jsonb,
   pgTable,
   primaryKey,
@@ -203,5 +205,55 @@ export const tournamentInvitations = pgTable(
   (table) => [
     unique('tournament_invitations_tournament_id_email_unique').on(table.tournamentId, table.email),
     index('tournament_invitations_email_idx').on(table.email),
+  ],
+);
+
+/** A tournament game: whose it is and who may add to it. What happened in it is its events. */
+export const games = pgTable(
+  'games',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    divisionId: uuid('division_id')
+      .notNull()
+      .references(() => divisions.id, { onDelete: 'cascade' }),
+    /** Goes up at every handover. Only events carrying it are accepted. */
+    control: integer('control').notNull().default(1),
+  },
+  (table) => [
+    index('games_tournament_id_idx').on(table.tournamentId),
+    index('games_division_id_idx').on(table.divisionId),
+  ],
+);
+
+/**
+ * The games' events (core's `GameEvent`), which are only ever added (src/gameEvents.ts).
+ * The keys are what keeps two servers from storing an event twice, or two in one place.
+ */
+export const gameEvents = pgTable(
+  'game_events',
+  {
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    gameId: uuid('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    order: integer('order').notNull(),
+    /** The device's own, so only unique within its game. */
+    id: text('id').notNull(),
+    format: integer('format').notNull(),
+    rules: integer('rules').notNull(),
+    control: integer('control').notNull(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+    /** `json`, not `jsonb`, which refuses some text a phone can send, like half an emoji. */
+    action: json('action').$type<GameEventAction>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.gameId, table.order] }),
+    unique('game_events_game_id_id_unique').on(table.gameId, table.id),
+    index('game_events_tournament_id_idx').on(table.tournamentId),
   ],
 );
