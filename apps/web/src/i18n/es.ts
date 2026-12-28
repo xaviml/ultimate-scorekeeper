@@ -1383,6 +1383,10 @@ export const es: typeof en = {
   divisionRemove: 'Eliminar {name}',
   divisionRemoveTitle: '¿Eliminar esta división?',
   divisionRemoveConfirm: '¿Eliminar "{name}", con sus reglas y equipos? No se puede deshacer.',
+  divisionRemoveGame:
+    '¿Eliminar "{name}", con sus reglas y equipos? Se perderá 1 partido jugado. No se puede deshacer.',
+  divisionRemoveGames:
+    '¿Eliminar "{name}", con sus reglas y equipos? Se perderán {n} partidos jugados. No se puede deshacer.',
   divisionRemoveButton: 'Eliminar división',
   divisionPerSide: '{n} por equipo',
   divisionWaterOn: 'Con pausas de hidratación',

@@ -218,7 +218,7 @@ describe('a team belongs to its division', () => {
 
   it('which takes it along, as the tournament does', async () => {
     await add(ADA, adas);
-    await ask(ADA, 'DELETE', adas.replace(/\/teams$/, ''));
+    await ask(ADA, 'DELETE', `${adas.replace(/\/teams$/, '')}?games=0`);
     expect(await db.select().from(schema.teams)).toEqual([]);
     expect(await db.select().from(schema.players)).toEqual([]);
 

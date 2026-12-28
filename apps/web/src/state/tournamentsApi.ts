@@ -1,4 +1,5 @@
 import type {
+  DivisionContents,
   DivisionDetails,
   InvitationRequest,
   InvitationSent,
@@ -70,8 +71,25 @@ export const addDivision = (tournamentId: string, details: DivisionDetails) =>
   send<TournamentDivision>('POST', divisionsOf(tournamentId), details);
 export const editDivision = (tournamentId: string, id: string, details: DivisionDetails) =>
   send<TournamentDivision>('PUT', divisionPath(tournamentId, id), details);
-export const removeDivision = (tournamentId: string, id: string) =>
-  ask<null>(divisionPath(tournamentId, id), { method: 'DELETE' });
+/** Removed, or why not: `contents` is what would be lost, to ask about first. */
+export type DivisionRemoval = Answer<null> | { ok: false; status: 409; contents: DivisionContents };
+
+/** `games` is how many played games whoever asks has accepted to lose. */
+export async function removeDivision(
+  tournamentId: string,
+  id: string,
+  games?: number,
+): Promise<DivisionRemoval> {
+  const query = games === undefined ? '' : `?games=${games}`;
+  try {
+    const res = await fetch(`/api${divisionPath(tournamentId, id)}${query}`, { method: 'DELETE' });
+    if (res.ok) return { ok: true, data: null };
+    if (res.status !== 409) return { ok: false, status: res.status };
+    return { ok: false, status: 409, contents: (await res.json()) as DivisionContents };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
 
 const teamsOf = (tournamentId: string, divisionId: string) =>
   `${divisionPath(tournamentId, divisionId)}/teams`;

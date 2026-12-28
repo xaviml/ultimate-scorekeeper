@@ -1441,6 +1441,10 @@ export const en = {
   divisionRemove: 'Remove {name}',
   divisionRemoveTitle: 'Remove this division?',
   divisionRemoveConfirm: 'Remove "{name}", with its rules and teams? This cannot be undone.',
+  divisionRemoveGame:
+    'Remove "{name}", with its rules and teams? Its 1 played game will be lost. This cannot be undone.',
+  divisionRemoveGames:
+    'Remove "{name}", with its rules and teams? Its {n} played games will be lost. This cannot be undone.',
   divisionRemoveButton: 'Remove division',
   divisionPerSide: '{n} a side',
   divisionWaterOn: 'Water breaks on',

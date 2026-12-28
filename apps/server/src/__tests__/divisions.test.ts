@@ -226,6 +226,64 @@ it('a half out of reach does not matter without half-time', async () => {
   });
 });
 
+describe('removing a division with something in it', () => {
+  /** A division with a team, `played` games with an event and one without any. */
+  async function inUse(played: number) {
+    const { id } = await add(ADA, adas);
+    const tournamentId = adas.slice(1).split('/')[0]!;
+    await db
+      .insert(schema.teams)
+      .values({ tournamentId, divisionId: id, name: 'RAVENS', color: '#000000' });
+    for (let i = 0; i <= played; i++) {
+      const [game] = await db
+        .insert(schema.games)
+        .values({ tournamentId, divisionId: id })
+        .returning();
+      // Two events, to be counted as one game.
+      for (let order = 1; i < played && order <= 2; order++)
+        await db.insert(schema.gameEvents).values({
+          tournamentId,
+          gameId: game!.id,
+          order,
+          id: `${order}`,
+          format: 1,
+          rules: 1,
+          control: 1,
+          atMs: 0,
+          action: { type: 'BEGIN_PLAY' },
+        });
+    }
+    return `${adas}/${id}`;
+  }
+
+  it('says what would be lost, and keeps it', async () => {
+    const division = await inUse(2);
+
+    const refused = await ask(ADA, 'DELETE', division);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ games: 2, teams: 1 });
+    expect(await list(ADA, adas)).toHaveLength(1);
+  });
+
+  it('removes it once the games it has are accepted', async () => {
+    const division = await inUse(2);
+
+    // There were fewer when whoever asks was told.
+    expect((await ask(ADA, 'DELETE', `${division}?games=1`)).status).toBe(409);
+    expect((await ask(ADA, 'DELETE', `${division}?games=2`)).status).toBe(204);
+    expect(await list(ADA, adas)).toEqual([]);
+    expect(await db.select().from(schema.gameEvents)).toEqual([]);
+  });
+
+  it('asks about its teams though no game was played', async () => {
+    const division = await inUse(0);
+
+    const refused = await ask(ADA, 'DELETE', division);
+    expect(await refused.json()).toEqual({ games: 0, teams: 1 });
+    expect((await ask(ADA, 'DELETE', `${division}?games=0`)).status).toBe(204);
+  });
+});
+
 it('a tournament takes its divisions with it', async () => {
   await add(ADA, adas);
   await db.delete(schema.tournaments);

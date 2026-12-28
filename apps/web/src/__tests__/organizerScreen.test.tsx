@@ -25,6 +25,8 @@ const server = {
   emailSent: true,
   divisions: [] as TournamentDivision[],
   divisionStatus: 200,
+  /** What a division has in it, which removing it has to accept. */
+  divisionContents: { games: 0, teams: 0 },
   teams: [] as TournamentTeam[],
   teamStatus: 200,
   requests: [] as { path: string; body: unknown }[],
@@ -34,7 +36,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const path = new URL(String(input), location.origin).pathname;
-  server.requests.push({ path, body: init?.body && JSON.parse(String(init.body)) });
+  server.requests.push({
+    path,
+    body: init?.body && JSON.parse(String(init.body)),
+  });
   if (server.offline) throw new TypeError('Failed to fetch');
   switch (path) {
     case '/api/sign-in-methods':
@@ -55,7 +60,8 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (root === 'invitations') return answerInvitations(id);
   if (root !== 'tournaments') return json(null, 404);
   if (sub === 'teams') return answerTeams(subId, init);
-  if (part === 'divisions') return answerDivisions(partId, init);
+  if (part === 'divisions')
+    return answerDivisions(partId, new URL(String(input), location.origin).search, init);
   return part ? answerStaff(part, partId, init) : answerTournaments(id, init);
 }
 
@@ -103,12 +109,14 @@ function answerTeams(id: string | undefined, init?: RequestInit): Response {
   return json(saved, id ? 200 : 201);
 }
 
-function answerDivisions(id: string | undefined, init?: RequestInit): Response {
+function answerDivisions(id: string | undefined, search: string, init?: RequestInit): Response {
   if (!server.signedIn) return json(null, 401);
   const method = init?.method ?? 'GET';
   if (method === 'GET') return json(server.divisions);
   if (server.divisionStatus !== 200) return json(null, server.divisionStatus);
   if (method === 'DELETE') {
+    const { games, teams } = server.divisionContents;
+    if ((games || teams) && search !== `?games=${games}`) return json(server.divisionContents, 409);
     server.divisions = server.divisions.filter((d) => d.id !== id);
     return new Response(null, { status: 204 });
   }
@@ -167,6 +175,7 @@ beforeEach(() => {
     emailSent: true,
     divisions: [],
     divisionStatus: 200,
+    divisionContents: { games: 0, teams: 0 },
     teams: [],
     teamStatus: 200,
     requests: [],
@@ -650,7 +659,7 @@ describe('a tournament’s divisions', () => {
     expect(server.divisions[0]!.rules).toMatchObject({ targetScore: 11, halfScore: 6 });
   });
 
-  it('are edited, keeping what is not touched, and removed after asking', async () => {
+  it('are edited, keeping what is not touched, and an empty one removed without asking', async () => {
     await open();
     await press('Add');
     nameIt('Open');
@@ -665,10 +674,43 @@ describe('a tournament’s divisions', () => {
     expect(server.divisions).toEqual([{ ...before, rules: { ...before.rules, targetScore: 13 } }]);
 
     await press('Remove Open');
+    expect(await screen.findByText(/No divisions yet/)).toBeVisible();
+    expect(button('Remove division')).toBeNull();
+    expect(server.divisions).toEqual([]);
+  });
+
+  it.each([
+    [{ games: 0, teams: 2 }, 'with its rules and teams? This cannot'],
+    [{ games: 1, teams: 2 }, 'Its 1 played game will be lost'],
+    [{ games: 3, teams: 2 }, 'Its 3 played games will be lost'],
+  ])('ask before removing one with %o', async (contents, question) => {
+    server.divisionContents = contents;
+    await open();
+    await press('Add');
+    nameIt('Open');
+    await save();
+
+    await press('Remove Open');
+    expect(await screen.findByText(new RegExp(question.replace('?', '\\?')))).toBeVisible();
     expect(server.divisions).toHaveLength(1);
     await press('Remove division');
     expect(await screen.findByText(/No divisions yet/)).toBeVisible();
-    expect(server.divisions).toEqual([]);
+  });
+
+  it('ask again when games were played since the question', async () => {
+    server.divisionContents = { games: 1, teams: 2 };
+    await open();
+    await press('Add');
+    nameIt('Open');
+    await save();
+    await press('Remove Open');
+    await screen.findByText(/Its 1 played game/);
+
+    server.divisionContents = { games: 2, teams: 2 };
+    await press('Remove division');
+    expect(await screen.findByText(/Its 2 played games/)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(server.divisions).toHaveLength(1);
   });
 
   it('are not saved with a half that is not before the end', async () => {
