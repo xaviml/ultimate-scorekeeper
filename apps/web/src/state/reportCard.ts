@@ -5,13 +5,16 @@
 import type { TFunc } from '../i18n/useT';
 import { formatDateTime, formatInGameZone } from './dateFormat';
 import {
+  lineTrackingEnabled,
   passAverageFor,
   passesFor,
   passesTracked,
+  playerStatLines,
   pointStories,
   possessionsScored,
   rosterTeams,
   teamStats,
+  turnoverPlayersTracked,
   turnoversTracked,
 } from '@scorekeeper/core';
 import type { GameConfig, GameState, TeamId } from '@scorekeeper/core';
@@ -48,6 +51,27 @@ export const APP_URL = 'https://xaviml.github.io/ultimate-scorekeeper/';
  */
 export function playerStatsTeams(config: GameConfig): TeamId[] {
   return rosterTeams(config);
+}
+
+/** The players' figures, and which views of them the game has anything for. */
+export function playerFigures(state: GameState, t: TFunc) {
+  const teams = playerStatsTeams(state.config);
+  const lines = playerStatLines(state, teams, t('unassignedPlayers'));
+  // Playing is read off `PointRecord.line`, so it needs line tracking. Possession
+  // is read off the log's turnoverId/defenseId, so it needs only "Ask who turned
+  // it over" — line tracking is not a gate for it at all. The config flag is the
+  // normal reason it has anything to show, but `LogEditDialog` can attribute a
+  // turnover as a correction whatever the flag says, so a game that turned the
+  // flag on late — or never — still gets the view once a turn or a D is named.
+  const showPlaying = lineTrackingEnabled(state.config);
+  const showPossession =
+    turnoverPlayersTracked(state.config) || lines.some((p) => p.turns > 0 || p.defenses > 0);
+  const views = (['scoring', 'playing', 'possession'] as const).filter((v) =>
+    v === 'playing' ? showPlaying : v === 'possession' ? showPossession : true,
+  );
+  // A game following one team has player detail for that side only; following both
+  // gets a filter to page through them on a small screen.
+  return { lines, views, bothTeams: teams.length > 1 };
 }
 
 /**

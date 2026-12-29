@@ -12,7 +12,18 @@ import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
 import { TournamentOrganizers } from './TournamentOrganizers';
 import { Refusal, TournamentStatusTag } from './tournamentParts';
-import { bodyText, cardAction, fieldLabel, screenClass, specTitle } from './ui';
+import {
+  bodyText,
+  cardAction,
+  fieldLabel,
+  mainColumn,
+  narrowBody,
+  pageBody,
+  pageClass,
+  pageColumns,
+  sideColumn,
+  specTitle,
+} from './ui';
 
 /**
  * One tournament (/organize/<id>), where its organizers edit its details, divisions and
@@ -36,72 +47,80 @@ export function TournamentPage({
   usePreservedScroll(covered);
 
   return (
-    <div hidden={covered} className={screenClass}>
+    <div hidden={covered} className={`${pageClass} pb-10`}>
       <PageHeader
         title={tournament?.name ?? t('tournamentTitle')}
         backLabel={t('btnBack')}
         onBack={() => back({ name: 'organize', failed: false })}
       />
       {tournament ? (
-        <>
-          <SectionCard
-            title={t('tournamentDetails')}
-            icon={<TrophyIcon size="w-4 h-4" />}
-            action={
-              <button type="button" className={cardAction} onClick={() => setEditing(true)}>
-                <PencilIcon size="w-3.5 h-3.5" />
-                {t('tournamentEdit')}
-              </button>
-            }
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="min-w-0 break-words font-board text-lg leading-tight">
-                {tournament.name}
-              </p>
-              <TournamentStatusTag tournament={tournament} />
-            </div>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <dt className={fieldLabel}>{t('tournamentDates')}</dt>
-                <dd className="text-sm">{formatDays(tournament.startsOn, tournament.endsOn)}</dd>
-              </div>
-              {tournament.venue && (
-                <div className="min-w-0">
-                  <dt className={fieldLabel}>{t('tournamentVenue')}</dt>
-                  <dd className="break-words text-sm">{tournament.venue}</dd>
-                </div>
-              )}
-            </dl>
-          </SectionCard>
-          <SectionCard>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 text-left active:scale-[0.99]"
-              onClick={() => navigate({ name: 'tournamentGames', id })}
+        <div className={pageBody}>
+          <div className={pageColumns}>
+            <SectionCard
+              className={sideColumn}
+              title={t('tournamentDetails')}
+              icon={<TrophyIcon size="w-4 h-4" />}
+              action={
+                <button type="button" className={cardAction} onClick={() => setEditing(true)}>
+                  <PencilIcon size="w-3.5 h-3.5" />
+                  {t('tournamentEdit')}
+                </button>
+              }
             >
-              <span className={`${specTitle} flex items-center gap-2`}>
-                <PlayIcon size="w-4 h-4" />
-                {t('gamesTitle')}
-              </span>
-              <span className="min-w-0 flex-1 text-xs text-chalk/60">{t('gamesIntro')}</span>
-              <span className="shrink-0 text-chalk/40">
-                <ChevronRightIcon size="w-4 h-4" />
-              </span>
-            </button>
-          </SectionCard>
-          <DivisionList tournamentId={id} onExpired={onExpired} />
-        </>
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 break-words font-board text-lg leading-tight">
+                  {tournament.name}
+                </p>
+                <TournamentStatusTag tournament={tournament} />
+              </div>
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                <div>
+                  <dt className={fieldLabel}>{t('tournamentDates')}</dt>
+                  <dd className="text-sm">{formatDays(tournament.startsOn, tournament.endsOn)}</dd>
+                </div>
+                {tournament.venue && (
+                  <div className="min-w-0">
+                    <dt className={fieldLabel}>{t('tournamentVenue')}</dt>
+                    <dd className="break-words text-sm">{tournament.venue}</dd>
+                  </div>
+                )}
+              </dl>
+            </SectionCard>
+            <SectionCard className={sideColumn}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 text-left active:scale-[0.99]"
+                onClick={() => navigate({ name: 'tournamentGames', id })}
+              >
+                <span className={`${specTitle} flex items-center gap-2`}>
+                  <PlayIcon size="w-4 h-4" />
+                  {t('gamesTitle')}
+                </span>
+                <span className="min-w-0 flex-1 text-xs text-chalk/60">{t('gamesIntro')}</span>
+                <span className="shrink-0 text-chalk/40">
+                  <ChevronRightIcon size="w-4 h-4" />
+                </span>
+              </button>
+            </SectionCard>
+            <div className={mainColumn}>
+              <DivisionList tournamentId={id} onExpired={onExpired} />
+            </div>
+            <div className={sideColumn}>
+              <TournamentOrganizers id={id} onExpired={onExpired} />
+            </div>
+          </div>
+        </div>
       ) : (
-        <SectionCard>
-          {answer && !answer.ok ? (
-            <Refusal status={answer.status} onRetry={retry} />
-          ) : (
-            <p className={bodyText}>{t('tournamentLoading')}</p>
-          )}
-        </SectionCard>
+        <div className={narrowBody}>
+          <SectionCard>
+            {answer && !answer.ok ? (
+              <Refusal status={answer.status} onRetry={retry} />
+            ) : (
+              <p className={bodyText}>{t('tournamentLoading')}</p>
+            )}
+          </SectionCard>
+        </div>
       )}
-
-      {tournament && <TournamentOrganizers id={id} onExpired={onExpired} />}
 
       {editing && tournament && (
         <TournamentDialog

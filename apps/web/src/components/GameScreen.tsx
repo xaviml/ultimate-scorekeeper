@@ -139,7 +139,7 @@ function ScorePanel({ team, side }: { team: TeamId; side: 'left' | 'right' }) {
       style={{ backgroundColor: cfg.color }}
     >
       <span
-        className="flex items-center gap-2 lscape:gap-1 max-w-full px-2 font-board font-semibold uppercase tracking-wider text-base sm:text-xl lscape:text-[9px] leading-tight"
+        className="flex items-center gap-2 lscape:gap-1 max-w-full px-2 font-board font-semibold uppercase tracking-wider text-base sm:text-xl [@media(min-width:1024px)_and_(min-height:640px)]:text-4xl lscape:text-[9px] leading-tight"
         style={{ color: ink }}
       >
         {/* The invisible twin on the other side keeps the name centred whether or

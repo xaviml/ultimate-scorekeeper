@@ -6,6 +6,7 @@ import { UUID, type DivisionEnv } from './access';
 import type { Database } from './db/connect';
 import { players, teams } from './db/schema';
 import { jsonBody } from './jsonBody';
+import { announceTeam } from './teamNames';
 
 const details = jsonBody(teamDetailsSchema);
 type Details = z.output<typeof teamDetailsSchema>;
@@ -127,6 +128,7 @@ export function teamRoutes(db: Database) {
           .where(addressed(c.var, id))
           .returning(teamColumns);
         if (!team) return undefined;
+        await announceTeam(tx, c.var.tournament.id, id);
         const before = await tx
           .delete(players)
           .where(and(eq(players.tournamentId, c.var.tournament.id), eq(players.teamId, id)))
@@ -141,7 +143,10 @@ export function teamRoutes(db: Database) {
   routes.delete('/:teamId', async (c) => {
     const id = c.req.param('teamId');
     const [removed] = UUID.test(id)
-      ? await db.delete(teams).where(addressed(c.var, id)).returning(teamColumns)
+      ? await db.transaction(async (tx) => {
+          await announceTeam(tx, c.var.tournament.id, id);
+          return tx.delete(teams).where(addressed(c.var, id)).returning(teamColumns);
+        })
       : [];
     return c.body(null, removed ? 204 : 404);
   });

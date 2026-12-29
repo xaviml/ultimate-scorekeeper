@@ -64,6 +64,13 @@
       "when": 1798534784803,
       "tag": "0008_add_stream_url_to_games",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798549269218,
+      "tag": "0009_link_games_to_teams",
+      "breakpoints": true
     }
   ]
 }

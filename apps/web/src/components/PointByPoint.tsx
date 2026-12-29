@@ -21,6 +21,7 @@ export function PointByPoint({
   teams,
   open: openProp,
   onOpenChange,
+  live = false,
 }: {
   model: PointsModel;
   teams: Record<TeamId, { name: string; color: string }>;
@@ -31,6 +32,11 @@ export function PointByPoint({
    */
   open?: ReadonlySet<string>;
   onOpenChange?: (open: ReadonlySet<string>) => void;
+  /**
+   * The game is being watched as it happens (LiveGameScreen): the point in progress stands
+   * out, and each of the others names who scored it, for a reader who has just arrived.
+   */
+  live?: boolean;
 }) {
   const [ownOpen, setOwnOpen] = useState<ReadonlySet<string>>(() => new Set());
   const open = openProp ?? ownOpen;
@@ -87,6 +93,7 @@ export function PointByPoint({
               trackScale={model.trackScaleSeconds}
               open={open.has(row.number)}
               onToggle={() => toggle(row.number)}
+              live={live}
             />
           ),
         )}
@@ -101,17 +108,21 @@ function PointRow({
   trackScale,
   open,
   onToggle,
+  live,
 }: {
   row: PointRowModel;
   teams: Record<TeamId, { name: string; color: string }>;
   trackScale: number;
   open: boolean;
   onToggle: () => void;
+  live: boolean;
 }) {
   const unfinished = row.scoredBy === null;
   return (
     <li
-      className="border-t border-line first:border-t-0"
+      className={`border-t border-line first:border-t-0 ${
+        live && unfinished ? '-mx-4 bg-accent/5 px-4' : ''
+      }`}
       data-point-row={row.number}
       data-outcome={unfinished ? 'open' : row.isBreak ? 'break' : 'hold'}
     >
@@ -135,17 +146,22 @@ function PointRow({
             <span className="font-clock text-lg font-semibold leading-none">{row.score}</span>
           )}
           <span
-            className={`font-board text-[10px] uppercase tracking-wide rounded px-1.5 py-0.5 border ${
-              unfinished
-                ? 'border-dashed border-chalk/40 text-chalk/60'
-                : row.isBreak
-                  ? 'border-accent/60 text-accent'
-                  : 'border-line text-chalk/60'
+            className={`shrink-0 font-board text-[10px] uppercase tracking-wide rounded px-1.5 py-0.5 border ${
+              unfinished && live
+                ? 'border-accent bg-accent text-panel'
+                : unfinished
+                  ? 'border-dashed border-chalk/40 text-chalk/60'
+                  : row.isBreak
+                    ? 'border-accent/60 text-accent'
+                    : 'border-line text-chalk/60'
             }`}
           >
             {row.outcome}
           </span>
-          <span className="ml-auto text-right leading-tight">
+          {live && row.scoredBy && (
+            <span className="min-w-0 truncate font-board text-xs">{teams[row.scoredBy].name}</span>
+          )}
+          <span className="ml-auto shrink-0 text-right leading-tight">
             <span className="font-clock text-sm" data-duration>
               {row.duration}
             </span>

@@ -10,11 +10,12 @@ import { gameEventsPath, removeGame } from '../state/tournamentsApi';
 import { FollowedGameScreen } from './FollowedGameScreen';
 import { GameListRow } from './GameListRow';
 import { BinIcon, LinkIcon, PlayersIcon } from './icons';
+import { ListGrid } from './ListGrid';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { StreamLinkDialog } from './StreamLinkDialog';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
-import { bodyText, screenClass } from './ui';
+import { bodyText, listGridItem, pageBody, pageClass } from './ui';
 
 /** What deleting a game says: the button and the question, which name it once it has teams. */
 function deleteTexts({ summary }: OrganizerGame, t: TFunc) {
@@ -86,12 +87,9 @@ export function TournamentGames({
         icon={<PlayersIcon size="w-4 h-4" />}
         className="!space-y-0"
       >
-        <ul className="mt-1">
+        <ListGrid>
           {own.map((game) => (
-            <li
-              key={game.id}
-              className="flex items-stretch gap-2 border-t border-line first:border-t-0"
-            >
+            <li key={game.id} className={`flex items-stretch gap-2 ${listGridItem}`}>
               <GameListRow
                 game={game}
                 atMs={atMs}
@@ -127,7 +125,7 @@ export function TournamentGames({
               </div>
             </li>
           ))}
-        </ul>
+        </ListGrid>
       </SectionCard>
     ));
   };
@@ -143,18 +141,20 @@ export function TournamentGames({
           onSignedOut={onExpired}
         />
       )}
-      <div hidden={!active} className={screenClass}>
+      <div hidden={!active} className={`${pageClass} pb-10`}>
         <PageHeader
           title={t('gamesTitle')}
           backLabel={t('btnBack')}
           onBack={() => back({ name: 'tournament', id: tournamentId })}
         />
-        {lost && refused === null && (
-          <p role="status" className={bodyText}>
-            {t('liveLost')}
-          </p>
-        )}
-        {content()}
+        <div className={pageBody}>
+          {lost && refused === null && (
+            <p role="status" className={bodyText}>
+              {t('liveLost')}
+            </p>
+          )}
+          {content()}
+        </div>
         {toLink && (
           <StreamLinkDialog
             key={toLink.id}

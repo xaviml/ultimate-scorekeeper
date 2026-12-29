@@ -1,7 +1,7 @@
 import { PageHeader } from './PageHeader';
 import { useEffect } from 'react';
 import { useT, type Dict } from '../i18n/useT';
-import { specSection, specTitle } from './ui';
+import { narrowBody, pageClass, specSection, specTitle } from './ui';
 
 /**
  * The pieces both walkthroughs are built from — the numbered screenshot, the
@@ -76,6 +76,22 @@ export function Figure({
         </span>
       ))}
     </figure>
+  );
+}
+
+/** A Figure and what is said about it, side by side where there is room. */
+export function WithFigure({
+  figure,
+  children,
+}: {
+  figure: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-3 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      {figure}
+      <div className="space-y-3">{children}</div>
+    </div>
   );
 }
 
@@ -176,13 +192,15 @@ export function GuidePage({
   }, []);
 
   return (
-    <div className="min-h-dvh bg-pitch text-chalk p-4 pb-10 max-w-2xl mx-auto space-y-4">
+    <div className={`${pageClass} pb-10`}>
       <PageHeader title={title} backLabel={t('guideBackShort')} onBack={onBack} />
-      <p className="text-chalk/60 text-sm">{subtitle}</p>
+      <div className={`${narrowBody} lg:max-w-4xl`}>
+        <p className="text-chalk/60 text-sm">{subtitle}</p>
 
-      {children}
+        {children}
 
-      <p className="text-xs text-chalk/50 text-center">{t('guideScreenshotNote')}</p>
+        <p className="text-xs text-chalk/50 text-center">{t('guideScreenshotNote')}</p>
+      </div>
     </div>
   );
 }

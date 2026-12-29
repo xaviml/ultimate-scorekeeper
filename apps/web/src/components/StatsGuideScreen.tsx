@@ -7,6 +7,7 @@ import {
   GuidePage,
   Numbered,
   Para,
+  WithFigure,
   type Marker,
 } from './guideParts';
 
@@ -88,47 +89,73 @@ export default function StatsGuideScreen({ onBack }: { onBack: () => void }) {
 
       <Card step={1} title={t('statsGuideStep1Title')}>
         <Para k="statsGuideStep1Body" />
-        <Figure file="stats-setup.png" alt={t('statsGuideFigSetupAlt')} markers={FIG_SETUP} />
-        <ol className="space-y-2">
-          <Numbered
-            n={1}
-            label={t('statsGuideStep1Detail')}
-            body={t('statsGuideStep1DetailBody')}
-          />
-          <Numbered n={2} label={t('statsGuideStep1Team')} body={t('statsGuideStep1TeamBody')} />
-          <Numbered
-            n={3}
-            label={t('statsGuideStep1Turnovers')}
-            body={t('statsGuideStep1TurnoversBody')}
-          />
-          <Numbered
-            n={4}
-            label={t('statsGuideStep1TurnPlayers')}
-            body={t('statsGuideStep1TurnPlayersBody')}
-          />
-          <Numbered
-            n={5}
-            label={t('statsGuideStep1Passes')}
-            body={t('statsGuideStep1PassesBody')}
-          />
-          <Numbered n={6} label={t('statsGuideStep1Goals')} body={t('statsGuideStep1GoalsBody')} />
-          <Numbered n={7} label={t('statsGuideStep1Lines')} body={t('statsGuideStep1LinesBody')} />
-        </ol>
+        <WithFigure
+          figure={
+            <Figure file="stats-setup.png" alt={t('statsGuideFigSetupAlt')} markers={FIG_SETUP} />
+          }
+        >
+          <ol className="space-y-2">
+            <Numbered
+              n={1}
+              label={t('statsGuideStep1Detail')}
+              body={t('statsGuideStep1DetailBody')}
+            />
+            <Numbered n={2} label={t('statsGuideStep1Team')} body={t('statsGuideStep1TeamBody')} />
+            <Numbered
+              n={3}
+              label={t('statsGuideStep1Turnovers')}
+              body={t('statsGuideStep1TurnoversBody')}
+            />
+            <Numbered
+              n={4}
+              label={t('statsGuideStep1TurnPlayers')}
+              body={t('statsGuideStep1TurnPlayersBody')}
+            />
+            <Numbered
+              n={5}
+              label={t('statsGuideStep1Passes')}
+              body={t('statsGuideStep1PassesBody')}
+            />
+            <Numbered
+              n={6}
+              label={t('statsGuideStep1Goals')}
+              body={t('statsGuideStep1GoalsBody')}
+            />
+            <Numbered
+              n={7}
+              label={t('statsGuideStep1Lines')}
+              body={t('statsGuideStep1LinesBody')}
+            />
+          </ol>
+        </WithFigure>
       </Card>
 
       <Card step={2} title={t('statsGuideStep2Title')}>
         <Para k="statsGuideStep2Body" />
-        <Figure file="stats-roster.png" alt={t('statsGuideFigRosterAlt')} markers={FIG_ROSTER} />
-        <ol className="space-y-2">
-          <Numbered n={1} label={t('statsGuideStep2Add')} body={t('statsGuideStep2AddBody')} />
-          <Numbered n={2} label={t('statsGuideStep2Mark')} body={t('statsGuideStep2MarkBody')} />
-          <Numbered
-            n={3}
-            label={t('statsGuideStep2Import')}
-            body={t('statsGuideStep2ImportBody')}
-          />
-          <Numbered n={4} label={t('statsGuideStep2Lines')} body={t('statsGuideStep2LinesBody')} />
-        </ol>
+        <WithFigure
+          figure={
+            <Figure
+              file="stats-roster.png"
+              alt={t('statsGuideFigRosterAlt')}
+              markers={FIG_ROSTER}
+            />
+          }
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} label={t('statsGuideStep2Add')} body={t('statsGuideStep2AddBody')} />
+            <Numbered n={2} label={t('statsGuideStep2Mark')} body={t('statsGuideStep2MarkBody')} />
+            <Numbered
+              n={3}
+              label={t('statsGuideStep2Import')}
+              body={t('statsGuideStep2ImportBody')}
+            />
+            <Numbered
+              n={4}
+              label={t('statsGuideStep2Lines')}
+              body={t('statsGuideStep2LinesBody')}
+            />
+          </ol>
+        </WithFigure>
       </Card>
 
       <Card title={t('statsGuideTeamsTitle')}>
@@ -146,19 +173,24 @@ export default function StatsGuideScreen({ onBack }: { onBack: () => void }) {
 
       <Card step={3} title={t('statsGuideStep3Title')}>
         <Para k="statsGuideStep3Body" />
-        <Figure
-          file="stats-dashboard.png"
-          alt={t('statsGuideFigDashboardAlt')}
-          markers={FIG_DASHBOARD}
-        />
-        <ol className="space-y-2">
-          <Numbered n={1} body={t('statsGuideTour1')} />
-          <Numbered n={2} body={t('statsGuideTour2')} />
-          <Numbered n={3} body={t('statsGuideTour3')} />
-          <Numbered n={4} body={t('statsGuideTour4')} />
-          <Numbered n={5} body={t('statsGuideTour5')} />
-          <Numbered n={6} body={t('statsGuideTour6')} />
-        </ol>
+        <WithFigure
+          figure={
+            <Figure
+              file="stats-dashboard.png"
+              alt={t('statsGuideFigDashboardAlt')}
+              markers={FIG_DASHBOARD}
+            />
+          }
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} body={t('statsGuideTour1')} />
+            <Numbered n={2} body={t('statsGuideTour2')} />
+            <Numbered n={3} body={t('statsGuideTour3')} />
+            <Numbered n={4} body={t('statsGuideTour4')} />
+            <Numbered n={5} body={t('statsGuideTour5')} />
+            <Numbered n={6} body={t('statsGuideTour6')} />
+          </ol>
+        </WithFigure>
       </Card>
 
       {/* One card per dialog, in the order they interrupt a point: the goal is the
@@ -166,27 +198,32 @@ export default function StatsGuideScreen({ onBack }: { onBack: () => void }) {
           line is the one that happens in the gap between points. */}
       <Card title={t('statsGuideGoalTitle')}>
         <Para k="statsGuideGoalBody" />
-        <Figure file="stats-goal.png" alt={t('statsGuideFigGoalAlt')} />
-        <Para k="statsGuideGoalCallahan" />
+        <WithFigure figure={<Figure file="stats-goal.png" alt={t('statsGuideFigGoalAlt')} />}>
+          <Para k="statsGuideGoalCallahan" />
+        </WithFigure>
       </Card>
 
       <Card title={t('statsGuideTurnTitle')}>
         <Para k="statsGuideTurnBody" />
-        <Figure file="stats-turnover.png" alt={t('statsGuideFigTurnoverAlt')} />
-        <Para k="statsGuideTurnWho" />
+        <WithFigure
+          figure={<Figure file="stats-turnover.png" alt={t('statsGuideFigTurnoverAlt')} />}
+        >
+          <Para k="statsGuideTurnWho" />
+        </WithFigure>
       </Card>
 
       <Card title={t('statsGuideLineTitle')}>
         <Para k="statsGuideLineBody" />
-        <Figure file="stats-line.png" alt={t('statsGuideFigLineAlt')} />
-        <ul className="space-y-2">
-          <Bullet body={t('statsGuideLineCheck')} />
-          <Bullet body={t('statsGuideLineModes')} />
-          <Bullet body={t('statsGuideLineSheet')} />
-          <Bullet body={t('statsGuideLineSub')} />
-          <Bullet body={t('statsGuideLineName')} />
-          <Bullet body={t('statsGuideLineNarrow')} />
-        </ul>
+        <WithFigure figure={<Figure file="stats-line.png" alt={t('statsGuideFigLineAlt')} />}>
+          <ul className="space-y-2">
+            <Bullet body={t('statsGuideLineCheck')} />
+            <Bullet body={t('statsGuideLineModes')} />
+            <Bullet body={t('statsGuideLineSheet')} />
+            <Bullet body={t('statsGuideLineSub')} />
+            <Bullet body={t('statsGuideLineName')} />
+            <Bullet body={t('statsGuideLineNarrow')} />
+          </ul>
+        </WithFigure>
       </Card>
 
       {/* Last of the recording cards on purpose: everything above is easier to
@@ -221,29 +258,35 @@ export default function StatsGuideScreen({ onBack }: { onBack: () => void }) {
 
       <Card step={5} title={t('statsGuideStep5Title')}>
         <Para k="statsGuideStep5Body" />
-        <Figure file="stats-report-team.png" alt={t('statsGuideFigReportTeamAlt')} />
-        <ul className="space-y-2">
-          <Bullet label={t('statsGuideStatHold')} body={t('statsGuideStatHoldBody')} />
-          <Bullet label={t('statsGuideStatCleanHold')} body={t('statsGuideStatCleanHoldBody')} />
-          <Bullet label={t('statsGuideStatBreaks')} body={t('statsGuideStatBreaksBody')} />
-          <Bullet
-            label={t('statsGuideStatCleanBreaks')}
-            body={t('statsGuideStatCleanBreaksBody')}
-          />
-          <Bullet label={t('statsGuideStatTurnovers')} body={t('statsGuideStatTurnoversBody')} />
-          <Bullet
-            label={t('statsGuideStatPossessionsScored')}
-            body={t('statsGuideStatPossessionsScoredBody')}
-          />
-          <Bullet label={t('statsGuideStatPasses')} body={t('statsGuideStatPassesBody')} />
-          <Bullet label={t('statsGuideStatPassesAvg')} body={t('statsGuideStatPassesAvgBody')} />
-          <Bullet label={t('statsGuideStatTimeouts')} body={t('statsGuideStatTimeoutsBody')} />
-        </ul>
+        <WithFigure
+          figure={<Figure file="stats-report-team.png" alt={t('statsGuideFigReportTeamAlt')} />}
+        >
+          <ul className="space-y-2">
+            <Bullet label={t('statsGuideStatHold')} body={t('statsGuideStatHoldBody')} />
+            <Bullet label={t('statsGuideStatCleanHold')} body={t('statsGuideStatCleanHoldBody')} />
+            <Bullet label={t('statsGuideStatBreaks')} body={t('statsGuideStatBreaksBody')} />
+            <Bullet
+              label={t('statsGuideStatCleanBreaks')}
+              body={t('statsGuideStatCleanBreaksBody')}
+            />
+            <Bullet label={t('statsGuideStatTurnovers')} body={t('statsGuideStatTurnoversBody')} />
+            <Bullet
+              label={t('statsGuideStatPossessionsScored')}
+              body={t('statsGuideStatPossessionsScoredBody')}
+            />
+            <Bullet label={t('statsGuideStatPasses')} body={t('statsGuideStatPassesBody')} />
+            <Bullet label={t('statsGuideStatPassesAvg')} body={t('statsGuideStatPassesAvgBody')} />
+            <Bullet label={t('statsGuideStatTimeouts')} body={t('statsGuideStatTimeoutsBody')} />
+          </ul>
+        </WithFigure>
       </Card>
 
       <Card title={t('statsGuidePointsTitle')}>
-        <Figure file="stats-report-points.png" alt={t('statsGuideFigReportPointsAlt')} />
-        <Para k="statsGuidePointsBody" />
+        <WithFigure
+          figure={<Figure file="stats-report-points.png" alt={t('statsGuideFigReportPointsAlt')} />}
+        >
+          <Para k="statsGuidePointsBody" />
+        </WithFigure>
       </Card>
 
       <Card step={6} title={t('statsGuideStep6Title')}>

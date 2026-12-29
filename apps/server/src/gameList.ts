@@ -3,6 +3,7 @@ import {
   emptyReplay,
   gameSummary,
   receiveEvents,
+  withTeamNames,
   type GameReplay,
   type GameSummary,
 } from '@scorekeeper/core';
@@ -10,6 +11,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { divisions, gameEvents, games } from './db/schema';
 import { readEvents } from './gameEvents';
+import { isTeamA, isTeamB, nameColumns, teamA, teamB, teamNames } from './teamNames';
 
 /**
  * A game of the list. What only its organizers may see is kept apart from `listing`, so
@@ -75,6 +77,7 @@ export function gameList(db: Database, tournamentId: string) {
           division: { id: divisions.id, name: divisions.name },
           scorekeeper: games.scorekeeper,
           streamUrl: games.streamUrl,
+          ...nameColumns,
           last: sql<number>`coalesce((
             select max(${gameEvents.order}) from ${gameEvents}
             where ${gameEvents.gameId} = ${games.id}
@@ -82,12 +85,14 @@ export function gameList(db: Database, tournamentId: string) {
         })
         .from(games)
         .innerJoin(divisions, eq(divisions.id, games.divisionId))
+        .leftJoin(teamA, isTeamA)
+        .leftJoin(teamB, isTeamB)
         .where(eq(games.tournamentId, tournamentId))
         .orderBy(asc(divisions.name), asc(divisions.id), asc(games.id));
 
       const current = new Map<string, Read>();
       const list: ListedGame[] = [];
-      for (const { id, division, scorekeeper, streamUrl, last } of rows) {
+      for (const { id, division, scorekeeper, streamUrl, last, ...names } of rows) {
         let read = known.get(id) ?? {
           last: 0,
           replay: emptyReplay(id),
@@ -96,7 +101,11 @@ export function gameList(db: Database, tournamentId: string) {
         };
         if (last > read.last) read = await readOn(db, tournamentId, id, read);
         current.set(id, read);
-        const { summary, readable } = read;
+        const { readable } = read;
+        const summary = read.summary && {
+          ...read.summary,
+          teams: withTeamNames(read.summary.teams, teamNames(names)),
+        };
         const over = readable && summary !== null && summary.status !== 'inProgress';
         const lastEvent = over ? read.last : null;
         const listing = { id, division, summary, readable, lastEvent, streamUrl };
