@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though nothing sends events to the server yet, so the panel has no games to show. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though no game sends its events to the server yet, so the panel has no games to show. The phone's half of sending them is ready ([the outbox](#sending-them-from-the-phone)), waiting for an endpoint. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -106,7 +106,7 @@ The game an event belongs to is not in the event: it is the list the event is in
 - **Undoing a goal.** The rebuild keeps, in memory, the game each goal was scored in, and an undo goes back to it for what the goal changed. It is worked out from the events, never stored.
 - **What stops a rebuild.** A gap in the order, or an event written by a newer version of the app. Both are errors, never a guess.
 
-**Checking an event that arrives.** Phones have no account, so the server cannot trust what they send. `parseGameEvent` in [`packages/contracts`](../packages/contracts/src/gameEvent.ts) checks the shape of an event and the size of everything in it, and drops what it does not know. It tells an event from a newer version of the app, which is not an error of the sender, from a malformed one. It does not check whether the action is legal in its game: that is for the rebuild. Nor does it limit how many events or bytes arrive in one request, which is for the endpoint.
+**Checking an event that arrives.** Phones have no account, so the server cannot trust what they send. `parseGameEvent` in [`packages/contracts`](../packages/contracts/src/gameEvent.ts) checks the shape of an event and the size of everything in it, and drops what it does not know. It tells an event from a newer version of the app, which is not an error of the sender, from a malformed one. It does not check whether the action is legal in its game: that is for the rebuild. Nor does it limit how much arrives in one request: `eventBatchRequestSchema` limits the events, and the bytes are for the endpoint.
 
 **Storing them.** [`apps/server/src/gameEvents.ts`](../apps/server/src/gameEvents.ts) adds the events of a batch that the game does not have yet, all of them or none: each needs the game's control number and the next order. Appends to one game take turns, on whichever instance they run, and the database's keys allow one event per order and per id. No endpoint calls it yet.
 
@@ -125,7 +125,7 @@ Anyone following a game keeps two copies of it, because an event always arrives 
 
 Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
 
-The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer or the public opens a tournament's game with it, as the report the scorekeeper's phone would show. Sending the events to the server is still to be built. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer or the public opens a tournament's game with it, as the report the scorekeeper's phone would show. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
 
 ## Live updates
 
@@ -193,6 +193,20 @@ A device that loses its connection keeps scoring and queues its events:
 
 - **It still has control when it reconnects:** the queue is sent in order and the live view catches up.
 - **Someone else took control meanwhile:** the queue is not uploaded. The phone lists what was not sent, so it can be passed on to whoever has control.
+
+### Sending them from the phone
+
+The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `useEventOutbox` hook) takes a game's list of events to the server. It is given the function that delivers a batch, so it knows nothing about addresses or who may send.
+
+- **The queue is the game's own list.** The phone keeps all the events and how many the server has confirmed; what is after that is pending. Both are stored in `localStorage`, one key per game, before anything is sent, so closing the browser loses nothing. If the phone cannot store them, the game goes on in memory and the outbox says so.
+- **One request at a time, in order**, with up to 200 events. No answer in 20 seconds, a 5xx or a 429 are temporary: it tries again after 2 seconds, then 4, up to 30, and at once when the connection returns or the page is visible again.
+- **When in doubt, it sends again.** The server ignores what it already has, so a lost answer needs nothing special. On a gap it goes back to where the server says.
+- **A refusal stops it, with its reason and the unsent events.** The server refuses a batch whole, even when an answer was lost and it already has the first events. So the outbox tries smaller batches until the refused event is alone, and the list of unsent events is exact. Losing control is remembered across reloads; the other reasons are asked about again, since a new version of the app or of the server may solve them.
+- **Cleaning up.** A game sent whole is removed a day after its last change, or before if the storage is full. One with unsent events stays until it is discarded.
+
+The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
+
+Still missing: the endpoint, which depends on the scorekeeper links; a tournament game on the phone that uses the outbox; its indicator and list of unsent actions; and taking control. Until the last one, nothing stops two tabs of one phone from scoring the same game, and they would overwrite each other's stored events.
 
 [tournament-mode.md](tournament-mode.md#connection-and-game-control) describes the same rules as the user sees them.
 

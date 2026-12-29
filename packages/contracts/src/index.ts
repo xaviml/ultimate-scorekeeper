@@ -1,5 +1,7 @@
 export * from './division';
 export * from './gameEvent';
+export * from './gameEventBatch';
+export * from './gameEventLimits';
 export * from './gameListing';
 export * from './gameRules';
 export * from './health';
