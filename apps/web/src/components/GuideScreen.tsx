@@ -6,6 +6,7 @@ import {
   GuidePage,
   Numbered,
   Para,
+  WithFigure,
   type Marker,
 } from './guideParts';
 import { useT } from '../i18n/useT';
@@ -60,56 +61,68 @@ export default function GuideScreen({ onBack }: { onBack: () => void }) {
 
       <Card step={1} title={t('guideStep1Title')}>
         <Para k="guideStep1Body" />
-        <Figure file="setup.png" alt={t('guideFigSetupAlt')} markers={FIG_SETUP} />
-        <ol className="space-y-2">
-          <Numbered n={1} label={t('guideStep1Template')} body={t('guideStep1TemplateBody')} />
-          <Numbered n={2} label={t('guideStep1Division')} body={t('guideStep1DivisionBody')} />
-          <Numbered n={3} label={t('guideStep1Teams')} body={t('guideStep1TeamsBody')} />
-          <Numbered n={4} label={t('guideStep1Time')} body={t('guideStep1TimeBody')} />
-        </ol>
-        {/* Not numbered: Statistics is the last section of the setup screen, well
+        <WithFigure
+          figure={<Figure file="setup.png" alt={t('guideFigSetupAlt')} markers={FIG_SETUP} />}
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} label={t('guideStep1Template')} body={t('guideStep1TemplateBody')} />
+            <Numbered n={2} label={t('guideStep1Division')} body={t('guideStep1DivisionBody')} />
+            <Numbered n={3} label={t('guideStep1Teams')} body={t('guideStep1TeamsBody')} />
+            <Numbered n={4} label={t('guideStep1Time')} body={t('guideStep1TimeBody')} />
+          </ol>
+          {/* Not numbered: Statistics is the last section of the setup screen, well
             below what the figure can show. */}
-        <ul className="space-y-2">
-          <Bullet label={t('guideStep1Players')} body={t('guideStep1PlayersBody')} />
-        </ul>
+          <ul className="space-y-2">
+            <Bullet label={t('guideStep1Players')} body={t('guideStep1PlayersBody')} />
+          </ul>
+        </WithFigure>
       </Card>
 
       <Card step={2} title={t('guideStep2Title')}>
         <Para k="guideStep2Body" />
-        <Figure file="toss.png" alt={t('guideFigTossAlt')} markers={FIG_TOSS} />
-        <ol className="space-y-2">
-          <Numbered n={1} label={t('guideStep2Offense')} body={t('guideStep2OffenseBody')} />
-          <Numbered n={2} label={t('guideStep2Side')} body={t('guideStep2SideBody')} />
-          <Numbered n={3} label={t('guideStep2Ratio')} body={t('guideStep2RatioBody')} />
-        </ol>
+        <WithFigure
+          figure={<Figure file="toss.png" alt={t('guideFigTossAlt')} markers={FIG_TOSS} />}
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} label={t('guideStep2Offense')} body={t('guideStep2OffenseBody')} />
+            <Numbered n={2} label={t('guideStep2Side')} body={t('guideStep2SideBody')} />
+            <Numbered n={3} label={t('guideStep2Ratio')} body={t('guideStep2RatioBody')} />
+          </ol>
+        </WithFigure>
       </Card>
 
       <Card step={3} title={t('guideStep3Title')}>
         <Para k="guideStep3Body" />
-        <Figure file="rules.png" alt={t('guideFigRulesAlt')} />
-        <ul className="space-y-2">
-          <Bullet label={t('guideStep3Score')} body={t('guideStep3ScoreBody')} />
-          <Bullet label={t('guideStep3Cap')} body={t('guideStep3CapBody')} />
-          <Bullet label={t('guideStep3Half')} body={t('guideStep3HalfBody')} />
-          <Bullet label={t('guideStep3Timeouts')} body={t('guideStep3TimeoutsBody')} />
-          <Bullet label={t('guideStep3Water')} body={t('guideStep3WaterBody')} />
-        </ul>
-        <Para k="guideStep3Start" />
+        <WithFigure figure={<Figure file="rules.png" alt={t('guideFigRulesAlt')} />}>
+          <ul className="space-y-2">
+            <Bullet label={t('guideStep3Score')} body={t('guideStep3ScoreBody')} />
+            <Bullet label={t('guideStep3Cap')} body={t('guideStep3CapBody')} />
+            <Bullet label={t('guideStep3Half')} body={t('guideStep3HalfBody')} />
+            <Bullet label={t('guideStep3Timeouts')} body={t('guideStep3TimeoutsBody')} />
+            <Bullet label={t('guideStep3Water')} body={t('guideStep3WaterBody')} />
+          </ul>
+          <Para k="guideStep3Start" />
+        </WithFigure>
       </Card>
 
       <Card step={4} title={t('guideStep4Title')}>
         <Para k="guideStep4Body" />
-        <Figure file="dashboard.png" alt={t('guideFigGameAlt')} markers={FIG_DASHBOARD} />
-        <ol className="space-y-2">
-          <Numbered n={1} body={t('guideTour1')} />
-          <Numbered n={2} body={t('guideTour2')} />
-          <Numbered n={3} body={t('guideTour3')} />
-          <Numbered n={4} body={t('guideTour4')} />
-          <Numbered n={5} body={t('guideTour5')} />
-          <Numbered n={6} body={t('guideTour6')} />
-          <Numbered n={7} body={t('guideTour7')} />
-          <Numbered n={8} body={t('guideTour8')} />
-        </ol>
+        <WithFigure
+          figure={
+            <Figure file="dashboard.png" alt={t('guideFigGameAlt')} markers={FIG_DASHBOARD} />
+          }
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} body={t('guideTour1')} />
+            <Numbered n={2} body={t('guideTour2')} />
+            <Numbered n={3} body={t('guideTour3')} />
+            <Numbered n={4} body={t('guideTour4')} />
+            <Numbered n={5} body={t('guideTour5')} />
+            <Numbered n={6} body={t('guideTour6')} />
+            <Numbered n={7} body={t('guideTour7')} />
+            <Numbered n={8} body={t('guideTour8')} />
+          </ol>
+        </WithFigure>
       </Card>
 
       <Card step={5} title={t('guideStep5Title')}>
@@ -119,15 +132,18 @@ export default function GuideScreen({ onBack }: { onBack: () => void }) {
           <Bullet body={t('guideWhistle60')} />
           <Bullet body={t('guideWhistle75')} />
         </ul>
-        <Figure file="play.png" alt={t('guideFigScoreAlt')} markers={FIG_PLAY} />
-        <ol className="space-y-2">
-          <Numbered n={1} label={t('guideStep5Pull')} body={t('guideStep5PullBody')} />
-          <Numbered n={2} label={t('guideStep5Score')} body={t('guideStep5ScoreBody')} />
-          <Numbered n={3} label={t('guideStep5Undo')} body={t('guideStep5UndoBody')} />
-        </ol>
-        <ul className="space-y-1">
-          <Bullet label={t('guideStep5Clock')} body={t('guideStep5ClockBody')} />
-        </ul>
+        <WithFigure
+          figure={<Figure file="play.png" alt={t('guideFigScoreAlt')} markers={FIG_PLAY} />}
+        >
+          <ol className="space-y-2">
+            <Numbered n={1} label={t('guideStep5Pull')} body={t('guideStep5PullBody')} />
+            <Numbered n={2} label={t('guideStep5Score')} body={t('guideStep5ScoreBody')} />
+            <Numbered n={3} label={t('guideStep5Undo')} body={t('guideStep5UndoBody')} />
+          </ol>
+          <ul className="space-y-1">
+            <Bullet label={t('guideStep5Clock')} body={t('guideStep5ClockBody')} />
+          </ul>
+        </WithFigure>
       </Card>
 
       <Card step={6} title={t('guideStep6Title')}>
@@ -183,25 +199,27 @@ export default function GuideScreen({ onBack }: { onBack: () => void }) {
 
       <Card step={9} title={t('guideStep9Title')}>
         <Para k="guideStep9Body" />
-        <Figure file="record.png" alt={t('guideFigRecordAlt')} />
-        <ul className="space-y-2">
-          <Bullet body={t('guideStep9Calls')} />
-          <Bullet body={t('guideStep9Travel')} />
-          <Bullet body={t('guideStep9Turn')} />
-          <Bullet body={t('guideStep9Stoppage')} />
-          <Bullet body={t('guideStep9Sotg')} />
-          <Bullet body={t('guideStep9StoppageAnytime')} />
-        </ul>
-        {/* Log before Event: the event control lives inside the log dialog, so the
+        <WithFigure figure={<Figure file="record.png" alt={t('guideFigRecordAlt')} />}>
+          <ul className="space-y-2">
+            <Bullet body={t('guideStep9Calls')} />
+            <Bullet body={t('guideStep9Travel')} />
+            <Bullet body={t('guideStep9Turn')} />
+            <Bullet body={t('guideStep9Stoppage')} />
+            <Bullet body={t('guideStep9Sotg')} />
+            <Bullet body={t('guideStep9StoppageAnytime')} />
+          </ul>
+          {/* Log before Event: the event control lives inside the log dialog, so the
             list has to be introduced before the thing that sits in its header. */}
-        <Para k="guideStep9Log" />
-        <Para k="guideStep9Note" />
+          <Para k="guideStep9Log" />
+          <Para k="guideStep9Note" />
+        </WithFigure>
       </Card>
 
       <Card step={10} title={t('guideStep10Title')}>
         <Para k="guideStep10Body" />
-        <Figure file="report.png" alt={t('guideFigReportAlt')} />
-        <Para k="guideStep10Report" />
+        <WithFigure figure={<Figure file="report.png" alt={t('guideFigReportAlt')} />}>
+          <Para k="guideStep10Report" />
+        </WithFigure>
       </Card>
 
       <Card title={t('guideCheatTitle')}>

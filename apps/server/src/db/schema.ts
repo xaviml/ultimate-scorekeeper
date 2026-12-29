@@ -248,6 +248,12 @@ export const games = pgTable(
     divisionId: uuid('division_id')
       .notNull()
       .references(() => divisions.id, { onDelete: 'cascade' }),
+    /**
+     * Its two teams, for what they are called now (src/teamNames.ts). Null for one that has
+     * been removed: the game goes on with the name in its events.
+     */
+    teamAId: uuid('team_a_id').references(() => teams.id, { onDelete: 'set null' }),
+    teamBId: uuid('team_b_id').references(() => teams.id, { onDelete: 'set null' }),
     /** Goes up at every handover. Only events carrying it are accepted. */
     control: integer('control').notNull().default(1),
     /**
@@ -261,6 +267,8 @@ export const games = pgTable(
   (table) => [
     index('games_tournament_id_idx').on(table.tournamentId),
     index('games_division_id_idx').on(table.divisionId),
+    index('games_team_a_id_idx').on(table.teamAId),
+    index('games_team_b_id_idx').on(table.teamBId),
   ],
 );
 

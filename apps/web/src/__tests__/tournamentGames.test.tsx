@@ -299,7 +299,7 @@ describe('a game opened from the panel', () => {
       for (const event of game.events.slice(from)) stream().send('message', JSON.stringify(event));
     });
 
-  it('shows its report as it goes, with nothing to change or share', async () => {
+  it('is shown live as it goes, with nothing to change or share', async () => {
     vi.stubEnv('VITE_SHARE_API_URL', 'https://share.example');
     const game = scored('g1', 5, 1);
     server.games = [listed(game)];
@@ -319,14 +319,16 @@ describe('a game opened from the panel', () => {
       return found!;
     });
     expect(card).toHaveTextContent(/05:\d\dIn progress/);
-    expect(card).toHaveTextContent('1—0');
+    const score = () =>
+      [...card.querySelectorAll('[data-score]')].map((number) => number.textContent).join('-');
+    expect(score()).toBe('1-0');
     expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back to the game' })).toBeNull();
     expect(document.querySelector('[data-report-actions]')).toBeNull();
     expect(server.requests.some((request) => request.includes('share'))).toBe(false);
 
     sendEvents(scored('g1', 5, 2), game.events.length);
-    await waitFor(() => expect(card).toHaveTextContent('2—0'));
+    await waitFor(() => expect(score()).toBe('2-0'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(location.pathname).toBe(PANEL));
@@ -391,7 +393,10 @@ describe('a game’s streaming link', () => {
     expect(server.requests).toContain('PUT /api/tournaments/t1/games/g1');
     expect(server.sent).toEqual([{ streamUrl: 'https://youtu.be/final' }]);
     send('game', listed(scored('g1', 5, 1), { streamUrl: 'https://youtu.be/final' }));
-    expect(within(row('g1')!).getByRole('img', { name: 'Streamed' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Watch stream of/ })).toHaveAttribute(
+      'href',
+      'https://youtu.be/final',
+    );
   });
 
   it('is taken off by saving it empty', async () => {

@@ -7,6 +7,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 - **The reader:** a volunteer who may never have seen Ultimate.
 - **The setting:** one hand on a phone, outdoors in sunlight, eyes mostly on the field.
 - **The smallest screen:** 360 × 640 px. Every layout must work there, and in portrait and landscape (`lscape:`).
+- **And a computer:** every page is also read at 1440 px, the organizers' most of all. See "Phone and computer" below.
 - **Languages:** English, Spanish and Catalan. Spanish and Catalan run about 20–30 % longer than English, so a label that fits in English is not yet known to fit.
 - **The test for any choice:** can it be done without reading a sentence, and without looking away from the game for long?
 
@@ -31,7 +32,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
   | `danger` (red)   | this step throws something away for good |
   | team colours     | belong to the teams only                 |
   - Don't paint a control in a team colour to label it. Earlier versions put team colours on the segment choices; they were removed.
-  - Use team colours only on score panels, dots, badges and tracks.
+  - Use team colours only on score panels, dots, badges and tracks, and never in a tournament's lists, of games or of teams.
 
 ## 3. Icons
 
@@ -62,7 +63,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
   - **the title**, in the header's tracked capitals;
   - **the app menu** (`AppMenu`), on the right.
 - **The menu is always on the right**, in every header.
-- **Body:** on the `pitch` ground, `max-w-2xl`, `p-4`, with `space-y-4` between sections.
+- **Body:** on the `pitch` ground, `pageBody` (`ui.ts`), with `space-y-4` between sections.
 - **Sections are `SectionCard`s** (on setup, `Section`):
   - a `panel` card;
   - a heading with an accent glyph and an uppercase tracked title (`specTitle`);
@@ -71,6 +72,26 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 - **A long form in a dialog** pins its Cancel and Save to the dialog's foot, and a click outside doesn't close it (`Modal`'s `keepOnBackdrop`).
 - **A page's main action sits in a sticky bottom bar** when the page is long: the setup Start bar, and the report's Share and Copy text. Use the same style everywhere: `bg-pitch/95`, a top hairline, backdrop blur and safe-area padding.
 - **Destructive or rarely used actions** stay in the page flow (for example "New game" at the foot of the report), not in the sticky bar.
+
+### Phone and computer
+
+Every page is made for both, with one DOM tree in the order a phone shows it:
+
+- **Up to `lg:`, one column** of at most `max-w-2xl`. **From `lg:`, up to `max-w-6xl`**, and the page has to use it. A phone's column in the middle of an empty window is a bug.
+- **The header spans the window**, and so does a sticky bottom bar (`bottomBar`), with its contents lined up with the body. On a short page the bar stays at the foot of the window (`barPageClass`).
+- **How to use the width**, by what the page is:
+
+  | Page                               | On a computer                                                                     |
+  | ---------------------------------- | --------------------------------------------------------------------------------- |
+  | one list and some small cards      | `pageColumns`: the list on the left, the cards beside it (a tournament)           |
+  | lists of short items               | `ListGrid`: the items of each card in up to three columns (games, saved teams)    |
+  | a form                             | two columns of sections, what is set every time on the left (setup)               |
+  | figures beside something long      | two columns (the report, the live view)                                           |
+  | text                               | a narrower body, for lines that can be read, with the pictures beside it (guides) |
+  | one message or a form of one field | `narrowBody` (signing in, a link that leads nowhere)                              |
+
+- **The game screen fills the window** at any size, with a bigger score and names where it is tall enough.
+- **A small button still takes 44 px of taps**: `cardAction` reaches 6 px past its edges, so leave 12 px between two of them.
 
 ### Menus
 
@@ -172,7 +193,7 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
 
 ## 10. Process for a UI change
 
-1. **Look first.** Take Playwright screenshots of the current screen at 360 × 740 and 360 × 640, in light and dark, landscape where it applies, and in Spanish or Catalan for anything with text.
+1. **Look first.** Take Playwright screenshots of the current screen at 360 × 740, 360 × 640, 800 × 1100 and 1440 × 900, in light and dark, landscape where it applies, and in Spanish or Catalan for anything with text.
 2. **Propose, then build.** For a redesign, list numbered suggestions with the reason for each, and let the user pick. Build only what was picked.
 3. **Screenshot again after the change** and look at the screenshots before reporting. Measure text that has to fit.
 4. **Tests find things by role and visible label**, through the helpers in `apps/web/src/__tests__/configFields.ts` (`choose`, `chosen`, `track`, `openRules`). Expose state as `data-*` attributes rather than asserting class names, except where the class _is_ the contract (for example the bar's fixed height).
@@ -182,6 +203,8 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
 
 Don't bring these back without a new reason:
 
+- **Team colours in a tournament's lists**, the public's and the organizers', of games and of teams. With a dozen teams on screen they were only a distraction, and a team's colour is just what its games start from. The scores are in ink: weight says who won, the accent that the score may still move.
+- **A full-width "Watch stream" button.** It outweighed the score. It is a camera in the corner (`WatchLink`), with its words only where there is room.
 - **A coin-toss "field preview" diagram** under the coin toss, in two designs. The user found it unhelpful and it was removed.
 - **Team colours on segmented choices**, and a team initial on the colour swatch.
 - **Segments for "Players of".** Long team names were cut off, so it went back to a select.

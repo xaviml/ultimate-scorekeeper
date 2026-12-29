@@ -248,6 +248,8 @@ describe('a game’s streaming link', () => {
     const open = await watch(`/spring-cup/games/${game.gameId}/events?from=4`);
     const [before] = (JSON.parse((await list.next()).data) as unknown[]).map(listing);
     expect(before!.streamUrl).toBeNull();
+    // Whoever asks from later on may have been told other names.
+    expect(await open.next()).toEqual({ type: 'names', data: '{"A":null,"B":null}' });
     expect(await open.next()).toEqual({ type: 'stream', data: 'null' });
 
     const streamUrl = 'https://youtu.be/final';

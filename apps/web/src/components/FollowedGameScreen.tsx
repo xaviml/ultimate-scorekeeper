@@ -1,15 +1,17 @@
-import { gameSummary } from '@scorekeeper/core';
-import { useEffect, type ReactNode } from 'react';
+import { gameSummary, withTeamNames, type TeamNames } from '@scorekeeper/core';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useLiveGame, type StoredEvents } from '../hooks/useLiveGame';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
+import { gameProgress } from '../state/gameList';
 import { GameProgressTag } from './GameListRow';
-import { StreamIcon } from './icons';
+import { LiveGameScreen } from './LiveGameScreen';
 import { PageHeader } from './PageHeader';
 import { ReportErrorBoundary } from './ReportErrorBoundary';
 import ReportScreen from './ReportScreen';
 import { SectionCard } from './SectionCard';
-import { bodyText, primaryButton, screenClass } from './ui';
+import { bodyText, narrowBody, pageClass } from './ui';
+import { WatchLink } from './WatchLink';
 
 interface Props {
   gameId: string;
@@ -25,13 +27,19 @@ interface Props {
    * the game's own stream says.
    */
   listedStreamUrl?: string | null;
+  /**
+   * What its teams are called now, as the list says. Only read with `stored`: a game's own
+   * stream says it too.
+   */
+  listedNames?: TeamNames;
   /** Our server asks for a session that is no longer there. */
   onSignedOut?: () => void;
 }
 
 /**
- * A game that another device scores, as it happens: its report, read-only, over the list
- * it was opened from. Nothing in it is only for organizers.
+ * A game that another device scores, read-only, over the list it was opened from: live
+ * while it goes on (LiveGameScreen) and its report once it is over. Nothing in it is only
+ * for organizers.
  */
 export function FollowedGameScreen(props: Props) {
   const { t } = useT();
@@ -47,7 +55,18 @@ export function FollowedGameScreen(props: Props) {
 function Following(props: Props) {
   const { gameId, url, stored, lost: unwatched, listedStreamUrl, onBack, onSignedOut } = props;
   const { t } = useT();
-  const { state, newerVersion, end, ...connection } = useLiveGame(gameId, url, stored);
+  const { state: played, newerVersion, end, ...connection } = useLiveGame(gameId, url, stored);
+  const names = stored ? props.listedNames : connection.names;
+  const state = useMemo(
+    () =>
+      names
+        ? {
+            ...played,
+            config: { ...played.config, teams: withTeamNames(played.config.teams, names) },
+          }
+        : played,
+    [played, names],
+  );
   const lost = connection.lost || unwatched;
   useEffect(() => {
     if (end === 'signedOut') onSignedOut?.();
@@ -58,46 +77,45 @@ function Following(props: Props) {
     return <FollowMessage onBack={onBack}>{t('followNotFound')}</FollowMessage>;
 
   const streamUrl = connection.streamUrl !== undefined ? connection.streamUrl : listedStreamUrl;
-  const watch = listedStreamUrl !== undefined && streamUrl && (
-    <a
-      href={streamUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`${primaryButton} flex items-center justify-center gap-2`}
-    >
-      <StreamIcon size="w-5 h-5" />
-      {t('btnWatchStream')}
-    </a>
-  );
+  const streamed = listedStreamUrl !== undefined && streamUrl;
   const problem = newerVersion ? t('followNewerVersion') : lost ? t('liveLost') : null;
   // No event yet, and no way to know whether one is on its way.
   if (state.phase === 'config')
     return (
-      <FollowMessage onBack={onBack} action={watch}>
+      <FollowMessage onBack={onBack} action={streamed && <WatchLink url={streamUrl} words />}>
         {problem ?? t('followWaiting')}
       </FollowMessage>
     );
 
+  const summary = gameSummary(state);
+  const atMs = state.clockAnchorMs ?? 0;
+  const progress = gameProgress(summary, atMs);
+  const over = progress === 'finished' || progress === 'left';
+  const watch = streamed && <WatchLink url={streamUrl} words />;
   return (
     <StateCtx.Provider value={state}>
       <DispatchCtx.Provider value={noopDispatch}>
-        <ReportScreen
-          mode="followed"
-          onBack={onBack}
-          notice={
-            <>
-              <div className="flex justify-center">
-                <GameProgressTag summary={gameSummary(state)} atMs={state.clockAnchorMs ?? 0} />
-              </div>
-              {watch}
-              {problem && (
-                <p role="status" className={`${bodyText} text-center`}>
-                  {problem}
-                </p>
-              )}
-            </>
-          }
-        />
+        {over ? (
+          <ReportScreen
+            mode="followed"
+            onBack={onBack}
+            notice={
+              <>
+                <div className="relative flex min-h-6 items-center justify-center">
+                  <GameProgressTag summary={summary} atMs={atMs} />
+                  {watch && <div className="absolute -top-2.5 right-0">{watch}</div>}
+                </div>
+                {problem && (
+                  <p role="status" className={`${bodyText} text-center`}>
+                    {problem}
+                  </p>
+                )}
+              </>
+            }
+          />
+        ) : (
+          <LiveGameScreen onBack={onBack} watch={watch} problem={problem} />
+        )}
       </DispatchCtx.Provider>
     </StateCtx.Provider>
   );
@@ -115,14 +133,16 @@ export function FollowMessage({
 }) {
   const { t } = useT();
   return (
-    <div className={screenClass}>
+    <div className={`${pageClass} pb-10`}>
       <PageHeader title={t('reportPageTitle')} backLabel={t('btnBack')} onBack={onBack} />
-      <SectionCard>
-        <p role="status" className={bodyText}>
-          {children}
-        </p>
-        {action}
-      </SectionCard>
+      <div className={narrowBody}>
+        <SectionCard>
+          <p role="status" className={bodyText}>
+            {children}
+          </p>
+          {action}
+        </SectionCard>
+      </div>
     </div>
   );
 }

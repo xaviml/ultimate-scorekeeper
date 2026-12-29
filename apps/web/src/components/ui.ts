@@ -25,16 +25,54 @@ export const errorText = 'text-xs leading-snug text-signal';
 /** What a page says in a sentence: loading, nothing yet, why something failed. */
 export const bodyText = 'text-sm text-chalk/70';
 
-/** A page's body, under its PageHeader. */
-export const screenClass = 'min-h-dvh bg-pitch text-chalk p-4 pb-10 max-w-2xl mx-auto space-y-4';
+/**
+ * A page, which has to look right on a phone and on a computer. Its PageHeader goes straight
+ * in it, across the whole window, and the rest in one of the bodies below. `pb-10` goes with
+ * it unless it ends in a bar.
+ */
+export const pageClass = 'min-h-dvh bg-pitch text-chalk px-4 pt-4';
 
-/** A long dialog's buttons, pinned to its foot. */
+/** A page with a `bottomBar`, which stays at the foot of the window on a short page too. */
+export const barPageClass = `${pageClass} flex flex-col`;
+
+/**
+ * A page's body: one column on a phone, and room for several from `lg:` up, which whatever is
+ * in it has to use (`pageColumns`, `ListGrid`).
+ */
+export const pageBody = 'mx-auto w-full max-w-2xl space-y-4 lg:max-w-6xl';
+
+/** The body of a page with a single small thing in it: a message, a form of one field. */
+export const narrowBody = 'mx-auto w-full max-w-2xl space-y-4';
+
+/**
+ * In a `pageBody`, the page's list with the small cards beside it on a computer. They are
+ * written in the order a phone shows them: one `mainColumn`, and up to four `sideColumn`s
+ * before or after it. The last row takes what the list has over, so the small ones stay
+ * together at the top.
+ */
+export const pageColumns =
+  'space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0';
+export const mainColumn = 'lg:col-start-1 lg:row-span-4 lg:row-start-1';
+export const sideColumn = 'lg:col-start-2';
+
+/** The bar with a long page's main action. What is in it lines up with the page's body. */
+export const bottomBar =
+  'sticky bottom-0 z-20 -mx-4 mt-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
+export const bottomBarLook = 'border-t border-line bg-pitch/95 backdrop-blur';
+
+/** An item of a ListGrid. */
+export const listGridItem = 'border-t border-line';
+
+/** A long dialog's buttons, pinned to its foot, over the switches that scroll under it. */
 export const dialogFooter =
-  'sticky -bottom-5 -mx-5 !-mb-5 space-y-2 border-t border-line bg-panel px-5 py-3';
+  'sticky z-20 -bottom-5 -mx-5 !-mb-5 space-y-2 border-t border-line bg-panel px-5 py-3';
 
-/** The small button in the corner of a SectionCard's heading. */
+/**
+ * The small button in the corner of a SectionCard's heading. It takes taps from 6 px around
+ * it too, which makes 44 px of it.
+ */
 export const cardAction =
-  'flex items-center gap-1 h-8 rounded-md px-2.5 text-xs border border-line bg-pitch text-accent font-board font-semibold active:scale-[0.99]';
+  'relative after:absolute after:-inset-1.5 flex items-center gap-1 h-8 rounded-md px-2.5 text-xs border border-line bg-pitch text-accent font-board font-semibold active:scale-[0.99]';
 
 export const sectionTitle =
   'font-board text-accent text-sm font-semibold uppercase tracking-widest';

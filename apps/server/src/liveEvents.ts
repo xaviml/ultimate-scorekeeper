@@ -1,15 +1,17 @@
 import type { GameListing } from '@scorekeeper/contracts';
-import type { GameEvent } from '@scorekeeper/core';
+import type { GameEvent, TeamNames } from '@scorekeeper/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { games } from './db/schema';
 import { EVENTS_CHANNEL, readEvents, type GameRef } from './gameEvents';
+import { isTeamA, isTeamB, nameColumns, teamA, teamB, teamNames } from './teamNames';
 import { forOrganizers, forPublic, gameList, type ListedGame } from './gameList';
 
 /**
  * Sends what happens to whoever is watching, as Server-Sent Events. There are two things
  * to watch: a game, whose events are sent, the stored ones first and then each new one,
- * along with its streaming link; and a tournament's list of games, sent whole and then each game that changes.
+ * along with its streaming link and its teams' names; and a tournament's list of games,
+ * sent whole and then each game that changes.
  *
  * Any instance can serve any viewer, because what is new arrives through Postgres
  * (`LISTEN`, notified by `announce`) and is read from the tables. A notification only
@@ -88,24 +90,36 @@ interface Feed {
   pull(): void;
 }
 
+/** The names of a game that has no other than those in its events. */
+const NO_NAMES = JSON.stringify({ A: null, B: null } satisfies TeamNames);
+
 /**
  * A game: its events from the order `from` on, and `stream`, its streaming link, which is
- * first sent to every viewer and again when it changes. That one has no id, so it does not
- * move the order a viewer asks from when it connects again.
+ * first sent to every viewer and again when it changes. So is `names`, what its teams are
+ * called now, unless a viewer who has been told nothing yet can take both from the events.
+ * Neither has an id, so they do not move the order a viewer asks from when it connects again.
  */
 function gameSource(db: Database, ref: GameRef): Source {
   const frames: Uint8Array[] = [];
   /** Undefined until it has been read once. */
   let link: { url: string | null; frame: Uint8Array } | undefined;
+  /** As it is sent. */
+  let names = NO_NAMES;
   let version = 0;
   return {
     version: () => version,
     cursor(from) {
       let seen = from - 1;
       let sent: typeof link;
+      // One that connects again may have been told names that are gone since.
+      let named = from > 1 ? null : NO_NAMES;
       return () => {
         const messages = frames.slice(seen);
         seen += messages.length;
+        if (names !== named) {
+          named = names;
+          messages.push(frame('names', names));
+        }
         if (link !== sent) messages.push((sent = link)!.frame);
         return messages;
       };
@@ -114,15 +128,20 @@ function gameSource(db: Database, ref: GameRef): Source {
       const events = await readEvents(db, ref, frames.length + 1);
       // After the events, so that a game deleted meanwhile is told as gone.
       const [game] = await db
-        .select({ streamUrl: games.streamUrl })
+        .select({ streamUrl: games.streamUrl, ...nameColumns })
         .from(games)
+        .leftJoin(teamA, isTeamA)
+        .leftJoin(teamB, isTeamB)
         .where(and(eq(games.tournamentId, ref.tournamentId), eq(games.id, ref.gameId)));
       if (!game) return false;
       for (const event of events) frames.push(eventFrame(event));
       const changed = !link || game.streamUrl !== link.url;
       if (changed)
         link = { url: game.streamUrl, frame: frame('stream', JSON.stringify(game.streamUrl)) };
-      if (changed || events.length > 0) version++;
+      const called = JSON.stringify(teamNames(game));
+      const renamed = called !== names;
+      names = called;
+      if (changed || renamed || events.length > 0) version++;
       return true;
     },
   };

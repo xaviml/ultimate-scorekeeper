@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GameEvent } from '@scorekeeper/core';
+import type { GameEvent, TeamNames } from '@scorekeeper/core';
 import { openLiveStream } from '../state/liveStream';
 import type { Answer } from '../state/tournamentsApi';
 import { useFollowedGame, type FollowedGame } from './useFollowedGame';
@@ -31,10 +31,13 @@ export interface LiveGame extends FollowedGame {
   lost: boolean;
   /** Its streaming link as the game's stream says it, undefined while it has not. */
   streamUrl: string | null | undefined;
+  /** What its teams are called now, undefined while the stream has not said. */
+  names: TeamNames | undefined;
 }
 
 interface Received {
   streamUrl?: string | null;
+  names?: TeamNames;
   url: string;
   events: readonly GameEvent[];
   clockOffsetMs: number;
@@ -76,13 +79,14 @@ export function useLiveGame(
     let end: FollowingEnd | null = null;
     let lost = false;
     let streamUrl: string | null | undefined;
+    let names: TeamNames | undefined;
     let flush: ReturnType<typeof setTimeout> | undefined;
 
     const publish = () => {
       flush ??= setTimeout(() => {
         flush = undefined;
         const clockOffsetMs = Math.max(serverOffset, aheadMs);
-        setReceived({ url, events: [...events], clockOffsetMs, end, lost, streamUrl });
+        setReceived({ url, events: [...events], clockOffsetMs, end, lost, streamUrl, names });
       }, BATCH_MS);
     };
 
@@ -120,6 +124,10 @@ export function useLiveGame(
           streamUrl = JSON.parse(data) as string | null;
           publish();
         },
+        names: (data) => {
+          names = JSON.parse(data) as TeamNames;
+          publish();
+        },
         gone: () => {
           close();
           end = 'deleted';
@@ -147,7 +155,7 @@ export function useLiveGame(
     };
   }, [url, stored]);
 
-  const { events, clockOffsetMs, end, lost, streamUrl } =
+  const { events, clockOffsetMs, end, lost, streamUrl, names } =
     received.url === url ? received : nothing(url);
-  return { ...useFollowedGame(gameId, events, clockOffsetMs), end, lost, streamUrl };
+  return { ...useFollowedGame(gameId, events, clockOffsetMs), end, lost, streamUrl, names };
 }

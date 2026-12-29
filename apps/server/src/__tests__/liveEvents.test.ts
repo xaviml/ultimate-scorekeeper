@@ -358,6 +358,80 @@ describe('a followed game’s streaming link', () => {
   });
 });
 
+describe('a team that is renamed', () => {
+  let teamId: string;
+  let path: string;
+
+  beforeEach(async () => {
+    const [team] = await db
+      .insert(schema.teams)
+      .values({ tournamentId, divisionId, name: 'CROWS', color: '#123456' })
+      .returning();
+    teamId = team!.id;
+    path = `/divisions/${divisionId}/teams/${teamId}`;
+    await db.update(schema.games).set({ teamAId: teamId }).where(eq(schema.games.id, game.gameId));
+  });
+
+  const rename = async (at: Instance, name: string) => {
+    const response = await at.app.request(`/api/tournaments/${tournamentId}${path}`, {
+      method: 'PUT',
+      headers: { 'X-Test-Organizer': ADA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, color: '#abcdef', players: [] }),
+    });
+    expect(response.status).toBe(200);
+  };
+  const names = (text: string) =>
+    [...text.matchAll(/^event: names\ndata: (.*)\n\n/gm)].map(
+      ([, data]) => JSON.parse(data!) as unknown,
+    );
+  /** The teams of the game each time the list tells it, among those of other tests. */
+  const listed = (text: string) =>
+    [...text.matchAll(/^event: games?\ndata: (.*)\n\n/gm)]
+      .flatMap(([, data]) => JSON.parse(data!) as OrganizerGame | OrganizerGame[])
+      .filter(({ id }) => id === game.gameId)
+      .map(({ summary }) => summary!.teams);
+
+  it('is told to whoever has a game of it open, until it is removed', async () => {
+    const at = instance();
+    await append(0, 3);
+    const viewer = await watch(at);
+    await viewer.untilText('event: names');
+    await rename(at, 'WOLVES');
+    await viewer.untilText('WOLVES');
+    await remove(at, path);
+    await viewer.untilText('{"A":null,"B":null}');
+    expect(names(viewer.text())).toEqual([
+      { A: 'CROWS', B: null },
+      { A: 'WOLVES', B: null },
+      { A: null, B: null },
+    ]);
+
+    // Someone who was away meanwhile still has the last name they were told.
+    const back = await watch(at, '?from=4');
+    await back.untilText('event: names');
+    expect(names(back.text())).toEqual([{ A: null, B: null }]);
+    await Promise.all([viewer.leave(), back.leave()]);
+  });
+
+  it('changes in the list too, a finished game included, but not its colour in it', async () => {
+    const at = instance();
+    await append(0, events.length);
+    const list = await open(at, `/api/tournaments/${tournamentId}/games/live`);
+    await list.untilText('event: games');
+    await rename(at, 'WOLVES');
+    await list.untilText('WOLVES');
+    await remove(at, path);
+    const { A, B } = defaultConfig.teams;
+    await list.untilText(new RegExp(`WOLVES[^]*"name":"${A.name}"`));
+    expect(listed(list.text())).toEqual([
+      { A: { ...A, name: 'CROWS' }, B },
+      { A: { ...A, name: 'WOLVES' }, B },
+      { A, B },
+    ]);
+    await list.leave();
+  });
+});
+
 describe('a game that is deleted', () => {
   it('ends the streams of whoever follows it, on any instance, and says why', async () => {
     const at = instance();

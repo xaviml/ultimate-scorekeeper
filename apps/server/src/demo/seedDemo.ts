@@ -219,13 +219,15 @@ export async function seedDemo(db: Database, now = Date.now()): Promise<string> 
       const d = game.division;
       const division = DIVISIONS[d]!;
       const { streamUrl } = gameDetailsSchema.parse({ streamUrl: game.streamUrl ?? null });
+      const [a, b] = game.teams;
       await tx.insert(games).values({
         id: gameId,
         tournamentId: TOURNAMENT_ID,
         divisionId: id(2, d),
+        teamAId: id(3, d * 10 + a),
+        teamBId: id(3, d * 10 + b),
         streamUrl,
       });
-      const [a, b] = game.teams;
       const events = demoEvents(
         {
           gameId,

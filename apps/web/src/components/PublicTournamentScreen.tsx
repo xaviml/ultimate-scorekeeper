@@ -23,10 +23,11 @@ import {
 import { FollowedGameScreen, FollowMessage } from './FollowedGameScreen';
 import { GameListRow } from './GameListRow';
 import { HistoryIcon, PlayIcon } from './icons';
+import { ListGrid } from './ListGrid';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { Refusal } from './tournamentParts';
-import { bodyText, fieldLabel, inputClass, screenClass } from './ui';
+import { bodyText, fieldLabel, inputClass, listGridItem, pageBody, pageClass } from './ui';
 
 /** Nobody signs in here, so there is no session to run out. */
 const noSession = () => {};
@@ -75,6 +76,9 @@ export default function PublicTournamentScreen({
     [slug, openGame, last],
   );
 
+  const teams = listed?.summary?.teams;
+  const listedNames = useMemo(() => teams && { A: teams.A.name, B: teams.B.name }, [teams]);
+
   // A connection coming back is a retry nobody had to ask for.
   const unreachable = answer?.ok === false && answer.status !== 404;
   useEffect(() => {
@@ -102,6 +106,7 @@ export default function PublicTournamentScreen({
         url={publicGameEventsPath(slug, openGame)}
         stored={stored}
         listedStreamUrl={listed?.streamUrl ?? null}
+        listedNames={listedNames}
         lost={followed === null && lost}
         onBack={onBack}
       />
@@ -111,40 +116,42 @@ export default function PublicTournamentScreen({
   return (
     <>
       {covered && game()}
-      <div hidden={covered} className={screenClass}>
+      <div hidden={covered} className={`${pageClass} pb-10`}>
         <PageHeader title={tournament?.name ?? t('tournamentTitle')} />
-        {tournament ? (
-          <>
-            <SectionCard>
-              <p className="break-words font-board text-lg leading-tight">{tournament.name}</p>
-              <p className={`${bodyText} break-words`}>
-                {[formatDays(tournament.startsOn, tournament.endsOn), tournament.venue]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </SectionCard>
-            {lost && (
-              <p role="status" className={bodyText}>
-                {t('liveLost')}
-              </p>
-            )}
-            {games && games.length > 0 ? (
-              <Games slug={slug} games={games} clockOffsetMs={clockOffsetMs} active={!covered} />
-            ) : (
-              <SectionCard>
-                <p className={bodyText}>{t(games ? 'gamesEmpty' : 'gamesLoading')}</p>
+        <div className={pageBody}>
+          {tournament ? (
+            <>
+              <SectionCard className="lg:flex lg:items-baseline lg:justify-between lg:gap-6 lg:space-y-0">
+                <p className="break-words font-board text-lg leading-tight">{tournament.name}</p>
+                <p className={`${bodyText} break-words`}>
+                  {[formatDays(tournament.startsOn, tournament.endsOn), tournament.venue]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
               </SectionCard>
-            )}
-          </>
-        ) : (
-          <SectionCard>
-            {answer && !answer.ok ? (
-              <Refusal status={answer.status} onRetry={retry} notFound={t('publicNotFound')} />
-            ) : (
-              <p className={bodyText}>{t('tournamentLoading')}</p>
-            )}
-          </SectionCard>
-        )}
+              {lost && (
+                <p role="status" className={bodyText}>
+                  {t('liveLost')}
+                </p>
+              )}
+              {games && games.length > 0 ? (
+                <Games slug={slug} games={games} clockOffsetMs={clockOffsetMs} active={!covered} />
+              ) : (
+                <SectionCard>
+                  <p className={bodyText}>{t(games ? 'gamesEmpty' : 'gamesLoading')}</p>
+                </SectionCard>
+              )}
+            </>
+          ) : (
+            <SectionCard>
+              {answer && !answer.ok ? (
+                <Refusal status={answer.status} onRetry={retry} notFound={t('publicNotFound')} />
+              ) : (
+                <p className={bodyText}>{t('tournamentLoading')}</p>
+              )}
+            </SectionCard>
+          )}
+        </div>
       </div>
     </>
   );
@@ -185,9 +192,9 @@ function Games({
 
   const card = (key: string, title: string, icon: ReactNode, own: readonly GameListing[]) => (
     <SectionCard key={key} data-games={key} title={title} icon={icon} className="!space-y-0">
-      <ul className="mt-1">
+      <ListGrid>
         {own.map((game) => (
-          <li key={game.id} className="flex border-t border-line first:border-t-0">
+          <li key={game.id} className={`flex ${listGridItem}`}>
             <GameListRow
               game={game}
               atMs={atMs}
@@ -196,7 +203,7 @@ function Games({
             />
           </li>
         ))}
-      </ul>
+      </ListGrid>
     </SectionCard>
   );
 
@@ -231,7 +238,7 @@ function Games({
 
 /**
  * Which day, division and team to see. A choice of one is not offered. The day has a line of
- * its own, to be read as the list heads it: three in a row leave a phone no room for names.
+ * its own on a phone, to be read as the list heads it: three in a row leave no room for names.
  */
 function Filters({
   days,
@@ -269,7 +276,7 @@ function Filters({
   return (
     <div className="flex flex-wrap gap-3">
       {days.length > 1 && (
-        <label className="w-full">
+        <label className="w-full lg:w-auto lg:min-w-0 lg:flex-1">
           <span className={fieldLabel}>{t('filterDay')}</span>
           <select
             className={inputClass}

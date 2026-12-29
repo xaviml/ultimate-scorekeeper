@@ -110,6 +110,20 @@ describe('the demo data of the previews', () => {
       expect(games.filter((game) => game.summary!.startedAtMs === null)).toHaveLength(1);
       expect(games.filter((game) => game.streamUrl !== null)).toHaveLength(3);
 
+      // Each one is linked to its teams, by the names in its events.
+      const names = new Map(
+        (await db.select().from(schema.teams)).map((team) => [team.id, team.name] as const),
+      );
+      for (const { id, teamAId, teamBId } of await db.select().from(schema.games)) {
+        const events = await db.query.gameEvents.findMany({
+          where: (event, { eq }) => eq(event.gameId, id),
+          orderBy: (event, { asc }) => asc(event.order),
+        });
+        const start = events.map(({ action }) => action).find((a) => a.type === 'START_GAME');
+        const { A, B } = start!.config.teams;
+        expect([names.get(teamAId!), names.get(teamBId!)]).toEqual([A.name, B.name]);
+      }
+
       // Every finished game can be opened and adds up to what the list says.
       for (const game of games.filter((g) => g.lastEvent !== null)) {
         const response = await get(`/games/${game.id}/events/${game.lastEvent}`);

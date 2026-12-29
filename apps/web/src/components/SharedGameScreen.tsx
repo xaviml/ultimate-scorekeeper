@@ -8,7 +8,7 @@ import { PageHeader } from './PageHeader';
 import { ReportErrorBoundary } from './ReportErrorBoundary';
 import ReportScreen from './ReportScreen';
 import { SectionCard } from './SectionCard';
-import { primaryButton, secondaryButtonOnPitch } from './ui';
+import { narrowBody, pageClass, primaryButton, secondaryButtonOnPitch } from './ui';
 
 /**
  * A game opened from a shared link (/s/<linkId>), fetched from the share server.
@@ -89,9 +89,9 @@ export default function SharedGameScreen({ linkId }: { linkId: string }) {
 
 function SharedPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-pitch text-chalk p-4 max-w-2xl mx-auto space-y-4">
+    <div className={`${pageClass} pb-10`}>
       <PageHeader title={title} />
-      {children}
+      <div className={narrowBody}>{children}</div>
     </div>
   );
 }

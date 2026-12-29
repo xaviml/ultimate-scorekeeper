@@ -4,7 +4,7 @@ import { useT } from '../i18n/useT';
 import { fetchScorekeeperEntry } from '../state/tournamentsApi';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
-import { bodyText, screenClass, secondaryButton } from './ui';
+import { bodyText, narrowBody, pageClass, secondaryButton } from './ui';
 
 /** Nobody signs in here, so there is no session to run out. */
 const noSession = () => {};
@@ -56,9 +56,11 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
   };
 
   return (
-    <div className={screenClass}>
+    <div className={`${pageClass} pb-10`}>
       <PageHeader title={t('joinTitle')} />
-      <SectionCard>{content()}</SectionCard>
+      <div className={narrowBody}>
+        <SectionCard>{content()}</SectionCard>
+      </div>
     </div>
   );
 }

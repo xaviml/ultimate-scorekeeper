@@ -16,7 +16,7 @@ import { ChevronRightIcon, PlusIcon, TrophyIcon } from './icons';
 import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
 import { Refusal, TournamentStatusTag } from './tournamentParts';
-import { bodyText, cardAction, errorText, primaryButton } from './ui';
+import { bodyText, cardAction, errorText, mainColumn, primaryButton, sideColumn } from './ui';
 
 /** The list and what waits to join it, as one answer: a single thing to load and to retry. */
 async function fetchList(): Promise<
@@ -28,7 +28,10 @@ async function fetchList(): Promise<
   return { ok: true, data: { tournaments: tournaments.data, invitations: invitations.data } };
 }
 
-/** The organizer's tournaments, the invitations to others', and the button that creates one. */
+/**
+ * The organizer's tournaments, the invitations to others', and the button that creates one:
+ * cards of a page's `pageColumns`.
+ */
 export function TournamentList({
   active,
   onExpired,
@@ -47,6 +50,7 @@ export function TournamentList({
         <Invitations invitations={answer.data.invitations} onExpired={onExpired} onGone={retry} />
       )}
       <SectionCard
+        className={mainColumn}
         title={t('tournamentsTitle')}
         icon={<TrophyIcon size="w-4 h-4" />}
         action={
@@ -136,7 +140,11 @@ function Invitations({
   };
 
   return (
-    <SectionCard title={t('invitationsTitle')} icon={<TrophyIcon size="w-4 h-4" />}>
+    <SectionCard
+      className={sideColumn}
+      title={t('invitationsTitle')}
+      icon={<TrophyIcon size="w-4 h-4" />}
+    >
       <ul>
         {invitations.map(({ id, tournament }) => (
           <li

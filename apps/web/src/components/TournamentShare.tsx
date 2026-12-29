@@ -8,12 +8,26 @@ import { routePath, type Route } from '../state/route';
 import { refusalKey } from '../state/tournaments';
 import { fetchLinks, fetchTournament, newLink, revokeLink } from '../state/tournamentsApi';
 import { CopyIcon, LinkIcon, PlayersIcon, QrIcon } from './icons';
+import { ListGrid } from './ListGrid';
 import { Modal } from './Modal';
 import { PageHeader } from './PageHeader';
 import { QrCode } from './QrCode';
 import { SectionCard } from './SectionCard';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
-import { bodyText, errorText, hintText, primaryButton, screenClass, secondaryButton } from './ui';
+import {
+  bodyText,
+  errorText,
+  hintText,
+  listGridItem,
+  mainColumn,
+  narrowBody,
+  pageBody,
+  pageClass,
+  pageColumns,
+  primaryButton,
+  secondaryButton,
+  sideColumn,
+} from './ui';
 
 /** The address of one of the app's pages, to be given to someone else. */
 const addressOf = (route: Route) => new URL(routePath(route), location.origin).href;
@@ -67,86 +81,98 @@ export function TournamentShare({
   };
 
   return (
-    <div className={screenClass}>
+    <div className={`${pageClass} pb-10`}>
       <PageHeader
         title={t('shareTitle')}
         backLabel={t('btnBack')}
         onBack={() => back({ name: 'tournament', id: tournamentId })}
       />
       {tournament.answer?.ok && links.answer?.ok ? (
-        <>
-          <SectionCard title={t('sharePublic')} icon={<LinkIcon size="w-4 h-4" />}>
-            <p className={bodyText}>{t('sharePublicHint')}</p>
-            <SharedLink
-              name={t('sharePublic')}
-              url={addressOf({ name: 'publicTournament', slug: tournament.answer.data.slug })}
-            />
-          </SectionCard>
-          <SectionCard title={t('shareScorekeepers')} icon={<PlayersIcon size="w-4 h-4" />}>
-            {links.answer.data.length === 0 ? (
-              <p className={bodyText}>{t('shareNoDivisions')}</p>
-            ) : (
-              <p className={bodyText}>{t('shareScorekeepersHint')}</p>
-            )}
-            {refused !== null && (
-              <p role="alert" className={errorText}>
-                {t(refusalKey(refused))}
-              </p>
-            )}
-            <ul>
-              {links.answer.data.map(({ division, link }) => (
-                <li
-                  key={division.id}
-                  data-division-link={division.name}
-                  className="space-y-2 border-t border-line py-3 last:pb-0"
-                >
-                  <h3 className="break-words font-board font-semibold">{division.name}</h3>
-                  {link === null ? (
-                    <button
-                      type="button"
-                      className={`${primaryButton} w-full`}
-                      disabled={busy}
-                      onClick={() => void create(division.id)}
-                    >
-                      {t('shareCreate')}
-                    </button>
-                  ) : (
-                    <>
-                      {link.token === null ? (
-                        <p className={hintText}>{t('shareHidden')}</p>
-                      ) : (
-                        <SharedLink
-                          name={division.name}
-                          url={addressOf({ name: 'scorekeeper', token: link.token })}
-                        />
-                      )}
-                      <div className="flex justify-between gap-3">
-                        {(['renew', 'revoke'] as const).map((kind) => (
-                          <button
-                            key={kind}
-                            type="button"
-                            className="min-h-11 font-board text-sm text-chalk/70 underline underline-offset-4"
-                            onClick={() => setChange({ kind, division })}
-                          >
-                            {t(kind === 'renew' ? 'shareRenew' : 'shareRevoke')}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </SectionCard>
-        </>
+        <div className={pageBody}>
+          <div className={pageColumns}>
+            <SectionCard
+              className={sideColumn}
+              title={t('sharePublic')}
+              icon={<LinkIcon size="w-4 h-4" />}
+            >
+              <p className={bodyText}>{t('sharePublicHint')}</p>
+              <SharedLink
+                name={t('sharePublic')}
+                url={addressOf({ name: 'publicTournament', slug: tournament.answer.data.slug })}
+              />
+            </SectionCard>
+            <SectionCard
+              className={mainColumn}
+              title={t('shareScorekeepers')}
+              icon={<PlayersIcon size="w-4 h-4" />}
+            >
+              {links.answer.data.length === 0 ? (
+                <p className={bodyText}>{t('shareNoDivisions')}</p>
+              ) : (
+                <p className={bodyText}>{t('shareScorekeepersHint')}</p>
+              )}
+              {refused !== null && (
+                <p role="alert" className={errorText}>
+                  {t(refusalKey(refused))}
+                </p>
+              )}
+              <ListGrid beside>
+                {links.answer.data.map(({ division, link }) => (
+                  <li
+                    key={division.id}
+                    data-division-link={division.name}
+                    className={`space-y-2 py-3 ${listGridItem}`}
+                  >
+                    <h3 className="break-words font-board font-semibold">{division.name}</h3>
+                    {link === null ? (
+                      <button
+                        type="button"
+                        className={`${primaryButton} w-full`}
+                        disabled={busy}
+                        onClick={() => void create(division.id)}
+                      >
+                        {t('shareCreate')}
+                      </button>
+                    ) : (
+                      <>
+                        {link.token === null ? (
+                          <p className={hintText}>{t('shareHidden')}</p>
+                        ) : (
+                          <SharedLink
+                            name={division.name}
+                            url={addressOf({ name: 'scorekeeper', token: link.token })}
+                          />
+                        )}
+                        <div className="flex justify-between gap-3">
+                          {(['renew', 'revoke'] as const).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              className="min-h-11 font-board text-sm text-chalk/70 underline underline-offset-4"
+                              onClick={() => setChange({ kind, division })}
+                            >
+                              {t(kind === 'renew' ? 'shareRenew' : 'shareRevoke')}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ListGrid>
+            </SectionCard>
+          </div>
+        </div>
       ) : (
-        <SectionCard>
-          {failed && !failed.ok ? (
-            <Refusal status={failed.status} onRetry={retry} />
-          ) : (
-            <p className={bodyText}>{t('shareLoading')}</p>
-          )}
-        </SectionCard>
+        <div className={narrowBody}>
+          <SectionCard>
+            {failed && !failed.ok ? (
+              <Refusal status={failed.status} onRetry={retry} />
+            ) : (
+              <p className={bodyText}>{t('shareLoading')}</p>
+            )}
+          </SectionCard>
+        </div>
       )}
 
       {change && (

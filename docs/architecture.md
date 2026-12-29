@@ -125,7 +125,7 @@ Anyone following a game keeps two copies of it, because an event always arrives 
 
 Repeated and out-of-order events are harmless. When one is missing, the follower is told from which order to ask again, and when a newer version of the app wrote one, that it has to update. In both cases the game confirmed so far stays on screen. Event times are on the scorekeeper's clock, so whoever receives the events also has to supply the difference with the follower's clock.
 
-The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer or the public opens a tournament's game with it, as the report the scorekeeper's phone would show. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
+The code is [`packages/core/src/followGame.ts`](../packages/core/src/followGame.ts) and, in the app, the `useFollowedGame` hook, fed from the server by `useLiveGame` (see [Live updates](#live-updates)). An organizer or the public opens a tournament's game with it: live while it goes on, with the latest point on top, and then as the report the scorekeeper's phone would show. `followGame.test.ts` follows 40 random games with delays, repeats and disorder, and `realGames.test.ts` the five real ones; all end up identical to the scorekeeper's.
 
 ## Live updates
 
@@ -141,6 +141,7 @@ data: {"v":1,"id":"…","order":1,…}
 ```
 
 - **The game's streaming link** comes in a `stream` message, the address or `null`, first to every viewer and again when it changes. It has no id, so it does not count as an event.
+- **What the game's teams are called now** comes in a `names` message, `{"A": …, "B": …}`, again when one is renamed. See "Team names are the tournament's" below.
 - **A deleted game** ends its streams with a `gone` message, so its followers say so instead of connecting again.
 - **Each message's id is the event's order.** A browser that connects again sends the last one as `Last-Event-ID` and gets what follows. `?from=<order>` asks the same for a new connection.
 - **Between instances**, whatever adds, changes or removes a game or its events notifies a Postgres channel with the tournament's id and the game's (`announce`), in the same transaction. Every instance with viewers listens on a connection of its own and reads the new events from the table. The notification carries no events, and a viewer is always sent them in order, so a late or lost notification delays them and never skips one.
@@ -158,12 +159,13 @@ data: {"v":1,"id":"…","order":1,…}
 - **A game's line is worked out from its events** (`gameSummary` in core), never stored: the teams and their colours, the score, and whether it is in progress, was left or has finished. While somebody watches, only the new events are read.
 - **The clock is sent as the instant it was at zero**, or as its seconds if it is stopped, so a game sends nothing just because time passes.
 - **One game cannot break the list.** Without events it is listed as not started. With an event that cannot be read, from a newer version for instance, it is listed as it was up to there, and says so.
+- **Team names are the tournament's, not the game's.** A game's events keep the names it started with, and never change. So a game points to its two teams (`games.team_a_id`, `team_b_id`), and whatever shows it puts their current names over the ones in the events (`src/teamNames.ts`, core's `withTeamNames`), finished games included. Only the names: a team's colour is a default, and each game keeps its own. Renaming or removing a team calls `announce` for its games. A removed one leaves null, and the game goes back to the name in its events. The cached answer of a finished game's events is not touched: its names come from the list.
 - **The streaming link is a column of the game too**, for anyone to see. An organizer sets it with `PUT …/games/:gameId` (`gameDetailsSchema`, http and https only), which calls `announce`, so the lists and whoever has the game open get it at once.
 - **The scorekeeper's name is for organizers only.** It is a column of the game, not an event, and is added to the list only by the organizers' routes. What the public page gets (`GameListing` in contracts) does not have it.
 
 ### The public page
 
-`/t/<slug>` shows a tournament to anyone with the link, and `/t/<slug>/games/<gameId>` one of its games. Its routes only read, never ask who is reading, and find the tournament by its slug ([`apps/server/src/publicPage.ts`](../apps/server/src/publicPage.ts)). An unknown slug and a game of another tournament are a 404.
+`/t/<slug>` shows a tournament to anyone with the link, and `/t/<slug>/games/<gameId>` one of its games, live or as a report. Its routes only read, never ask who is reading, and find the tournament by its slug ([`apps/server/src/publicPage.ts`](../apps/server/src/publicPage.ts)). An unknown slug and a game of another tournament are a 404.
 
 | Under `/api/public/tournaments/:slug` | What it answers                                                                  |
 | ------------------------------------- | -------------------------------------------------------------------------------- |
@@ -243,6 +245,16 @@ Each division has at most one link that works, `/join/<token>`, which its organi
 One server hosts many tournaments at once, so every table with tournament data carries `tournamentId`, and queries and permissions filter by it. The server checks both the session and that the organizer belongs to the tournament in one place (`apps/server/src/access.ts`), and a tournament of someone else answers like one that does not exist.
 
 The slug is made from the name when the tournament is created, and renaming it does not change it: the public link is permanent. A tournament's status (in preparation, in progress, finished) is not stored: it follows from its dates.
+
+### Games without a tournament
+
+Later on, a game that belongs to no tournament will be storable on the server too. It is not being built yet, and until then a local game stays on its phone. Whatever is added to store tournament games has to leave room for it:
+
+- **A game and its events stand on their own.** A game is identified by its id and its events mean the same with or without a tournament. Nothing about one goes into the event format, or into the phone's outbox.
+- **The tournament is around the storage, not inside it.** It decides who may write, who may read and which lists show the game. Adding, numbering and reading events must not come to depend on more of it than they do today.
+- **Today the schema requires one**: `games` requires a tournament and a division, and `game_events` a tournament. Making them optional is a migration for that later step, which also has to say who owns such a game and how long it is kept.
+
+Moving the share server into ours is a separate step too (see [Web app addresses](#web-app-addresses)).
 
 ## Scaling
 

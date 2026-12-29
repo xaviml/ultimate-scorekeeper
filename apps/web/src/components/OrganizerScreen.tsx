@@ -16,8 +16,12 @@ import {
   fieldLabel,
   inputClass,
   primaryButton,
-  screenClass,
+  narrowBody,
+  pageBody,
+  pageClass,
+  pageColumns,
   secondaryButton,
+  sideColumn,
 } from './ui';
 
 /**
@@ -84,12 +88,16 @@ export default function OrganizerScreen({
             )}
           </Fragment>
         )}
-        <div hidden={openId !== null} className={screenClass}>
+        <div hidden={openId !== null} className={`${pageClass} pb-10`}>
           <PageHeader title={t('organizeTitle')} backLabel={t('guideBackShort')} onBack={onBack} />
-          <TournamentList active={openId === null} onExpired={onExpired} />
-          <SectionCard>
-            <SignedIn email={email} onSignOut={() => setExpired(false)} />
-          </SectionCard>
+          <div className={pageBody}>
+            <div className={pageColumns}>
+              <TournamentList active={openId === null} onExpired={onExpired} />
+              <SectionCard className={sideColumn}>
+                <SignedIn email={email} onSignOut={() => setExpired(false)} />
+              </SectionCard>
+            </div>
+          </div>
         </div>
       </Fragment>
     );
@@ -119,9 +127,11 @@ export default function OrganizerScreen({
   };
 
   return (
-    <div className={screenClass}>
+    <div className={`${pageClass} pb-10`}>
       <PageHeader title={t('organizeTitle')} backLabel={t('guideBackShort')} onBack={onBack} />
-      <SectionCard>{content()}</SectionCard>
+      <div className={narrowBody}>
+        <SectionCard>{content()}</SectionCard>
+      </div>
     </div>
   );
 }
