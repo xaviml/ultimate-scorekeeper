@@ -12,3 +12,6 @@ vite.config.*.timestamp-*
 
 # Wrangler's local state for the share server (worker/).
 worker/.wrangler
+
+# TypeScript's incremental build state (`tsc -b`).
+*.tsbuildinfo
