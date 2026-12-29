@@ -2,6 +2,7 @@ import {
   eventBatchRequestSchema,
   gameRegistrationSchema,
   type DivisionLink,
+  statsConfig,
   type ScorekeeperEntry,
 } from '@scorekeeper/contracts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
@@ -10,10 +11,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { divisionOfTournament, UUID, type DivisionEnv, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { divisions, scorekeeperLinks, teams, tournaments } from './db/schema';
+import { divisions, scorekeeperLinks, tournaments } from './db/schema';
 import { jsonBody } from './jsonBody';
 import { addEventsFromLink, registerGame, type LinkDivision } from './linkGames';
 import { withinLimit } from './rateLimit';
+import { divisionTeams } from './teams';
 
 /**
  * How often an address may open links in a minute. A venue's wifi is one address for all
@@ -50,6 +52,7 @@ export async function findLink(db: Database, token: string) {
       tournament: tournaments.name,
       division: divisions.name,
       rules: divisions.rules,
+      stats: divisions.stats,
       revokedAt: scorekeeperLinks.revokedAt,
     })
     .from(scorekeeperLinks)
@@ -174,19 +177,19 @@ export function publicLinkRoutes(db: Database) {
     if (!(await allowed(db, c, 'links', LINK_REQUESTS_PER_MINUTE))) return c.body(null, 429);
     const link = await findLink(db, c.req.param('token'));
     if (!link) return c.body(null, 404);
-    const { tournament, division, divisionId, rules, revoked } = link;
-    const own = revoked
-      ? null
-      : await db
-          .select({ id: teams.id, name: teams.name, color: teams.color })
-          .from(teams)
-          .where(eq(teams.divisionId, divisionId))
-          .orderBy(asc(teams.name), asc(teams.id));
+    const { tournamentId, tournament, division, divisionId, rules, stats, revoked } = link;
+    const setup = async () => {
+      const own = await divisionTeams(db, tournamentId, divisionId);
+      // Whoever holds the link is told the players' names only if a game asks for them.
+      const named = statsConfig(stats).statsMode === 'players';
+      const teams = named ? own : own.map((team) => ({ ...team, players: [] }));
+      return { divisionId, rules, stats, teams };
+    };
     return c.json<ScorekeeperEntry>({
       tournament,
       division,
       revoked,
-      setup: own && { divisionId, rules, teams: own },
+      setup: revoked ? null : await setup(),
     });
   });
 

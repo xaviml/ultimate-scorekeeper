@@ -1387,6 +1387,13 @@ export const ca: typeof en = {
   divisionPerSide: '{n} per equip',
   divisionWaterOn: 'Amb pauses d’hidratació',
   divisionWaterOff: 'Sense pauses d’hidratació',
+  divisionStatsHint:
+    'El que registren tots els partits d’aquesta divisió. L’anotador no ho pot canviar. Els noms surten del roster de cada equip.',
+  divisionPassesHint:
+    'Afegeix un botó Pass al costat de Turn: un toc per passada completada i mantenir premut per treure l’última.',
+  divisionStatGoals: 'Gols i assistències',
+  divisionStatTurnoverPlayers: 'Qui la perd i qui defensa',
+  divisionScoreOnly: 'només el marcador',
   divisionFix: 'Revisa {section} per desar',
   divisionGone: 'Aquesta divisió s’ha eliminat.',
   invitationsTitle: 'Invitacions',

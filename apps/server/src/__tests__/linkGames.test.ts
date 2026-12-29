@@ -4,7 +4,9 @@ import {
   divisionLinkSchema,
   eventBatchAnswerSchema,
   scorekeeperEntrySchema,
+  statsConfig,
   type DivisionRules,
+  type DivisionStats,
 } from '@scorekeeper/contracts';
 import {
   defaultConfig,
@@ -60,6 +62,8 @@ const RULES: DivisionRules = {
   lineSize: 7,
 };
 
+const SCORE_ONLY = { goals: false, turnovers: false, turnoverPlayers: false, passes: false };
+
 let cup: string;
 let mixed: string;
 let token: string;
@@ -92,6 +96,7 @@ const newLink = async (divisionId: string) => {
 const config = (patch: Partial<GameConfig> = {}): GameConfig => ({
   ...defaultConfig,
   ...RULES,
+  ...statsConfig(SCORE_ONLY),
   teams: { A: { name: 'RAVENS', color: '#000000' }, B: { name: 'FOXES', color: '#ffffff' } },
   ...patch,
 });
@@ -156,10 +161,63 @@ describe('what a link sets a game up with', () => {
       divisionId: mixed,
       rules: RULES,
       teams: [
-        { id: foxes, name: 'FOXES', color: '#112233' },
-        { id: ravens, name: 'RAVENS', color: '#112233' },
+        { id: foxes, name: 'FOXES', color: '#112233', players: [] },
+        { id: ravens, name: 'RAVENS', color: '#112233', players: [] },
       ],
+      stats: SCORE_ONLY,
     });
+  });
+});
+
+const record = (stats: Partial<DivisionStats>) =>
+  db
+    .update(schema.divisions)
+    .set({ stats: { ...SCORE_ONLY, ...stats } })
+    .where(eq(schema.divisions.id, mixed));
+
+describe('the statistics of a division', () => {
+  const addPlayer = () =>
+    db.insert(schema.players).values({
+      tournamentId: cup,
+      teamId: ravens,
+      position: 0,
+      number: '7',
+      name: 'Alex',
+      gender: 'female',
+    });
+  const rosters = async () => {
+    const response = await server.request(`/api/public/links/${token}`);
+    const { setup } = scorekeeperEntrySchema.parse(await response.json());
+    return setup!.teams.map((team) => team.players.map((player) => player.name));
+  };
+  const asked = (stats: Partial<DivisionStats>) => statsConfig({ ...SCORE_ONLY, ...stats });
+  const verdict = async (patch: Partial<GameConfig>) =>
+    (await register(played(patch))).json() as Promise<unknown>;
+
+  it('come with the rosters only when they name players', async () => {
+    await addPlayer();
+    await record({ turnovers: true, passes: true });
+    expect(await rosters()).toEqual([[], []]);
+    await record({ goals: true });
+    expect(await rosters()).toEqual([[], ['Alex']]);
+    await record({ turnovers: true, turnoverPlayers: true });
+    expect(await rosters()).toEqual([[], ['Alex']]);
+  });
+
+  it('are the only ones a game can record', async () => {
+    const chosen = { goals: true, turnovers: true };
+    await record(chosen);
+    expect(await verdict(asked(chosen))).toEqual({ ok: true });
+    const lines = { ...defaultConfig.lines, enabled: true };
+    for (const patch of [
+      {},
+      asked({ goals: true }),
+      asked({ ...chosen, passes: true }),
+      asked({ ...chosen, turnoverPlayers: true }),
+      { ...asked(chosen), trackedTeam: 'A' as const },
+      { ...asked(chosen), lines },
+    ])
+      expect(await verdict(patch)).toEqual({ ok: false, reason: 'changed' });
   });
 });
 

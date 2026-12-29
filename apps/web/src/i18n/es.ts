@@ -1388,6 +1388,13 @@ export const es: typeof en = {
   divisionPerSide: '{n} por equipo',
   divisionWaterOn: 'Con pausas de hidratación',
   divisionWaterOff: 'Sin pausas de hidratación',
+  divisionStatsHint:
+    'Lo que registran todos los partidos de esta división. El anotador no puede cambiarlo. Los nombres salen del roster de cada equipo.',
+  divisionPassesHint:
+    'Añade un botón Pass junto a Turn: un toque por pase completado y mantener pulsado para quitar el último.',
+  divisionStatGoals: 'Goles y asistencias',
+  divisionStatTurnoverPlayers: 'Quién la pierde y quién defiende',
+  divisionScoreOnly: 'solo el marcador',
   divisionFix: 'Revisa {section} para guardar',
   divisionGone: 'Esta división se ha eliminado.',
   invitationsTitle: 'Invitaciones',

@@ -37,7 +37,7 @@ Getting started must be as simple as possible: open the link, enter a name, make
 | Game from a division | The two teams (existing ones only), each team's color for this game, the field, the start time, the coin toss (who pulls, gender ratio, side), and whether to drop the water break if the organizer enabled it |
 | Preconfigured game   | Only the start time, the coin toss and the colors                                                                                                                                                              |
 
-They never decide the division, the template or the rules. If the organizer did not enable the water break, the option does not appear.
+They never decide the division, the template, the rules or the statistics. If the organizer did not enable the water break, the option does not appear.
 
 ## Connection and game control
 
@@ -59,18 +59,19 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 
 ## Functional decisions
 
-| Topic                           | Decision                                                                                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Creating games                  | By default a game is created when the scorekeeper chooses two teams; the organizer sets no matchups |
-| Preconfigured games             | The organizer can create one with its own teams, field and settings, and share its link             |
-| Optional game details           | Type (pool, bracket, quarter-final, final…), not built yet, and streaming link (http or https)      |
-| Divisions                       | Several per tournament, each with its own configuration                                             |
-| Teams                           | Belong to a single division; created in the app, not imported from other tools                      |
-| Same teams in two games at once | Allowed without a warning; the organizer deletes the extra one                                      |
-| Changing a division's rules     | Only affects new games                                                                              |
-| Scorekeeper's name              | Only that of whoever starts the game, visible only to organizers                                    |
-| Organizers                      | Several per tournament with the same permissions, invited by email                                  |
-| Public link                     | Always available, also after the tournament ends                                                    |
+| Topic                           | Decision                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Creating games                  | By default a game is created when the scorekeeper chooses two teams; the organizer sets no matchups                       |
+| Preconfigured games             | The organizer can create one with its own teams, field and settings, and share its link                                   |
+| Optional game details           | Type (pool, bracket, quarter-final, final…), not built yet, and streaming link (http or https)                            |
+| Divisions                       | Several per tournament, each with its own configuration                                                                   |
+| Teams                           | Belong to a single division; created in the app, not imported from other tools                                            |
+| Same teams in two games at once | Allowed without a warning; the organizer deletes the extra one                                                            |
+| Statistics                      | The organizer's choice for each division: goals and assists, turnovers, who turned it over and passes. Not lines, for now |
+| Changing a division's rules     | Only affects new games                                                                                                    |
+| Scorekeeper's name              | Only that of whoever starts the game, visible only to organizers                                                          |
+| Organizers                      | Several per tournament with the same permissions, invited by email                                                        |
+| Public link                     | Always available, also after the tournament ends                                                                          |
 
 ## Screens
 
@@ -79,7 +80,7 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Screen            | For         | Content                                                                                                                                                                                                             |
 | ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | My tournaments    | Organizer   | List with status (in preparation, in progress, finished) and a create button                                                                                                                                        |
-| Tournament editor | Organizer   | Details, organizers, divisions with their rules (water break included), and teams with an optional roster, reusing the roster importer                                                                              |
+| Tournament editor | Organizer   | Details, organizers, divisions with their rules (water break included), and what its games record, and teams with an optional roster, reusing the roster importer                                                   |
 | Share             | Organizer   | One scorekeeper link per division and the public link, with copy and QR. Scorekeeper links can be revoked and regenerated                                                                                           |
 | Live panel        | Organizer   | Games by division, in progress and finished, with score, time and scorekeeper's name; open, edit or delete them; share the link of a game in progress; create preconfigured games; set game type and streaming link |
 | Tournament entry  | Scorekeeper | Tournament and division, name, team picker and the short setup                                                                                                                                                      |

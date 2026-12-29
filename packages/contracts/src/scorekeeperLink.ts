@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { divisionStatsSchema } from './division';
 import { divisionRulesSchema } from './gameRules';
+import { tournamentTeamSchema } from './team';
 import { SCOREKEEPER_NAME_MAX } from './tournamentLimits';
 
 /** A division and the link its scorekeepers get in with, as its organizers see them. */
@@ -25,8 +27,12 @@ export const scorekeeperEntrySchema = z.object({
     .object({
       divisionId: z.uuid(),
       rules: divisionRulesSchema,
-      /** By name. A team's colour is where its games start from. */
-      teams: z.array(z.object({ id: z.uuid(), name: z.string(), color: z.string() })),
+      stats: divisionStatsSchema,
+      /**
+       * By name. A team's colour is where its games start from. The rosters are empty
+       * unless the statistics name players.
+       */
+      teams: z.array(tournamentTeamSchema),
     })
     .nullable(),
 });
@@ -46,6 +52,6 @@ export type GameRegistration = z.input<typeof gameRegistrationSchema>;
 
 /**
  * What the server made of it. `changed` is a game that no longer matches the division: its
- * rules or its teams are not the ones the link said, so they have to be asked for again.
+ * rules, its statistics or its teams are not the ones the link said, so they have to be asked for again.
  */
 export type GameRegistrationAnswer = { ok: true } | { ok: false; reason: 'changed' };

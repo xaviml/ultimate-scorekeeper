@@ -1446,6 +1446,13 @@ export const en = {
   divisionPerSide: '{n} a side',
   divisionWaterOn: 'Water breaks on',
   divisionWaterOff: 'Water breaks off',
+  divisionStatsHint:
+    'What every game of this division records. Scorekeepers cannot change it. Player names come from the team rosters.',
+  divisionPassesHint:
+    'Adds a Pass button next to Turn: one tap per completed pass, hold to take the last one back.',
+  divisionStatGoals: 'Goals and assists',
+  divisionStatTurnoverPlayers: 'Who lost it and who got the D',
+  divisionScoreOnly: 'score only',
   divisionFix: 'Check {section} to save',
   divisionGone: 'This division has been removed.',
   invitationsTitle: 'Invitations',

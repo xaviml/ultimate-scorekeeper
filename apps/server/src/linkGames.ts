@@ -1,7 +1,9 @@
 import {
   divisionRulesSchema,
   parseGameEvent,
+  statsConfig,
   type DivisionRules,
+  type DivisionStats,
   type EventBatchAnswer,
   type GameRegistration,
   type GameRegistrationAnswer,
@@ -24,6 +26,14 @@ export interface LinkDivision {
   tournamentId: string;
   divisionId: string;
   rules: DivisionRules;
+  stats: DivisionStats;
+}
+
+/** Whether a game records what the division says, no more and no less. */
+function records(stats: DivisionStats, config: GameConfig): boolean {
+  const expected = statsConfig(stats);
+  const keys = Object.keys(expected) as (keyof typeof expected)[];
+  return !config.lines.enabled && keys.every((key) => config[key] === expected[key]);
 }
 
 /** Whether a game is set up by the division's rules. All it may change is dropping the water break. */
@@ -68,8 +78,10 @@ export async function registerGame(
         team.id === chosen[side].toLowerCase() &&
         team.name === teamNameCase(action.config.teams[side].name),
     );
-  if (!isCalled('A') || !isCalled('B') || !playsBy(link.rules, action.config))
+  const { config } = action;
+  if (!isCalled('A') || !isCalled('B') || !playsBy(link.rules, config))
     return { ok: false, reason: 'changed' };
+  if (!records(link.stats, config)) return { ok: false, reason: 'changed' };
 
   return db.transaction(async (tx) => {
     const { tournamentId, divisionId } = link;

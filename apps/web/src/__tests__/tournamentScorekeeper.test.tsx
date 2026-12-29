@@ -1,4 +1,9 @@
-import type { DivisionRules, GameRegistration, ScorekeeperEntry } from '@scorekeeper/contracts';
+import type {
+  DivisionRules,
+  DivisionStats,
+  GameRegistration,
+  ScorekeeperEntry,
+} from '@scorekeeper/contracts';
 import { replayGame, type GameEvent } from '@scorekeeper/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,13 +15,21 @@ const RULES: DivisionRules = {
   waterBreaks: { enabled: true, atScores: [4, 12], durationSeconds: 180 },
 };
 const TEAMS = [
-  { id: 'f', name: 'FOXES', color: '#00aa00' },
-  { id: 'r', name: 'RAVENS', color: '#111111' },
+  { id: 'f', name: 'FOXES', color: '#00aa00', players: [] },
+  { id: 'r', name: 'RAVENS', color: '#111111', players: [] },
 ];
+const SCORE_ONLY: DivisionStats = {
+  goals: false,
+  turnovers: false,
+  turnoverPlayers: false,
+  passes: false,
+};
 
 /** Our server, as far as a scorekeeper goes. */
 const server = {
   rules: RULES,
+  stats: SCORE_ONLY,
+  teams: TEAMS as NonNullable<ScorekeeperEntry['setup']>['teams'],
   revoked: false,
   /** A token that was revoked while another works. */
   dead: '',
@@ -42,7 +55,9 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       tournament: 'Spring Cup',
       division: 'Mixed',
       revoked: server.revoked,
-      setup: server.revoked ? null : { divisionId: 'd1', rules: server.rules, teams: TEAMS },
+      setup: server.revoked
+        ? null
+        : { divisionId: 'd1', rules: server.rules, stats: server.stats, teams: server.teams },
     };
     return json(entry);
   }
@@ -113,6 +128,8 @@ beforeEach(() => {
   localStorage.clear();
   Object.assign(server, {
     rules: RULES,
+    stats: SCORE_ONLY,
+    teams: TEAMS,
     revoked: false,
     dead: '',
     down: false,
@@ -211,6 +228,44 @@ describe('starting a game from a division’s link', () => {
     fireEvent.click(startButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('changed the division');
     expect(select('Team 1').value).toBe('r');
+  });
+});
+
+describe('the statistics the organizers chose', () => {
+  const turn = () => screen.queryByRole('button', { name: /^Turnover/ });
+
+  it('are not offered to the scorekeeper, and a score-only game has no button for them', async () => {
+    await openApp('/join/abc');
+    await fillIn();
+    expect(screen.queryByText('Record statistics')).not.toBeVisible();
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    expect(turn()).toBeNull();
+  });
+
+  it('are what the game records, with its teams’ rosters', async () => {
+    server.stats = { goals: true, turnovers: true, turnoverPlayers: false, passes: true };
+    server.teams = TEAMS.map((team) => ({
+      ...team,
+      players: [{ id: `${team.id}1`, number: '7', name: `${team.name} ALEX` }],
+    }));
+    await openApp('/join/abc');
+    await startGame();
+    expect(onServer().config).toMatchObject({
+      statsMode: 'players',
+      trackedTeam: null,
+      trackTurnovers: true,
+      trackGoalPlayers: true,
+      trackTurnoverPlayers: false,
+      trackPasses: true,
+      lines: { enabled: false },
+      players: { A: [{ id: 'r1' }], B: [{ id: 'f1' }] },
+    });
+
+    await score();
+    expect(turn()).toBeInTheDocument();
+    await press('Scorer 1-0');
+    expect(await button('#7 RAVENS ALEX')).toBeInTheDocument();
   });
 });
 

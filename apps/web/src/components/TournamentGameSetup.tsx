@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SCOREKEEPER_NAME_MAX, type ScorekeeperEntry } from '@scorekeeper/contracts';
+import { SCOREKEEPER_NAME_MAX, statsConfig, type ScorekeeperEntry } from '@scorekeeper/contracts';
 import {
   createInitialState,
   defaultConfig,
@@ -47,7 +47,7 @@ type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinFailed';
  */
 export function TournamentGameSetup({
   token,
-  setup: { divisionId, rules, teams },
+  setup: { divisionId, rules, stats, teams },
   onOutdated,
 }: {
   token: string;
@@ -114,7 +114,8 @@ export function TournamentGameSetup({
         A: { name: nameOf('A'), color: colorOf('A') },
         B: { name: nameOf('B'), color: colorOf('B') },
       },
-      statsMode: 'none',
+      ...statsConfig(stats),
+      players: { A: teamOf('A')?.players ?? [], B: teamOf('B')?.players ?? [] },
     };
     const key = JSON.stringify([config, chosen]);
     if (pending.current?.key !== key)

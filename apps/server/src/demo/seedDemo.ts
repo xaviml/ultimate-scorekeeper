@@ -189,7 +189,12 @@ export async function seedDemo(db: Database, now = Date.now()): Promise<string> 
       await tx.insert(divisions).values({
         id: divisionId,
         tournamentId: TOURNAMENT_ID,
-        ...divisionDetailsSchema.parse({ name: division.name, rules: division.rules }),
+        ...divisionDetailsSchema.parse({
+          name: division.name,
+          rules: division.rules,
+          // What the demo games below record.
+          stats: { goals: true, turnovers: true, turnoverPlayers: false, passes: true },
+        }),
       });
       for (const t of division.teams.keys()) {
         const own = side(division, d, t);
