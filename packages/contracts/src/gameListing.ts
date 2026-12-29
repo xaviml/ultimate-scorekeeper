@@ -34,6 +34,8 @@ export const gameListingSchema = z.object({
    * stored events needs. Null while it goes on, so that not every tap changes the list.
    */
   lastEvent: z.int().positive().nullable(),
+  /** Where to watch it, as its organizers set it (`gameDetailsSchema`). */
+  streamUrl: z.string().nullable(),
 });
 
 export type GameListing = z.infer<typeof gameListingSchema>;

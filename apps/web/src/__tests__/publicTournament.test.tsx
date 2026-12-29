@@ -56,7 +56,7 @@ const listed = (game: GameReplay, division = MIXED): GameListing => {
   const summary = gameSummary(game.state);
   const over = summary !== null && summary.status !== 'inProgress';
   const lastEvent = over ? game.events.length : null;
-  return { id: game.state.id, division, summary, readable: true, lastEvent };
+  return { id: game.state.id, division, summary, readable: true, lastEvent, streamUrl: null };
 };
 
 const CUP = {
@@ -367,5 +367,53 @@ describe('a game of the public page', () => {
     server.stored = { [`g1/events/${game.events.length}`]: game.events };
     await act(() => vi.advanceTimersByTimeAsync(5_100));
     expect(scoreCard()).toHaveTextContent('1—0');
+  });
+});
+
+describe('a game that is streamed', () => {
+  const URL = 'https://youtu.be/final';
+  const watch = () => screen.queryByRole('link', { name: 'Watch stream' });
+  const streamed = (game: GameReplay) => ({ ...listed(game), streamUrl: URL });
+
+  it('is marked in the list, and only it', async () => {
+    await openWith([streamed(scored('g1')), listed(scored('g2'))]);
+    expect(within(row('g1')).getByRole('img', { name: 'Streamed' })).toBeVisible();
+    expect(within(row('g2')).queryByRole('img', { name: 'Streamed' })).toBeNull();
+  });
+
+  it('has a button to watch it in a new tab, which follows its own stream', async () => {
+    const game = scored('g1');
+    await openWith([listed(game)]);
+    fireEvent.click(row('g1'));
+    await waitFor(() => expect(stream().url).toContain('/games/g1/events'));
+    act(() => {
+      for (const event of game.events) stream().send('message', JSON.stringify(event));
+    });
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('1—0'));
+    expect(watch()).toBeNull();
+
+    send('stream', JSON.stringify(URL));
+    await waitFor(() => expect(watch()).toHaveAttribute('href', URL));
+    expect(watch()).toHaveAttribute('target', '_blank');
+    expect(watch()).toHaveAttribute('rel', 'noopener noreferrer');
+
+    send('stream', 'null');
+    await waitFor(() => expect(watch()).toBeNull());
+  });
+
+  it('keeps the button up to date from the list once it is over', async () => {
+    const game = scored('g1', { goals: 3, over: true });
+    server.stored = { [`g1/events/${game.events.length}`]: game.events };
+    await openWith([streamed(game)], `${PAGE}/games/g1`);
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('3—0'));
+    expect(watch()).toHaveAttribute('href', URL);
+    send('game', listed(game));
+    expect(watch()).toBeNull();
+  });
+
+  it('has the button before anything has happened in it', async () => {
+    await openWith([streamed(emptyReplay('g1'))]);
+    fireEvent.click(row('g1'));
+    await waitFor(() => expect(watch()).toHaveAttribute('href', URL));
   });
 });

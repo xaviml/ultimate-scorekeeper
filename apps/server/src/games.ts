@@ -1,4 +1,4 @@
-import type { OrganizerGame } from '@scorekeeper/contracts';
+import { gameDetailsSchema, type GameDetails, type OrganizerGame } from '@scorekeeper/contracts';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { UUID, type TournamentEnv } from './access';
@@ -7,6 +7,7 @@ import { games } from './db/schema';
 import { announce, type GameRef } from './gameEvents';
 import { forOrganizers, gameList } from './gameList';
 import { eventStream, streamGame } from './gameStream';
+import { jsonBody } from './jsonBody';
 import type { LiveEvents } from './liveEvents';
 
 /** Removes a game with its events, and says whether there was one. */
@@ -18,6 +19,18 @@ const removeGame = (db: Database, { tournamentId, gameId }: GameRef) =>
       .returning({ id: games.id });
     if (removed) await announce(tx, { tournamentId, gameId });
     return removed !== undefined;
+  });
+
+/** Sets what its organizers say about a game, and says whether there is one. */
+const editGame = (db: Database, { tournamentId, gameId }: GameRef, details: GameDetails) =>
+  db.transaction(async (tx) => {
+    const [edited] = await tx
+      .update(games)
+      .set(details)
+      .where(and(eq(games.tournamentId, tournamentId), eq(games.id, gameId)))
+      .returning({ id: games.id });
+    if (edited) await announce(tx, { tournamentId, gameId });
+    return edited !== undefined;
   });
 
 /**
@@ -33,6 +46,13 @@ export function gameRoutes(db: Database, live: LiveEvents) {
   });
 
   routes.get('/live', (c) => eventStream(live.streamOrganizerGames(c.var.tournament.id)));
+
+  routes.put('/:gameId', jsonBody(gameDetailsSchema), async (c) => {
+    const gameId = c.req.param('gameId');
+    const ref = { tournamentId: c.var.tournament.id, gameId };
+    const edited = UUID.test(gameId) && (await editGame(db, ref, c.req.valid('json')));
+    return c.body(null, edited ? 204 : 404);
+  });
 
   routes.delete('/:gameId', async (c) => {
     const gameId = c.req.param('gameId');

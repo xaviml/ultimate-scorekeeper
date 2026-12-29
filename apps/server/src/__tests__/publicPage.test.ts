@@ -240,11 +240,32 @@ describe('the public list of games', () => {
   });
 });
 
+describe('a game’s streaming link', () => {
+  it('reaches the list and an open game as it changes, with nothing of who set it', async () => {
+    const game = await addGame(3);
+    const list = await watch('/spring-cup/games/live');
+    const open = await watch(`/spring-cup/games/${game.gameId}/events?from=4`);
+    const [before] = (JSON.parse((await list.next()).data) as unknown[]).map(listing);
+    expect(before!.streamUrl).toBeNull();
+    expect(await open.next()).toEqual({ type: 'stream', data: 'null' });
+
+    const streamUrl = 'https://youtu.be/final';
+    await db.transaction(async (tx) => {
+      await tx.update(schema.games).set({ streamUrl }).where(eq(schema.games.id, game.gameId));
+      await announce(tx, game);
+    });
+    const changed = await list.next();
+    expect(listing(JSON.parse(changed.data))).toEqual({ ...before, streamUrl });
+    expect(await open.next()).toEqual({ type: 'stream', data: JSON.stringify(streamUrl) });
+  });
+});
+
 describe('a game’s events', () => {
   it('are sent live, with nothing of who scores', async () => {
     const game = await addGame(3);
     const viewer = await watch(`/spring-cup/games/${game.gameId}/events`);
     const sent = [await viewer.next(), await viewer.next(), await viewer.next()];
+    expect(await viewer.next()).toEqual({ type: 'stream', data: 'null' });
     await append(game, 3, 4);
     sent.push(await viewer.next());
     expect(sent.map(({ data }) => JSON.parse(data) as GameEvent)).toEqual(

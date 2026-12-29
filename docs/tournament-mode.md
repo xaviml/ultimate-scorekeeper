@@ -1,6 +1,6 @@
 # Tournament mode
 
-Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports and delete them, but it stays empty until scorekeepers can start games. The public page is ready too, at the tournament's permanent link (`/t/<slug>`), though no screen gives that link yet. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
+Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link, but it stays empty until scorekeepers can start games. The public page is ready too, at the tournament's permanent link (`/t/<slug>`), though no screen gives that link yet. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
 
 ## Vision
 
@@ -63,7 +63,7 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Creating games                  | By default a game is created when the scorekeeper chooses two teams; the organizer sets no matchups |
 | Preconfigured games             | The organizer can create one with its own teams, field and settings, and share its link             |
-| Optional game details           | Type (pool, bracket, quarter-final, final…) and streaming link                                      |
+| Optional game details           | Type (pool, bracket, quarter-final, final…), not built yet, and streaming link (http or https)      |
 | Divisions                       | Several per tournament, each with its own configuration                                             |
 | Teams                           | Belong to a single division; created in the app, not imported from other tools                      |
 | Same teams in two games at once | Allowed without a warning; the organizer deletes the extra one                                      |

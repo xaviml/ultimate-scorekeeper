@@ -44,6 +44,7 @@ const listed = (game: GameReplay, more: Partial<OrganizerGame> = {}): OrganizerG
   summary: gameSummary(game.state),
   readable: true,
   lastEvent: null,
+  streamUrl: null,
   scorekeeper: null,
   ...more,
 });
@@ -55,6 +56,9 @@ const server = {
   status: 200,
   signedIn: true,
   requests: [] as string[],
+  /** What it answers to a change of a game, and what it has been sent. */
+  put: 204,
+  sent: [] as unknown[],
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -70,6 +74,10 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const games = /^\/api\/tournaments\/t1\/games(?:\/(\w+))?$/.exec(path);
   if (games) {
     if (server.status !== 200) return json(null, server.status);
+    if (method === 'PUT') {
+      server.sent.push(JSON.parse(init!.body as string));
+      return new Response(null, { status: server.put });
+    }
     if (method !== 'DELETE') return json(server.games);
     server.games = server.games.filter((game) => game.id !== games[1]);
     return new Response(null, { status: 204 });
@@ -120,7 +128,14 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   FakeEventSource.all = [];
-  Object.assign(server, { games: [], status: 200, signedIn: true, requests: [] });
+  Object.assign(server, {
+    games: [],
+    status: 200,
+    signedIn: true,
+    requests: [],
+    put: 204,
+    sent: [],
+  });
   vi.stubGlobal('fetch', vi.fn(answer));
   vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubEnv('VITE_TOURNAMENTS', 'true');
@@ -350,5 +365,57 @@ describe('a game opened from the panel', () => {
     expect(await screen.findByText(/can't be shown on this version/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
     vi.mocked(console.error).mockRestore();
+  });
+});
+
+describe('a game’s streaming link', () => {
+  const popup = () =>
+    screen.queryByRole('heading', { name: 'Streaming link' })?.closest<HTMLElement>('.fixed') ??
+    null;
+  const open = async (streamUrl: string | null = null) => {
+    server.games = [listed(scored('g1', 5, 1), { streamUrl })];
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Streaming link for RAVENS — FOXES' }));
+    return within(popup()!);
+  };
+  const type = (dialog: ReturnType<typeof within>, value: string) =>
+    fireEvent.change(dialog.getByLabelText('Link'), { target: { value } });
+  const save = (dialog: ReturnType<typeof within>) =>
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+  it('is saved for the game, and marks its row once the server says so', async () => {
+    const dialog = await open();
+    type(dialog, '  https://youtu.be/final ');
+    save(dialog);
+    await waitFor(() => expect(popup()).toBeNull());
+    expect(server.requests).toContain('PUT /api/tournaments/t1/games/g1');
+    expect(server.sent).toEqual([{ streamUrl: 'https://youtu.be/final' }]);
+    send('game', listed(scored('g1', 5, 1), { streamUrl: 'https://youtu.be/final' }));
+    expect(within(row('g1')!).getByRole('img', { name: 'Streamed' })).toBeVisible();
+  });
+
+  it('is taken off by saving it empty', async () => {
+    const dialog = await open('https://youtu.be/final');
+    expect(dialog.getByLabelText('Link')).toHaveValue('https://youtu.be/final');
+    type(dialog, '');
+    save(dialog);
+    await waitFor(() => expect(server.sent).toEqual([{ streamUrl: null }]));
+  });
+
+  it('is not sent unless it is a web address', async () => {
+    const dialog = await open();
+    type(dialog, 'javascript:alert(1)');
+    save(dialog);
+    expect(dialog.getByRole('alert')).toHaveTextContent('starting with https://');
+    expect(server.sent).toEqual([]);
+  });
+
+  it('keeps what was typed when the server does not take it', async () => {
+    server.put = 500;
+    const dialog = await open();
+    type(dialog, 'https://youtu.be/final');
+    save(dialog);
+    expect(await dialog.findByRole('alert')).toBeVisible();
+    expect(dialog.getByLabelText('Link')).toHaveValue('https://youtu.be/final');
   });
 });

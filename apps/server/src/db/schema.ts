@@ -226,6 +226,8 @@ export const games = pgTable(
      * organizers: never in an event, nor in anything the public can read.
      */
     scorekeeper: text('scorekeeper'),
+    /** Where to watch it, for anyone to see. Its organizers set it. */
+    streamUrl: text('stream_url'),
   },
   (table) => [
     index('games_tournament_id_idx').on(table.tournamentId),

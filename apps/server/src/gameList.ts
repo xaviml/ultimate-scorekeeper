@@ -74,6 +74,7 @@ export function gameList(db: Database, tournamentId: string) {
           id: games.id,
           division: { id: divisions.id, name: divisions.name },
           scorekeeper: games.scorekeeper,
+          streamUrl: games.streamUrl,
           last: sql<number>`coalesce((
             select max(${gameEvents.order}) from ${gameEvents}
             where ${gameEvents.gameId} = ${games.id}
@@ -86,7 +87,7 @@ export function gameList(db: Database, tournamentId: string) {
 
       const current = new Map<string, Read>();
       const list: ListedGame[] = [];
-      for (const { id, division, scorekeeper, last } of rows) {
+      for (const { id, division, scorekeeper, streamUrl, last } of rows) {
         let read = known.get(id) ?? {
           last: 0,
           replay: emptyReplay(id),
@@ -98,7 +99,8 @@ export function gameList(db: Database, tournamentId: string) {
         const { summary, readable } = read;
         const over = readable && summary !== null && summary.status !== 'inProgress';
         const lastEvent = over ? read.last : null;
-        list.push({ listing: { id, division, summary, readable, lastEvent }, scorekeeper });
+        const listing = { id, division, summary, readable, lastEvent, streamUrl };
+        list.push({ listing, scorekeeper });
       }
       known = current;
       return list;

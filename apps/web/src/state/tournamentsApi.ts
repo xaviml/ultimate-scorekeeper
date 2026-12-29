@@ -1,6 +1,7 @@
 import type { GameEvent } from '@scorekeeper/core';
 import type {
   DivisionDetails,
+  GameDetails,
   InvitationRequest,
   InvitationSent,
   OrganizerGame,
@@ -68,6 +69,8 @@ const gamesOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/games
 const gamePath = (tournamentId: string, id: string) => gamesOf(tournamentId) + pathOf(id);
 
 export const fetchGames = (tournamentId: string) => ask<OrganizerGame[]>(gamesOf(tournamentId));
+export const editGame = (tournamentId: string, id: string, details: GameDetails) =>
+  send<null>('PUT', gamePath(tournamentId, id), details);
 export const removeGame = (tournamentId: string, id: string) =>
   ask<null>(gamePath(tournamentId, id), { method: 'DELETE' });
 /** The live stream of the tournament's games, for `useGameList`. */

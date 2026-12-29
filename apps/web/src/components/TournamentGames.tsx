@@ -9,9 +9,10 @@ import { gamesByDivision } from '../state/gameList';
 import { gameEventsPath, removeGame } from '../state/tournamentsApi';
 import { FollowedGameScreen } from './FollowedGameScreen';
 import { GameListRow } from './GameListRow';
-import { BinIcon, PlayersIcon } from './icons';
+import { BinIcon, LinkIcon, PlayersIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
+import { StreamLinkDialog } from './StreamLinkDialog';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
 import { bodyText, screenClass } from './ui';
 
@@ -22,6 +23,13 @@ function deleteTexts({ summary }: OrganizerGame, t: TFunc) {
   const match = `${teams.A.name} ${scores.A} — ${scores.B} ${teams.B.name}`;
   return { label: t('gameDelete', { match }), question: t('gameDeleteConfirm', { match }) };
 }
+
+function streamLabel({ summary }: OrganizerGame, t: TFunc) {
+  if (!summary) return t('streamTitle');
+  return t('gameStreamEdit', { match: `${summary.teams.A.name} — ${summary.teams.B.name}` });
+}
+
+const rowButton = 'flex min-h-11 flex-1 items-center px-3.5 text-chalk/40 active:scale-95';
 
 /**
  * The live panel: a tournament's games (/organize/<id>/games), by division and up to date
@@ -48,6 +56,8 @@ export function TournamentGames({
   /** The id, so that the question follows the game: its score may change meanwhile. */
   const [deleting, setDeleting] = useState<string | null>(null);
   const toDelete = games?.find(({ id }) => id === deleting);
+  const [linking, setLinking] = useState<string | null>(null);
+  const toLink = games?.find(({ id }) => id === linking);
   usePreservedScroll(!active);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -95,15 +105,26 @@ export function TournamentGames({
                   </span>
                 )}
               </GameListRow>
-              <button
-                type="button"
-                className="shrink-0 px-3.5 text-chalk/40 active:scale-95"
-                aria-label={deleteTexts(game, t).label}
-                title={deleteTexts(game, t).label}
-                onClick={() => setDeleting(game.id)}
-              >
-                <BinIcon size="w-4 h-4" />
-              </button>
+              <div className="flex shrink-0 flex-col py-1">
+                <button
+                  type="button"
+                  className={rowButton}
+                  aria-label={streamLabel(game, t)}
+                  title={streamLabel(game, t)}
+                  onClick={() => setLinking(game.id)}
+                >
+                  <LinkIcon size="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  className={rowButton}
+                  aria-label={deleteTexts(game, t).label}
+                  title={deleteTexts(game, t).label}
+                  onClick={() => setDeleting(game.id)}
+                >
+                  <BinIcon size="w-4 h-4" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -134,6 +155,15 @@ export function TournamentGames({
           </p>
         )}
         {content()}
+        {toLink && (
+          <StreamLinkDialog
+            key={toLink.id}
+            tournamentId={tournamentId}
+            game={toLink}
+            onExpired={onExpired}
+            onClose={() => setLinking(null)}
+          />
+        )}
         {toDelete && (
           <ConfirmRemoveDialog
             title={t('confirmDeleteGameTitle')}

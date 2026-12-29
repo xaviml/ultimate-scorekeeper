@@ -1,4 +1,5 @@
 export * from './division';
+export * from './gameDetails';
 export * from './gameEvent';
 export * from './gameEventBatch';
 export * from './gameEventLimits';
@@ -7,6 +8,7 @@ export * from './gameRules';
 export * from './health';
 export * from './organizers';
 export * from './signIn';
+export * from './streamUrl';
 export * from './team';
 export * from './tournament';
 export * from './tournamentLimits';

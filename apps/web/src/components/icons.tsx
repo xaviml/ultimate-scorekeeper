@@ -187,6 +187,15 @@ export function BinIcon({ size }: { size?: string }) {
   );
 }
 
+/** A game that can be watched: a video camera. */
+export function StreamIcon({ size }: { size?: string }) {
+  return (
+    <Glyph size={size}>
+      <path d="M3 6.5h12v11H3zM15 10.5l6-3.5v10l-6-3.5" />
+    </Glyph>
+  );
+}
+
 /** Back to setup: nothing has been played yet, so leaving is a plain retreat. */
 export function ArrowBackIcon({ size }: { size?: string }) {
   return (
