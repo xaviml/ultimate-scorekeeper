@@ -26,6 +26,7 @@ const app = createApp(
   { methods: { google: false, email: false }, handler: nobody, organizerOf: nobody },
   async () => false,
   live,
+  'a secret for tests',
 );
 const get = (path: string) => app.request(`/api/public/tournaments/demo-cup${path}`);
 

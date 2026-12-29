@@ -126,6 +126,7 @@ beforeEach(async () => {
     },
     async () => false,
     live,
+    'a secret for tests',
   );
   await db.delete(schema.tournaments);
   ({ tournamentId: cup, divisionId: mixed } = await addTournament('spring-cup'));

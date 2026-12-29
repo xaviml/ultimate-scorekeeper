@@ -1,12 +1,14 @@
 import type { GameEvent } from '@scorekeeper/core';
 import type {
   DivisionDetails,
+  DivisionLink,
   GameDetails,
   InvitationRequest,
   InvitationSent,
   OrganizerGame,
   PublicTournament,
   ReceivedInvitation,
+  ScorekeeperEntry,
   TeamDetails,
   Tournament,
   TournamentDetails,
@@ -128,3 +130,16 @@ export const editTeam = (
 ) => send<TournamentTeam>('PUT', teamPath(tournamentId, divisionId, id), details);
 export const removeTeam = (tournamentId: string, divisionId: string, id: string) =>
   ask<null>(teamPath(tournamentId, divisionId, id), { method: 'DELETE' });
+
+const linksOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/links`;
+
+/** Each division with its scorekeeper link. */
+export const fetchLinks = (tournamentId: string) => ask<DivisionLink[]>(linksOf(tournamentId));
+/** Makes a division a link, revoking the one it had. */
+export const newLink = (tournamentId: string, divisionId: string) =>
+  ask<null>(linksOf(tournamentId) + pathOf(divisionId), { method: 'POST' });
+export const revokeLink = (tournamentId: string, divisionId: string) =>
+  ask<null>(linksOf(tournamentId) + pathOf(divisionId), { method: 'DELETE' });
+/** What a scorekeeper link opens, which anyone holding it may ask. */
+export const fetchScorekeeperEntry = (token: string) =>
+  ask<ScorekeeperEntry>(`/public/links${pathOf(token)}`);

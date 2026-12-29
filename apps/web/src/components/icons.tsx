@@ -488,6 +488,15 @@ export function LinkIcon({ size }: { size?: string }) {
   );
 }
 
+/** QR code: its three corner squares and a few modules. */
+export function QrIcon({ size }: { size?: string }) {
+  return (
+    <Glyph size={size}>
+      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM19 14h1M14 19h1" />
+    </Glyph>
+  );
+}
+
 /**
  * Copy: a clipboard with lines of text on it — every copy button copies text (the
  * report, the log, the teams' YAML), and the board sets it apart from Copy link's

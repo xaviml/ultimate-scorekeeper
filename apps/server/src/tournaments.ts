@@ -14,6 +14,7 @@ import { jsonBody } from './jsonBody';
 import type { SendInvitation } from './invitationEmail';
 import type { LiveEvents } from './liveEvents';
 import { organizerRoutes } from './organizers';
+import { linkRoutes } from './scorekeeperLinks';
 import type { SignIn } from './signIn';
 import { slugOf, withRandomEnding } from './slug';
 
@@ -28,6 +29,7 @@ export function tournamentRoutes(
   signIn: SignIn,
   sendInvitation: SendInvitation,
   live: LiveEvents,
+  linkSecret: string,
 ) {
   const routes = new Hono<TournamentEnv>();
 
@@ -61,6 +63,7 @@ export function tournamentRoutes(
 
   routes.route('/:tournamentId/divisions', divisionRoutes(db));
   routes.route('/:tournamentId/games', gameRoutes(db, live));
+  routes.route('/:tournamentId/links', linkRoutes(db, linkSecret));
   routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));
 
   return routes;

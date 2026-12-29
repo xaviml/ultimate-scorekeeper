@@ -16,7 +16,7 @@ The rules this app's screens are built to. Read this before adding a page, a dia
 - **Typefaces:** Chakra Petch (`font-board`) for words and Rajdhani (`font-clock`) for numbers. Never set a score, clock or figure in the word face.
 - **Colours only through role tokens:** `pitch` (ground), `panel` (surface), `line` (hairline), `chalk` (ink), `accent` (selection and primary), `signal` (act now, amber), `call` (say it aloud, green), `danger` (discards something for good, red) and `scrim` (dialog backdrop).
   - Never use a raw hex in a component.
-  - The exception is fixed by design: the white `SignalCard`.
+  - The exceptions are fixed by design: the white `SignalCard`, and `QrCode`, black on white for cameras to read.
 - **Two themes, and only `index.css` knows which is showing.**
   - A component never reads the theme.
   - A team colour that could melt into the ground goes through `teamEdge`/`teamOutline` (`ui.ts`).

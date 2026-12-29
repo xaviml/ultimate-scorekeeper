@@ -1448,6 +1448,34 @@ export const ca: typeof en = {
     'Aquest partit continua en una versió més nova de l’app. Tanca i torna a obrir l’app per veure la resta.',
   followCannotShow:
     'Aquest partit no es pot mostrar en aquesta versió de l’app. Tanca i torna a obrir l’app per actualitzar-la.',
+  // The links organizers give out, and the page a scorekeeper link opens.
+  shareTitle: 'Compartir',
+  shareIntro: 'Enllaços per a anotadors i públic.',
+  shareLoading: 'Carregant els enllaços…',
+  sharePublic: 'Enllaç públic',
+  sharePublicHint:
+    'Qui el tingui pot seguir els partits. No canvia mai i continua funcionant després del torneig.',
+  shareScorekeepers: 'Enllaços d’anotador',
+  shareScorekeepersHint: 'Dona l’enllaç de cada divisió als seus anotadors. No els cal compte.',
+  shareNoDivisions: 'Encara no hi ha divisions. Afegeix-ne una al torneig per crear el seu enllaç.',
+  shareCreate: 'Crear l’enllaç',
+  shareQr: 'Codi QR',
+  shareRenew: 'Enllaç nou',
+  shareRevoke: 'Anul·lar',
+  shareRenewTitle: 'Crear un enllaç nou?',
+  shareRenewConfirm:
+    'L’enllaç actual de "{name}" deixarà de funcionar i els seus anotadors necessitaran el nou.',
+  shareRevokeTitle: 'Anul·lar l’enllaç?',
+  shareRevokeConfirm: 'L’enllaç actual de "{name}" deixarà de funcionar.',
+  shareHidden:
+    'Aquest enllaç funciona, però no es pot tornar a mostrar. Crea’n un de nou per compartir-lo.',
+  joinTitle: 'Anotador',
+  joinLoading: 'Comprovant l’enllaç…',
+  joinSoon: 'Encara no es poden començar partits des d’aquest enllaç.',
+  joinRevoked: 'Aquest enllaç s’ha anul·lat. Demana el nou a l’organització.',
+  joinNotFound:
+    'Aquest enllaç no funciona. Comprova que sigui complet o demana’l a l’organització.',
+  joinTooMany: 'Massa peticions. Espera un minut i torna-ho a provar.',
   publicNotFound: 'No hi ha cap torneig en aquesta adreça. Comprova que l’enllaç sigui complet.',
   filterDay: 'Dia',
   filterAllDays: 'Tots',

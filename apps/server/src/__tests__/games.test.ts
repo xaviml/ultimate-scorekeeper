@@ -38,6 +38,7 @@ const server = createApp(
   },
   async () => false,
   {} as LiveEvents,
+  'a secret for tests',
 );
 
 const ask = (who: string | null, method: string, path: string, body?: unknown) =>
@@ -278,6 +279,7 @@ describe('a game’s streaming link', () => {
     },
     async () => false,
     {} as LiveEvents,
+    'a secret for tests',
   );
 
   it('is set and taken off by an organizer, and announced', async () => {

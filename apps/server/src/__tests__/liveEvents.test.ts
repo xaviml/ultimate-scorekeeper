@@ -88,6 +88,7 @@ function instance(timings = {}) {
     },
     async () => false,
     live,
+    'a secret for tests',
   );
   return { live, app, connections };
 }

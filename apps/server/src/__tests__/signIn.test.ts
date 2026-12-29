@@ -23,6 +23,7 @@ const serverWith = (env: NodeJS.ProcessEnv) =>
     createSignIn(db, env, async (email) => void inbox.push(email)),
     async () => false,
     {} as LiveEvents,
+    'a secret for tests',
   );
 const server = serverWith(SETTINGS);
 
@@ -81,6 +82,7 @@ describe('the ways to sign in', () => {
       createSignIn(db, {}),
       async () => false,
       {} as LiveEvents,
+      'a secret for tests',
     ).request('/api/auth/get-session');
     expect(response.status).toBe(404);
   });

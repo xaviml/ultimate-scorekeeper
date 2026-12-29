@@ -28,6 +28,10 @@ export type Route =
   | { name: 'tournamentGames'; id: string }
   /** One of those games. */
   | { name: 'tournamentGame'; id: string; gameId: string }
+  /** The links to it that its organizers give out. */
+  | { name: 'tournamentShare'; id: string }
+  /** What a scorekeeper link opens. */
+  | { name: 'scorekeeper'; token: string }
   /** A tournament's public page, for anyone with the link, which never changes. */
   | { name: 'publicTournament'; slug: string }
   /** One of its games. */
@@ -36,7 +40,9 @@ export type Route =
 /** The organizers' pages, which are the ones that need an account. */
 export type OrganizerRoute = Extract<
   Route,
-  { name: 'organize' | 'tournament' | 'tournamentGames' | 'tournamentGame' }
+  {
+    name: 'organize' | 'tournament' | 'tournamentGames' | 'tournamentGame' | 'tournamentShare';
+  }
 >;
 
 /**
@@ -76,11 +82,16 @@ export function parseRoute(pathname: string): Route {
       if (slug && part === 'games' && gameId && rest.length === 0)
         return { name: 'publicGame', slug, gameId };
     }
+    if (path.startsWith('join/')) {
+      const token = safeDecode(path.slice('join/'.length));
+      if (token) return { name: 'scorekeeper', token };
+    }
     if (path === 'organize') return { name: 'organize', failed: false };
     if (path === 'organize/failed') return { name: 'organize', failed: true };
     if (path.startsWith('organize/')) {
       const [id, part, gameId, ...rest] = path.split('/').slice(1).map(safeDecode);
       if (id && part === undefined) return { name: 'tournament', id };
+      if (id && part === 'share' && gameId === undefined) return { name: 'tournamentShare', id };
       if (id && part === 'games' && rest.length === 0) {
         if (gameId === undefined) return { name: 'tournamentGames', id };
         if (gameId) return { name: 'tournamentGame', id, gameId };
@@ -127,6 +138,10 @@ function relativePath(route: Route): string {
       return `organize/${encodeURIComponent(route.id)}/games`;
     case 'tournamentGame':
       return `organize/${encodeURIComponent(route.id)}/games/${encodeURIComponent(route.gameId)}`;
+    case 'tournamentShare':
+      return `organize/${encodeURIComponent(route.id)}/share`;
+    case 'scorekeeper':
+      return `join/${encodeURIComponent(route.token)}`;
     case 'publicTournament':
       return `t/${encodeURIComponent(route.slug)}`;
     case 'publicGame':
@@ -139,6 +154,8 @@ export function pagesUnder(route: Route): Route[] {
   switch (route.name) {
     case 'tournament':
       return [{ name: 'organize', failed: false }];
+    case 'tournamentShare':
+      return pagesUnder({ name: 'tournamentGames', id: route.id });
     case 'tournamentGames':
       return [
         ...pagesUnder({ name: 'tournament', id: route.id }),

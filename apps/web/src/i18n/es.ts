@@ -1450,6 +1450,34 @@ export const es: typeof en = {
     'Este partido sigue en una versión más nueva de la app. Cierra y vuelve a abrir la app para ver el resto.',
   followCannotShow:
     'Este partido no se puede mostrar en esta versión de la app. Cierra y vuelve a abrir la app para actualizarla.',
+  // The links organizers give out, and the page a scorekeeper link opens.
+  shareTitle: 'Compartir',
+  shareIntro: 'Enlaces para anotadores y público.',
+  shareLoading: 'Cargando los enlaces…',
+  sharePublic: 'Enlace público',
+  sharePublicHint:
+    'Quien lo tenga puede seguir los partidos. No cambia nunca y sigue funcionando después del torneo.',
+  shareScorekeepers: 'Enlaces de anotador',
+  shareScorekeepersHint: 'Da el enlace de cada división a sus anotadores. No necesitan cuenta.',
+  shareNoDivisions: 'Todavía no hay divisiones. Añade una al torneo para crear su enlace.',
+  shareCreate: 'Crear enlace',
+  shareQr: 'Código QR',
+  shareRenew: 'Nuevo enlace',
+  shareRevoke: 'Anular',
+  shareRenewTitle: '¿Crear un enlace nuevo?',
+  shareRenewConfirm:
+    'El enlace actual de "{name}" dejará de funcionar y sus anotadores necesitarán el nuevo.',
+  shareRevokeTitle: '¿Anular el enlace?',
+  shareRevokeConfirm: 'El enlace actual de "{name}" dejará de funcionar.',
+  shareHidden:
+    'Este enlace funciona, pero no se puede volver a mostrar. Crea uno nuevo para compartirlo.',
+  joinTitle: 'Anotador',
+  joinLoading: 'Comprobando el enlace…',
+  joinSoon: 'Todavía no se pueden empezar partidos desde este enlace.',
+  joinRevoked: 'Este enlace se ha anulado. Pide el nuevo a la organización.',
+  joinNotFound:
+    'Este enlace no funciona. Comprueba que esté completo o pídeselo a la organización.',
+  joinTooMany: 'Demasiadas peticiones. Espera un minuto y vuelve a intentarlo.',
   publicNotFound: 'No hay ningún torneo en esta dirección. Comprueba que el enlace esté completo.',
   filterDay: 'Día',
   filterAllDays: 'Todos',

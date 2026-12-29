@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { back, navigate } from '../hooks/useRoute';
@@ -6,7 +6,7 @@ import { useT } from '../i18n/useT';
 import { formatDays } from '../state/dateFormat';
 import { editTournament, fetchTournament } from '../state/tournamentsApi';
 import { DivisionList } from './DivisionList';
-import { ChevronRightIcon, PencilIcon, PlayIcon, TrophyIcon } from './icons';
+import { ChevronRightIcon, LinkIcon, PencilIcon, PlayIcon, TrophyIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
@@ -16,7 +16,7 @@ import { bodyText, cardAction, fieldLabel, screenClass, specTitle } from './ui';
 
 /**
  * One tournament (/organize/<id>), where its organizers edit its details, divisions and
- * organizers, and find its games.
+ * organizers, and find its games and links.
  */
 export function TournamentPage({
   id,
@@ -73,22 +73,18 @@ export function TournamentPage({
               )}
             </dl>
           </SectionCard>
-          <SectionCard>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 text-left active:scale-[0.99]"
-              onClick={() => navigate({ name: 'tournamentGames', id })}
-            >
-              <span className={`${specTitle} flex items-center gap-2`}>
-                <PlayIcon size="w-4 h-4" />
-                {t('gamesTitle')}
-              </span>
-              <span className="min-w-0 flex-1 text-xs text-chalk/60">{t('gamesIntro')}</span>
-              <span className="shrink-0 text-chalk/40">
-                <ChevronRightIcon size="w-4 h-4" />
-              </span>
-            </button>
-          </SectionCard>
+          <PageRow
+            icon={<PlayIcon size="w-4 h-4" />}
+            title={t('gamesTitle')}
+            intro={t('gamesIntro')}
+            onOpen={() => navigate({ name: 'tournamentGames', id })}
+          />
+          <PageRow
+            icon={<LinkIcon size="w-4 h-4" />}
+            title={t('shareTitle')}
+            intro={t('shareIntro')}
+            onOpen={() => navigate({ name: 'tournamentShare', id })}
+          />
           <DivisionList tournamentId={id} onExpired={onExpired} />
         </>
       ) : (
@@ -116,5 +112,37 @@ export function TournamentPage({
         />
       )}
     </div>
+  );
+}
+
+/** A card that opens one of the tournament's other pages. */
+function PageRow({
+  icon,
+  title,
+  intro,
+  onOpen,
+}: {
+  icon: ReactNode;
+  title: string;
+  intro: string;
+  onOpen: () => void;
+}) {
+  return (
+    <SectionCard>
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 text-left active:scale-[0.99]"
+        onClick={onOpen}
+      >
+        <span className={`${specTitle} flex items-center gap-2`}>
+          {icon}
+          {title}
+        </span>
+        <span className="min-w-0 flex-1 text-xs text-chalk/60">{intro}</span>
+        <span className="shrink-0 text-chalk/40">
+          <ChevronRightIcon size="w-4 h-4" />
+        </span>
+      </button>
+    </SectionCard>
   );
 }
