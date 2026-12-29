@@ -20,7 +20,15 @@ import {
   type Action,
   type GameReplay,
 } from '@scorekeeper/core';
-import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx, TournamentCtx } from './gameHooks';
+import {
+  AssistCtx,
+  CurrentGameCtx,
+  DispatchCtx,
+  StateCtx,
+  TournamentCtx,
+  TournamentGameCtx,
+} from './gameHooks';
+import type { OutboxStatus } from './eventOutbox';
 import { useAssistQueue } from '../hooks/useAssistQueue';
 import { useHeartbeat } from '../hooks/useHeartbeat';
 import { whistle } from '../audio/whistle';
@@ -28,7 +36,13 @@ import { loadSoundEnabled } from './uiPreferences';
 import { loadPersistedGame, persistGame } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
 import { saveTeam } from './rosterStorage';
-import { loadEntries, saveEntry, withEntry, type TournamentEntry } from './tournamentEntries';
+import {
+  loadEntries,
+  saveEntry,
+  withEntry,
+  type EntryNames,
+  type TournamentEntry,
+} from './tournamentEntries';
 import { loadTournamentGame, saveTournamentGame } from './tournamentGameStorage';
 import { TournamentSender } from './TournamentSender';
 import { tournamentsEnabled } from './tournaments';
@@ -251,13 +265,31 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [keepEntry],
   );
   const adopt = useCallback(
-    (divisionId: string, token: string) =>
+    (divisionId: string, token: string, names: EntryNames) =>
       setEntries((all) => {
-        const old = all.filter((e) => e.divisionId === divisionId && e.token !== token);
-        for (const e of old) saveEntry({ ...e, token });
-        return old.length === 0 ? all : all.map((e) => (old.includes(e) ? { ...e, token } : e));
+        const next = { token, ...names };
+        const old = all.filter(
+          (e) =>
+            e.divisionId === divisionId &&
+            (e.token !== token ||
+              e.tournament !== names.tournament ||
+              e.division !== names.division),
+        );
+        for (const e of old) saveEntry({ ...e, ...next });
+        return old.length === 0 ? all : all.map((e) => (old.includes(e) ? { ...e, ...next } : e));
       }),
     [],
+  );
+
+  const [sent, setSent] = useState<{ gameId: string; status: OutboxStatus } | null>(null);
+  const onStatus = useCallback(
+    (gameId: string, status: OutboxStatus) => setSent({ gameId, status }),
+    [],
+  );
+  const sending = sent?.gameId === state.id ? sent.status : null;
+  const tournamentGame = useMemo(
+    () => (entry ? { entry, events, sending } : null),
+    [entry, events, sending],
   );
   const tournament = useMemo(
     () => ({ entries, inTournament, open, adopt }),
@@ -269,13 +301,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
       <StateCtx.Provider value={state}>
         <DispatchCtx.Provider value={dispatch}>
           <TournamentCtx.Provider value={tournament}>
-            <AssistCtx.Provider value={assist}>{children}</AssistCtx.Provider>
+            <TournamentGameCtx.Provider value={tournamentGame}>
+              <AssistCtx.Provider value={assist}>{children}</AssistCtx.Provider>
+            </TournamentGameCtx.Provider>
           </TournamentCtx.Provider>
           {entries.map((e) => (
             <TournamentSender
               key={e.gameId}
               entry={e}
               events={e.gameId === state.id ? events : NO_EVENTS}
+              onStatus={e.gameId === state.id ? onStatus : undefined}
             />
           ))}
         </DispatchCtx.Provider>

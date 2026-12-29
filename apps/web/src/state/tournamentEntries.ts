@@ -7,7 +7,14 @@ import { loadTournamentGame } from './tournamentGameStorage';
  */
 const STORAGE_KEY = 'ultimate-scorekeeper:tournament-entries';
 
-export interface TournamentEntry {
+/** What the game screen calls the tournament and the division. */
+export interface EntryNames {
+  tournament: string;
+  division: string;
+}
+
+/** Games stored before the names were kept have none. */
+export interface TournamentEntry extends Partial<EntryNames> {
   gameId: string;
   token: string;
   divisionId: string;
