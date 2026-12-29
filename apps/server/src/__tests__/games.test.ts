@@ -150,6 +150,7 @@ describe('the list of games', () => {
         summary: null,
         readable: true,
         lastEvent: null,
+        streamUrl: null,
         scorekeeper: null,
       },
     ]);
@@ -260,5 +261,57 @@ describe('another tournament’s games', () => {
     ] as const)
       expect((await ask(null, method, `/${adas}${path}`)).status).toBe(401);
     expect(await list(ADA, adas)).toHaveLength(1);
+  });
+});
+
+describe('a game’s streaming link', () => {
+  const set = (who: string | null, gameId: string, body: unknown, tournamentId = adas) =>
+    ask(who, 'PUT', `/${tournamentId}/games/${gameId}`, body);
+  const link = async () => (await gameList(db, adas).read())[0]!.listing.streamUrl;
+  const streamUrl = 'https://youtu.be/final';
+  const withAnnounce = createApp(
+    db,
+    {
+      methods: { google: false, email: true },
+      handler: () => new Response(null, { status: 404 }),
+      organizerOf: async () => ({ id: ADA }),
+    },
+    async () => false,
+    {} as LiveEvents,
+  );
+
+  it('is set and taken off by an organizer, and announced', async () => {
+    const id = await addGame(adas, mixed, 7);
+    const heard: string[] = [];
+    const stop = await client.listen('game_events', (ids) => void heard.push(ids));
+    const response = await withAnnounce.request(`/api/tournaments/${adas}/games/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ streamUrl }),
+    });
+    expect(response.status).toBe(204);
+    await vi.waitFor(() => expect(heard).toEqual([`${adas}/${id}`]));
+    await stop();
+    expect(await link()).toBe(streamUrl);
+
+    expect((await set(ADA, id, { streamUrl: null })).status).toBe(204);
+    expect(await link()).toBeNull();
+  });
+
+  it('is only an http or https address', async () => {
+    const id = await addGame(adas, mixed);
+    for (const body of [{ streamUrl: 'javascript:alert(1)' }, { streamUrl: '' }, {}])
+      expect((await set(ADA, id, body)).status, JSON.stringify(body)).toBe(400);
+    expect(await link()).toBeNull();
+  });
+
+  it('is not for anyone else to set, nor on a game of another tournament', async () => {
+    const id = await addGame(adas, mixed);
+    expect((await set(null, id, { streamUrl })).status).toBe(401);
+    expect((await set(BOB, id, { streamUrl })).status).toBe(404);
+    expect((await set(BOB, id, { streamUrl }, bobs)).status).toBe(404);
+    for (const gameId of [crypto.randomUUID(), 'nothing'])
+      expect((await set(ADA, gameId, { streamUrl })).status).toBe(404);
+    expect(await link()).toBeNull();
   });
 });

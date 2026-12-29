@@ -8,6 +8,7 @@ import {
   type GameEvent,
   type GameReplay,
 } from '@scorekeeper/core';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -320,6 +321,42 @@ describe('following a game', () => {
   });
 });
 
+describe('a followed game’s streaming link', () => {
+  const links = (text: string) =>
+    [...text.matchAll(/^event: stream\ndata: (.*)\n\n/gm)].map(
+      ([, data]) => JSON.parse(data!) as string | null,
+    );
+  const setLink = (streamUrl: string | null) =>
+    db.transaction(async (tx) => {
+      await tx.update(schema.games).set({ streamUrl }).where(eq(schema.games.id, game.gameId));
+      await announce(tx, game);
+    });
+
+  it('is sent to each viewer, and again only when it changes', async () => {
+    await setLink('https://youtu.be/first');
+    const at = instance();
+    const viewer = await watch(at);
+    await viewer.untilText('event: stream');
+    await append(0, 3);
+    await viewer.until(3);
+    await setLink('https://youtu.be/second');
+    await viewer.untilText('second');
+    await setLink(null);
+    await viewer.untilText('data: null');
+    expect(links(viewer.text())).toEqual([
+      'https://youtu.be/first',
+      'https://youtu.be/second',
+      null,
+    ]);
+
+    // Whoever comes back with every event already is told it too.
+    const back = await watch(at, '?from=4');
+    await back.untilText('event: stream');
+    expect(links(back.text())).toEqual([null]);
+    expect(back.received()).toEqual([]);
+  });
+});
+
 describe('a game that is deleted', () => {
   it('ends the streams of whoever follows it, on any instance, and says why', async () => {
     const at = instance();
@@ -425,6 +462,7 @@ describe('following the games of a tournament', () => {
         summary: null,
         readable: true,
         lastEvent: null,
+        streamUrl: null,
         scorekeeper: 'Grace',
       },
     });

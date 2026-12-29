@@ -6,6 +6,7 @@ import { formatDateTime, formatInGameZone, formatTime } from '../state/dateForma
 import { formatClock } from '../state/durationFormat';
 import { gameProgress } from '../state/gameList';
 import { GameScoreline } from './GameScoreline';
+import { StreamIcon } from './icons';
 
 const PROGRESS = {
   waiting: { label: 'gameNotStarted', look: 'border-line text-chalk/60' },
@@ -41,7 +42,7 @@ export function GameProgressTag({ summary, atMs }: { summary: GameSummary | null
  * to open it. It says only what anyone may know; whoever shows more puts it in `children`.
  */
 export function GameListRow({
-  game: { id, division, summary, readable },
+  game: { id, division, summary, readable, streamUrl },
   atMs,
   under = 'division',
   onOpen,
@@ -74,6 +75,17 @@ export function GameListRow({
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-chalk/60">
         <GameProgressTag summary={summary} atMs={atMs} />
         {details.length > 0 && <span className="min-w-0 break-words">{details.join(' · ')}</span>}
+        {streamUrl && (
+          <span
+            data-stream
+            role="img"
+            aria-label={t('gameStreamed')}
+            title={t('gameStreamed')}
+            className="ml-auto shrink-0 text-accent"
+          >
+            <StreamIcon size="w-4 h-4" />
+          </span>
+        )}
       </span>
       {summary ? (
         <GameScoreline teams={summary.teams} scores={summary.scores} />

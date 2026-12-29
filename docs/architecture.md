@@ -140,6 +140,7 @@ id: 1
 data: {"v":1,"id":"…","order":1,…}
 ```
 
+- **The game's streaming link** comes in a `stream` message, the address or `null`, first to every viewer and again when it changes. It has no id, so it does not count as an event.
 - **A deleted game** ends its streams with a `gone` message, so its followers say so instead of connecting again.
 - **Each message's id is the event's order.** A browser that connects again sends the last one as `Last-Event-ID` and gets what follows. `?from=<order>` asks the same for a new connection.
 - **Between instances**, whatever adds, changes or removes a game or its events notifies a Postgres channel with the tournament's id and the game's (`announce`), in the same transaction. Every instance with viewers listens on a connection of its own and reads the new events from the table. The notification carries no events, and a viewer is always sent them in order, so a late or lost notification delays them and never skips one.
@@ -157,6 +158,7 @@ data: {"v":1,"id":"…","order":1,…}
 - **A game's line is worked out from its events** (`gameSummary` in core), never stored: the teams and their colours, the score, and whether it is in progress, was left or has finished. While somebody watches, only the new events are read.
 - **The clock is sent as the instant it was at zero**, or as its seconds if it is stopped, so a game sends nothing just because time passes.
 - **One game cannot break the list.** Without events it is listed as not started. With an event that cannot be read, from a newer version for instance, it is listed as it was up to there, and says so.
+- **The streaming link is a column of the game too**, for anyone to see. An organizer sets it with `PUT …/games/:gameId` (`gameDetailsSchema`, http and https only), which calls `announce`, so the lists and whoever has the game open get it at once.
 - **The scorekeeper's name is for organizers only.** It is a column of the game, not an event, and is added to the list only by the organizers' routes. What the public page gets (`GameListing` in contracts) does not have it.
 
 ### The public page

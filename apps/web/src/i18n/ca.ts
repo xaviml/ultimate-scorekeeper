@@ -1435,6 +1435,13 @@ export const ca: typeof en = {
   gameDeleteConfirmNoTeams: 'Eliminar aquest partit? Encara no té res a mostrar. No es pot desfer.',
   liveLost: 'S’ha perdut la connexió. Tornant-ho a provar…',
   followWaiting: 'Carregant el partit. Si encara no ha començat, apareixerà aquí tot sol.',
+  btnWatchStream: 'Veure retransmissió',
+  gameStreamed: 'Es retransmet',
+  streamTitle: 'Enllaç de retransmissió',
+  streamLink: 'Enllaç',
+  gameStreamEdit: 'Enllaç de retransmissió de {match}',
+  streamHint: 'La pàgina pública mostra un botó per veure el partit. Deixa’l buit per treure’l.',
+  streamInvalid: 'Enganxa l’adreça sencera, començant per https://',
   followDeleted: 'Aquest partit s’ha eliminat.',
   followNotFound: 'Aquest partit no existeix. Potser s’ha eliminat.',
   followNewerVersion:

@@ -101,6 +101,7 @@ export default function PublicTournamentScreen({
         gameId={openGame}
         url={publicGameEventsPath(slug, openGame)}
         stored={stored}
+        listedStreamUrl={listed?.streamUrl ?? null}
         lost={followed === null && lost}
         onBack={onBack}
       />

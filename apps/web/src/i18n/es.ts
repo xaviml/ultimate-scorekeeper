@@ -1437,6 +1437,13 @@ export const es: typeof en = {
     '¿Eliminar este partido? Todavía no tiene nada que mostrar. No se puede deshacer.',
   liveLost: 'Se ha perdido la conexión. Volviendo a intentarlo…',
   followWaiting: 'Cargando el partido. Si todavía no ha empezado, aparecerá aquí solo.',
+  btnWatchStream: 'Ver retransmisión',
+  gameStreamed: 'Se retransmite',
+  streamTitle: 'Enlace de retransmisión',
+  streamLink: 'Enlace',
+  gameStreamEdit: 'Enlace de retransmisión de {match}',
+  streamHint: 'La página pública muestra un botón para ver el partido. Déjalo vacío para quitarlo.',
+  streamInvalid: 'Pega la dirección completa, empezando por https://',
   followDeleted: 'Este partido se ha eliminado.',
   followNotFound: 'Este partido no existe. Puede que se haya eliminado.',
   followNewerVersion:

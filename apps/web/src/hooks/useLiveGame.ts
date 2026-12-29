@@ -29,9 +29,12 @@ export interface LiveGame extends FollowedGame {
   end: FollowingEnd | null;
   /** The connection is down, and being tried again. */
   lost: boolean;
+  /** Its streaming link as the game's stream says it, undefined while it has not. */
+  streamUrl: string | null | undefined;
 }
 
 interface Received {
+  streamUrl?: string | null;
   url: string;
   events: readonly GameEvent[];
   clockOffsetMs: number;
@@ -72,13 +75,14 @@ export function useLiveGame(
     let aheadMs = -Infinity;
     let end: FollowingEnd | null = null;
     let lost = false;
+    let streamUrl: string | null | undefined;
     let flush: ReturnType<typeof setTimeout> | undefined;
 
     const publish = () => {
       flush ??= setTimeout(() => {
         flush = undefined;
         const clockOffsetMs = Math.max(serverOffset, aheadMs);
-        setReceived({ url, events: [...events], clockOffsetMs, end, lost });
+        setReceived({ url, events: [...events], clockOffsetMs, end, lost, streamUrl });
       }, BATCH_MS);
     };
 
@@ -112,6 +116,10 @@ export function useLiveGame(
           aheadMs = Math.max(aheadMs, event.atMs - Date.now());
           publish();
         },
+        stream: (data) => {
+          streamUrl = JSON.parse(data) as string | null;
+          publish();
+        },
         gone: () => {
           close();
           end = 'deleted';
@@ -139,6 +147,7 @@ export function useLiveGame(
     };
   }, [url, stored]);
 
-  const { events, clockOffsetMs, end, lost } = received.url === url ? received : nothing(url);
-  return { ...useFollowedGame(gameId, events, clockOffsetMs), end, lost };
+  const { events, clockOffsetMs, end, lost, streamUrl } =
+    received.url === url ? received : nothing(url);
+  return { ...useFollowedGame(gameId, events, clockOffsetMs), end, lost, streamUrl };
 }

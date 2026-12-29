@@ -1494,6 +1494,13 @@ export const en = {
   gameDeleteConfirmNoTeams: 'Delete this game? It has nothing to show yet. This cannot be undone.',
   liveLost: 'Connection lost. Trying again…',
   followWaiting: 'Loading the game. If it has not started yet, it will appear here by itself.',
+  btnWatchStream: 'Watch stream',
+  gameStreamed: 'Streamed',
+  streamTitle: 'Streaming link',
+  streamLink: 'Link',
+  gameStreamEdit: 'Streaming link for {match}',
+  streamHint: 'The public page shows a button to watch the game. Leave it empty to remove it.',
+  streamInvalid: 'Paste the whole address, starting with https://',
   followDeleted: 'This game has been deleted.',
   followNotFound: 'This game does not exist. It may have been deleted.',
   followNewerVersion:

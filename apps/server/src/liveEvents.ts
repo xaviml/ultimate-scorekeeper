@@ -8,8 +8,8 @@ import { forOrganizers, forPublic, gameList, type ListedGame } from './gameList'
 
 /**
  * Sends what happens to whoever is watching, as Server-Sent Events. There are two things
- * to watch: a game, whose events are sent, the stored ones first and then each new one;
- * and a tournament's list of games, sent whole and then each game that changes.
+ * to watch: a game, whose events are sent, the stored ones first and then each new one,
+ * along with its streaming link; and a tournament's list of games, sent whole and then each game that changes.
  *
  * Any instance can serve any viewer, because what is new arrives through Postgres
  * (`LISTEN`, notified by `announce`) and is read from the tables. A notification only
@@ -62,15 +62,15 @@ const frame = (type: string, data: string) => encoder.encode(`event: ${type}\nda
 /** The server's time, by which a viewer corrects its own clock. Also the heartbeat. */
 const clockFrame = () => frame('clock', String(Date.now()));
 
-/**
- * What is watched, as it is sent. Each thing that happens to it has a number, from 1, and
- * a viewer is known by the last one it has been sent.
- */
+/** What is watched, as it is sent. */
 interface Source {
-  /** The number of the last thing that has happened, 0 until it has been read once. */
-  last(): number;
-  /** What brings a viewer up to `last` from `seen`. */
-  after(seen: number): Uint8Array[];
+  /** Goes up with each thing that happens to it. */
+  version(): number;
+  /**
+   * For one viewer: each call gives what it has not been sent yet. `from` is the order of
+   * the first event one of a game wants.
+   */
+  cursor(from: number): () => Uint8Array[];
   /** Reads whatever has been stored since the last time. False if it is no longer there. */
   read(): Promise<boolean>;
 }
@@ -88,22 +88,42 @@ interface Feed {
   pull(): void;
 }
 
-/** A game: its events, numbered by their order. */
+/**
+ * A game: its events from the order `from` on, and `stream`, its streaming link, which is
+ * first sent to every viewer and again when it changes. That one has no id, so it does not
+ * move the order a viewer asks from when it connects again.
+ */
 function gameSource(db: Database, ref: GameRef): Source {
   const frames: Uint8Array[] = [];
+  /** Undefined until it has been read once. */
+  let link: { url: string | null; frame: Uint8Array } | undefined;
+  let version = 0;
   return {
-    last: () => frames.length,
-    after: (seen) => frames.slice(seen),
+    version: () => version,
+    cursor(from) {
+      let seen = from - 1;
+      let sent: typeof link;
+      return () => {
+        const messages = frames.slice(seen);
+        seen += messages.length;
+        if (link !== sent) messages.push((sent = link)!.frame);
+        return messages;
+      };
+    },
     async read() {
       const events = await readEvents(db, ref, frames.length + 1);
-      for (const event of events) frames.push(eventFrame(event));
-      if (events.length > 0) return true;
-      // Called for no new event: it may be because there is no game any more.
+      // After the events, so that a game deleted meanwhile is told as gone.
       const [game] = await db
-        .select({ id: games.id })
+        .select({ streamUrl: games.streamUrl })
         .from(games)
         .where(and(eq(games.tournamentId, ref.tournamentId), eq(games.id, ref.gameId)));
-      return game !== undefined;
+      if (!game) return false;
+      for (const event of events) frames.push(eventFrame(event));
+      const changed = !link || game.streamUrl !== link.url;
+      if (changed)
+        link = { url: game.streamUrl, frame: frame('stream', JSON.stringify(game.streamUrl)) };
+      if (changed || events.length > 0) version++;
+      return true;
     },
   };
 }
@@ -124,15 +144,26 @@ function gamesSource(
   /** Each game as text, and the number of its last change. */
   const texts = new Map<string, { text: string; frame: Uint8Array; changed: number }>();
   const removed = new Map<string, number>();
+  // Each change has a number, from 1, and a viewer is known by the last one it has been sent.
+  /** What brings a viewer up to `last` from `seen`. */
+  const after = (seen: number) => {
+    if (seen === 0)
+      return [(whole ??= frame('games', `[${[...texts.values()].map((g) => g.text).join()}]`))];
+    return [
+      ...[...texts.values()].filter((game) => game.changed > seen).map((game) => game.frame),
+      ...[...removed].filter(([, at]) => at > seen).map(([id]) => frame('gone', id)),
+    ];
+  };
   return {
-    last: () => last,
-    after(seen) {
-      if (seen === 0)
-        return [(whole ??= frame('games', `[${[...texts.values()].map((g) => g.text).join()}]`))];
-      return [
-        ...[...texts.values()].filter((game) => game.changed > seen).map((game) => game.frame),
-        ...[...removed].filter(([, at]) => at > seen).map(([id]) => frame('gone', id)),
-      ];
+    version: () => last,
+    cursor() {
+      let seen = 0;
+      return () => {
+        if (seen >= last) return [];
+        const messages = after(seen);
+        seen = last;
+        return messages;
+      };
     },
     async read() {
       const next = last + 1;
@@ -260,12 +291,12 @@ export function createLiveEvents(
       try {
         while (stale) {
           stale = false;
-          const before = source.last();
+          const before = source.version();
           const there = await source.read();
           for (const viewer of [...feed.viewers]) {
             if (!there) viewer.end(frame('gone', id));
             // Not for nothing new, which would put off the heartbeat of a quiet stream.
-            else if (source.last() > before) viewer.wake();
+            else if (source.version() > before) viewer.wake();
           }
         }
       } catch (error) {
@@ -280,9 +311,10 @@ export function createLiveEvents(
     return feed;
   }
 
-  /** A stream of what happens to `id` after `seen`. */
-  function stream(id: string, sourceOf: () => Source, seen: number): ReadableStream<Uint8Array> {
+  /** A stream of what happens to `id`, a game's events from the order `from` on. */
+  function stream(id: string, sourceOf: () => Source, from = 1): ReadableStream<Uint8Array> {
     let feed: Feed | undefined;
+    let next: () => Uint8Array[];
     let ended = false;
     let wake = () => {};
     let viewer: Viewer;
@@ -309,13 +341,14 @@ export function createLiveEvents(
           },
         };
         feed = feeds.get(id) ?? openFeed(id, sourceOf());
+        next = feed.source.cursor(from);
         feed.viewers.add(viewer);
         if (!listening) void startListening();
       },
       // Called when the viewer is ready for more. It has to send something.
       async pull(controller) {
-        const { source } = feed!;
-        while (!ended && seen >= source.last()) {
+        let messages: Uint8Array[] = [];
+        while (!ended && (messages = next()).length === 0) {
           const quiet = await new Promise<boolean>((resolve) => {
             const heartbeat = setTimeout(() => resolve(true), heartbeatMs);
             wake = () => {
@@ -326,8 +359,7 @@ export function createLiveEvents(
           if (quiet && !ended) return controller.enqueue(clockFrame());
         }
         if (ended) return;
-        for (const message of source.after(seen)) controller.enqueue(message);
-        seen = source.last();
+        for (const message of messages) controller.enqueue(message);
       },
       cancel: leave,
     });
@@ -336,17 +368,16 @@ export function createLiveEvents(
   // No stream ends by itself while what it is about exists. Whoever calls has
   // already decided that this viewer may see it.
   return {
-    /** A game's events from the order `from` on, and `gone` if it is deleted. */
-    streamGame: (ref: GameRef, from: number) =>
-      stream(ref.gameId, () => gameSource(db, ref), from - 1),
+    /** A game's events from the order `from` on, its link, and `gone` if it is deleted. */
+    streamGame: (ref: GameRef, from: number) => stream(ref.gameId, () => gameSource(db, ref), from),
 
     /** A tournament's games with what only its organizers may see. */
     streamOrganizerGames: (tournamentId: string) =>
-      stream(tournamentId, () => gamesSource(db, tournamentId, forOrganizers), 0),
+      stream(tournamentId, () => gamesSource(db, tournamentId, forOrganizers)),
 
     /** The same games with nothing that anyone may not see. */
     streamPublicGames: (tournamentId: string) =>
-      stream(publicList(tournamentId), () => gamesSource(db, tournamentId, forPublic), 0),
+      stream(publicList(tournamentId), () => gamesSource(db, tournamentId, forPublic)),
 
     /** Ends every stream, for the server to stop. */
     close() {
