@@ -21,7 +21,7 @@ import {
   useRoute,
 } from './hooks/useRoute';
 import { usePreservedScroll } from './hooks/usePreservedScroll';
-import { useGame, useGameDispatch } from './state/gameHooks';
+import { useGame, useGameDispatch, useTournament } from './state/gameHooks';
 import { pagesUnder, parseRoute, phaseRoute, type Route } from './state/route';
 import { requestTeamsLeave, teamsDraftDirty } from './state/teamsDraft';
 import type { GameState } from '@scorekeeper/core';
@@ -50,7 +50,8 @@ function startRoute(route: Route, phase: GameState['phase']): Route {
  *
  * - **the game moves, the address follows**: starting a game goes to the game page,
  *   ending or leaving it to the report, "back to the game" back to it, and a new game
- *   home to setup, clearing the pages of the game that is gone off the history;
+ *   home to setup, clearing the pages of the game that is gone off the history (and,
+ *   after a tournament game, on to the scorekeeper link it came from);
  * - **the address moves, the game follows**: the browser's back from the report to
  *   the game page is "back to the game", and back from a game in progress is the one
  *   move that asks first — the game page is put back and the screen is told, so it
@@ -82,18 +83,24 @@ export default function App() {
 
   const routeRef = useRef(route);
   routeRef.current = route;
-  const prevPhase = useRef(state.phase);
+  const { entries } = useTournament();
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const prevGame = useRef({ phase: state.phase, id: state.id });
   useEffect(() => {
-    const prev = prevPhase.current;
-    prevPhase.current = state.phase;
-    if (prev === state.phase) return;
+    const prev = prevGame.current;
+    prevGame.current = { phase: state.phase, id: state.id };
+    if (prev.phase === state.phase) return;
     const at = routeRef.current.name;
-    if (state.phase === 'config') home();
-    else if (state.phase === 'game') {
+    if (state.phase === 'config') {
+      // After a tournament game, back to its link, where the next one is started.
+      const token = entriesRef.current.find((e) => e.gameId === prev.id)?.token;
+      home(token === undefined ? undefined : { name: 'scorekeeper', token });
+    } else if (state.phase === 'game') {
       if (at === 'report') back({ name: 'game' });
       else if (at !== 'game') navigate({ name: 'game' });
     } else if (at !== 'report') navigate({ name: 'report' });
-  }, [state.phase]);
+  }, [state.phase, state.id]);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -188,7 +195,7 @@ export default function App() {
     phase === 'config' ? (
       <ConfigScreen />
     ) : phase === 'game' || route.name === 'game' ? (
-      <GameScreen backRequest={backRequest} />
+      <GameScreen key={state.id} backRequest={backRequest} />
     ) : null;
 
   return (

@@ -59,7 +59,19 @@ export function loadTournamentGame(gameId: string): TournamentGame | null {
 /** False when it could not be stored: the game goes on, but closing the tab would lose it. */
 export function saveTournamentGame(gameId: string, game: TournamentGame): boolean {
   const key = PREFIX + gameId;
-  const stored: StoredGame = { ...game, savedAtMs: Date.now() };
+  // Events are only ever added, so a longer list of the same game is not replaced: it is
+  // from the tab scoring it, and this one is from a tab that is only sending it.
+  const before = read(key);
+  const last = game.events.length - 1;
+  const longer =
+    before &&
+    before.events.length > game.events.length &&
+    before.events[last]?.id === game.events[last]?.id;
+  const stored: StoredGame = {
+    ...game,
+    events: longer ? before.events : game.events,
+    savedAtMs: Date.now(),
+  };
   const text = JSON.stringify(stored);
   const write = () => {
     try {

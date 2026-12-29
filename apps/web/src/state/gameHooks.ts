@@ -1,6 +1,7 @@
 import { createContext, useContext, type Dispatch } from 'react';
 import type { Occurrence } from './assistOccurrence';
-import type { Action, GameState } from '@scorekeeper/core';
+import type { Action, GameReplay, GameState } from '@scorekeeper/core';
+import type { TournamentEntry } from './tournamentEntries';
 
 export const StateCtx = createContext<GameState | null>(null);
 export const DispatchCtx = createContext<Dispatch<Action> | null>(null);
@@ -42,4 +43,21 @@ export function useGameDispatch(): Dispatch<Action> {
 }
 export function useAssist(): Occurrence | null {
   return useContext(AssistCtx);
+}
+
+/** The tournament games of this phone (see tournamentEntries.ts). Provided by GameProvider. */
+export const TournamentCtx = createContext<{
+  entries: readonly TournamentEntry[];
+  /** Whether the game in hand is one of them. */
+  inTournament: boolean;
+  /** Takes a tournament game in hand, one just registered or one to go on with. */
+  open: (game: GameReplay, entry: TournamentEntry) => void;
+  /** A link that replaced another sends what the games of its division have left. */
+  adopt: (divisionId: string, token: string) => void;
+} | null>(null);
+
+export function useTournament() {
+  const c = useContext(TournamentCtx);
+  if (!c) throw new Error('useTournament outside GameProvider');
+  return c;
 }

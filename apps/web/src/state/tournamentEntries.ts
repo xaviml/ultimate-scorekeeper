@@ -1,0 +1,50 @@
+import { loadTournamentGame } from './tournamentGameStorage';
+
+/**
+ * Which of this phone's games are a tournament's, and the scorekeeper link each one is
+ * sent with. A game with no entry is a local one, and never reaches our server. Their
+ * events are in tournamentGameStorage.ts. In localStorage, the latest last.
+ */
+const STORAGE_KEY = 'ultimate-scorekeeper:tournament-entries';
+
+export interface TournamentEntry {
+  gameId: string;
+  token: string;
+  divisionId: string;
+  /** The scorekeeper moved on to a new game: this one is no longer offered to continue. */
+  left?: boolean;
+}
+
+function read(): TournamentEntry[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    return Array.isArray(stored) ? (stored as TournamentEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The entries with one added, or changed where it was. */
+export const withEntry = (all: readonly TournamentEntry[], entry: TournamentEntry) =>
+  all.some((e) => e.gameId === entry.gameId)
+    ? all.map((e) => (e.gameId === entry.gameId ? entry : e))
+    : [...all, entry];
+
+function write(entries: readonly TournamentEntry[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    /* storage unavailable: the game is known to be a tournament's while the app is open */
+  }
+}
+
+/** Read and written one entry at a time, so that another tab's are kept. */
+export const saveEntry = (entry: TournamentEntry) => write(withEntry(read(), entry));
+
+/** The entries, without those of games that are no longer stored, except the one in hand. */
+export function loadEntries(currentGameId: string): TournamentEntry[] {
+  const all = read();
+  const kept = all.filter((e) => e.gameId === currentGameId || loadTournamentGame(e.gameId));
+  if (kept.length < all.length) write(kept);
+  return kept;
+}

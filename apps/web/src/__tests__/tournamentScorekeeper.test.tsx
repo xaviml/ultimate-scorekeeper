@@ -1,0 +1,324 @@
+import type { DivisionRules, GameRegistration, ScorekeeperEntry } from '@scorekeeper/contracts';
+import { replayGame, type GameEvent } from '@scorekeeper/core';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { divisionRulesFrom, GRASS_TEMPLATE } from '../state/templates';
+import { FakeEventServer } from './fakeEventServer';
+
+const RULES: DivisionRules = {
+  ...divisionRulesFrom(GRASS_TEMPLATE),
+  waterBreaks: { enabled: true, atScores: [4, 12], durationSeconds: 180 },
+};
+const TEAMS = [
+  { id: 'f', name: 'FOXES', color: '#00aa00' },
+  { id: 'r', name: 'RAVENS', color: '#111111' },
+];
+
+/** Our server, as far as a scorekeeper goes. */
+const server = {
+  rules: RULES,
+  revoked: false,
+  /** A token that was revoked while another works. */
+  dead: '',
+  down: false,
+  /** What it answers to a registration instead of storing it. */
+  changed: false,
+  games: new Map<string, FakeEventServer>(),
+  registrations: [] as GameRegistration[],
+  requests: [] as string[],
+};
+
+const json = (body: unknown) => new Response(JSON.stringify(body));
+
+async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const path = new URL(String(input), location.origin).pathname;
+  server.requests.push(path);
+  if (server.down) throw new TypeError('Failed to fetch');
+  const [, token, gameId, events] =
+    /^\/api\/public\/links\/([^/]+)(?:\/games\/([^/]+)(\/events)?)?$/.exec(path) ?? [];
+  if (!token) return new Response(null, { status: 404 });
+  if (!gameId) {
+    const entry: ScorekeeperEntry = {
+      tournament: 'Spring Cup',
+      division: 'Mixed',
+      revoked: server.revoked,
+      setup: server.revoked ? null : { divisionId: 'd1', rules: server.rules, teams: TEAMS },
+    };
+    return json(entry);
+  }
+  if (server.revoked || token === server.dead) return new Response(null, { status: 410 });
+  const body = JSON.parse(String(init!.body)) as GameRegistration & { events: GameEvent[] };
+  if (events) return json(server.games.get(gameId)!.append(body.events));
+  if (server.changed) return json({ ok: false, reason: 'changed' });
+  server.registrations.push(body);
+  const game = new FakeEventServer();
+  game.append([body.start as GameEvent]);
+  server.games.set(gameId, game);
+  return json({ ok: true });
+}
+
+async function openApp(path: string) {
+  cleanup();
+  vi.resetModules();
+  const { default: App } = await import('../App');
+  const { I18nProvider } = await import('../i18n');
+  const { GameProvider } = await import('../state/GameContext');
+  history.replaceState(null, '', path);
+  render(
+    <I18nProvider>
+      <GameProvider>
+        <App />
+      </GameProvider>
+    </I18nProvider>,
+  );
+}
+
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const press = async (name: string | RegExp) => fireEvent.click(await button(name));
+const select = (label: string) => screen.getByRole<HTMLSelectElement>('combobox', { name: label });
+const nameBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Your name' });
+
+async function fillIn() {
+  await screen.findByRole('textbox', { name: 'Your name' });
+  fireEvent.change(nameBox(), { target: { value: 'Robin' } });
+  fireEvent.change(select('Team 1'), { target: { value: 'r' } });
+  fireEvent.change(select('Team 2'), { target: { value: 'f' } });
+}
+
+/** The start of the setup, which the hidden local one has too. */
+const startButton = () =>
+  screen.getAllByRole<HTMLButtonElement>('button', { name: 'Start game' }).slice(-1)[0]!;
+
+async function startGame() {
+  await fillIn();
+  fireEvent.click(startButton());
+  await waitFor(() => expect(location.pathname).toBe('/game'));
+}
+
+const stored = () => [...server.games.entries()][0]!;
+const onServer = () => {
+  const [gameId, game] = stored();
+  return replayGame(gameId, game.events).state;
+};
+
+/** Plays the first point, which the first team wins. */
+async function score() {
+  fireEvent.click(await button('Start game'));
+  await press(/pull thrown/i);
+  await press('RAVENS: 0');
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  Object.assign(server, {
+    rules: RULES,
+    revoked: false,
+    dead: '',
+    down: false,
+    changed: false,
+    games: new Map(),
+    registrations: [],
+    requests: [],
+  });
+  vi.stubGlobal('fetch', vi.fn(answer));
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.stubEnv('VITE_TOURNAMENTS', 'true');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('starting a game from a division’s link', () => {
+  it('asks only for what is decided on the field, and registers the game', async () => {
+    await openApp('/join/abc');
+    await fillIn();
+    expect(screen.queryByText('Template')).not.toBeVisible();
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+
+    expect(server.registrations).toMatchObject([
+      { scorekeeper: 'Robin', teams: { A: 'r', B: 'f' } },
+    ]);
+    const { config } = onServer();
+    expect(config).toMatchObject(RULES);
+    expect(config.teams).toEqual({
+      A: { name: 'RAVENS', color: '#111111' },
+      B: { name: 'FOXES', color: '#00aa00' },
+    });
+    expect(config.statsMode).toBe('none');
+  });
+
+  it('sends each thing that happens', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+  });
+
+  it('leaves the phone’s saved teams alone', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    expect(localStorage.getItem('ultimate-scorekeeper:saved-teams')).toBeNull();
+  });
+
+  it('cannot start without a name and two teams', async () => {
+    await openApp('/join/abc');
+    await screen.findByRole('textbox', { name: 'Your name' });
+    expect(startButton()).toBeDisabled();
+    expect(screen.getByText('Enter your name')).toBeInTheDocument();
+    fireEvent.change(nameBox(), { target: { value: 'Robin' } });
+    expect(screen.getByText('Choose the two teams')).toBeInTheDocument();
+  });
+
+  it('can drop the water break the division has', async () => {
+    await openApp('/join/abc');
+    await fillIn();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Water breaks' }));
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    expect(onServer().config.waterBreaks.enabled).toBe(false);
+  });
+
+  it('says nothing of water breaks the division does not have', async () => {
+    server.rules = { ...RULES, waterBreaks: { ...RULES.waterBreaks, enabled: false } };
+    await openApp('/join/abc');
+    await fillIn();
+    expect(screen.queryByRole('checkbox', { name: 'Water breaks' })).toBeNull();
+  });
+
+  it('needs a connection', async () => {
+    await openApp('/join/abc');
+    await fillIn();
+    server.down = true;
+    fireEvent.click(startButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('needs a connection');
+    expect(location.pathname).toBe('/join/abc');
+
+    server.down = false;
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    expect(server.games.size).toBe(1);
+  });
+
+  it('keeps what was chosen when the division has changed', async () => {
+    await openApp('/join/abc');
+    await fillIn();
+    server.changed = true;
+    fireEvent.click(startButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed the division');
+    expect(select('Team 1').value).toBe('r');
+  });
+});
+
+describe('a game already started', () => {
+  it('is there to go on with after the tab is closed, with what was not sent', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await score();
+
+    sessionStorage.clear();
+    server.down = false;
+    await openApp('/join/abc');
+    await press('Continue game');
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+    expect(server.games.size).toBe(1);
+  });
+
+  it('can be gone on with when there is no connection', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+
+    sessionStorage.clear();
+    server.down = true;
+    await openApp('/join/abc');
+    await press('Continue game');
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+  });
+
+  it('asks before it replaces a local game being played', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+
+    sessionStorage.clear();
+    await openApp('/');
+    fireEvent.change(screen.getByLabelText('Team 1'), { target: { value: 'OWLS' } });
+    fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'CROWS' } });
+    await press('Start game');
+    fireEvent.click(await button('Start game'));
+    await openApp('/join/abc');
+    await press('Continue game');
+    expect(location.pathname).toBe('/join/abc');
+    await press('Leave');
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+  });
+
+  it('survives a reload', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+    await openApp('/game');
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+  });
+
+  it('is sent with the link that replaced its own', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await score();
+
+    sessionStorage.clear();
+    server.down = false;
+    server.dead = 'abc';
+    await openApp('/join/next');
+    await press('Continue game');
+    await waitFor(() => expect(server.requests.slice(-1)[0]).toContain('/links/next/games/'));
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+  });
+
+  it('sends nothing more, and is not gone back into, once the link is revoked', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.revoked = true;
+    await score();
+
+    await openApp('/join/abc');
+    expect(await screen.findByRole('alert')).toHaveTextContent('has been revoked');
+    expect(screen.queryByRole('button', { name: 'Continue game' })).toBeNull();
+    expect(stored()[1].events).toHaveLength(1);
+  });
+
+  it('leads back to its link for the next one, leaving the local setup clean', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+    await press('Menu');
+    await press('Start new game');
+    await press('Leave');
+
+    await waitFor(() => expect(location.pathname).toBe('/join/abc'));
+    expect(screen.queryByRole('button', { name: 'Continue game' })).toBeNull();
+    await act(async () => history.back());
+    await waitFor(() => expect(location.pathname).toBe('/'));
+    expect(screen.queryByDisplayValue('RAVENS')).toBeNull();
+  });
+});
+
+describe('a local game', () => {
+  it('never reaches our server', async () => {
+    await openApp('/');
+    fireEvent.change(screen.getByLabelText('Team 1'), { target: { value: 'RAVENS' } });
+    fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'FOXES' } });
+    await press('Start game');
+    await score();
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+    expect(server.requests).toEqual([]);
+  });
+});

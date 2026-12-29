@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   advanceClock,
+  type GameEvent,
   createInitialState,
   currentWhistle,
   gameReducer,
@@ -11,7 +20,7 @@ import {
   type Action,
   type GameReplay,
 } from '@scorekeeper/core';
-import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx } from './gameHooks';
+import { AssistCtx, CurrentGameCtx, DispatchCtx, StateCtx, TournamentCtx } from './gameHooks';
 import { useAssistQueue } from '../hooks/useAssistQueue';
 import { useHeartbeat } from '../hooks/useHeartbeat';
 import { whistle } from '../audio/whistle';
@@ -19,6 +28,10 @@ import { loadSoundEnabled } from './uiPreferences';
 import { loadPersistedGame, persistGame } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
 import { saveTeam } from './rosterStorage';
+import { loadEntries, saveEntry, withEntry, type TournamentEntry } from './tournamentEntries';
+import { loadTournamentGame, saveTournamentGame } from './tournamentGameStorage';
+import { TournamentSender } from './TournamentSender';
+import { tournamentsEnabled } from './tournaments';
 
 /** A game on one phone never changes hands, so its control number is always the first. */
 const CONTROL = 1;
@@ -30,11 +43,16 @@ interface Tap {
   id: string;
 }
 
+/** What a game that is not the one in hand has to send beyond what is stored. */
+const NO_EVENTS: readonly GameEvent[] = [];
+
 /**
  * The game in hand is its list of events, and `state` is what they add up to (see
  * gameEvent.ts). Every action but these two goes into the list.
  */
-function tapReducer(game: GameReplay, { action, atMs, id }: Tap): GameReplay {
+function tapReducer(game: GameReplay, tap: Tap | { load: GameReplay }): GameReplay {
+  if ('load' in tap) return tap.load;
+  const { action, atMs, id } = tap;
   switch (action.type) {
     case 'TICK':
       return advanceClock(game, action.now ?? atMs);
@@ -57,9 +75,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => loadPersistedGame() ?? replayFrom(createInitialState()),
   );
   const { state, events } = game;
+
+  const [entries, setEntries] = useState(() => (tournamentsEnabled() ? loadEntries(state.id) : []));
+  const entry = entries.find((e) => e.gameId === state.id);
+  const inTournament = entry !== undefined;
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
+  const keepEntry = useCallback((next: TournamentEntry) => {
+    saveEntry(next);
+    setEntries((all) => withEntry(all, next));
+  }, []);
+
   const dispatch = useCallback(
-    (action: Action) => tap({ action, atMs: Date.now(), id: uid() }),
-    [],
+    (action: Action) => {
+      const own = entryRef.current;
+      if (action.type === 'BACK_TO_CONFIG' && own) {
+        keepEntry({ ...own, left: true });
+        // A clean setup, not one filled in with the tournament's rules and teams.
+        tap({ load: replayFrom(createInitialState()) });
+      } else tap({ action, atMs: Date.now(), id: uid() });
+    },
+    [keepEntry],
   );
 
   useEffect(() => {
@@ -100,8 +136,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // what keeps the other team's from being wiped (see saveTeam).
   const lineTracked = lineTeam(state.config);
   const savedLines = state.config.lines.saved;
+  // A tournament's teams are its own, and stay out of the phone's saved ones.
   useEffect(() => {
-    if (state.phase !== 'game') return;
+    if (state.phase !== 'game' || inTournament) return;
     const lines = savedLines;
     saveTeam({
       ...state.config.teams.A,
@@ -113,7 +150,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       players: state.config.players.B,
       ...(lineTracked === 'B' ? { lines } : {}),
     });
-  }, [state.phase, state.config.teams, state.config.players, lineTracked, savedLines]);
+  }, [
+    state.phase,
+    state.config.teams,
+    state.config.players,
+    lineTracked,
+    savedLines,
+    inTournament,
+  ]);
 
   // Warn before closing/refreshing while configuring or mid-game — sessionStorage
   // means a closed tab can't be recovered, so this is the only guard against
@@ -193,11 +237,47 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const current = useMemo(() => ({ state, dispatch }), [state, dispatch]);
 
+  const open = useCallback(
+    (next: GameReplay, own: TournamentEntry) => {
+      const { id } = next.state;
+      // A game just registered has its first event on the server already.
+      if (!loadTournamentGame(id))
+        saveTournamentGame(id, { events: next.events, confirmed: 1, lostControlTo: null });
+      keepEntry(own);
+      // Going back to a game is not the moment to blow its last whistle again.
+      lastWhistleKey.current = currentWhistle(next.state)?.key ?? null;
+      tap({ load: next });
+    },
+    [keepEntry],
+  );
+  const adopt = useCallback(
+    (divisionId: string, token: string) =>
+      setEntries((all) => {
+        const old = all.filter((e) => e.divisionId === divisionId && e.token !== token);
+        for (const e of old) saveEntry({ ...e, token });
+        return old.length === 0 ? all : all.map((e) => (old.includes(e) ? { ...e, token } : e));
+      }),
+    [],
+  );
+  const tournament = useMemo(
+    () => ({ entries, inTournament, open, adopt }),
+    [entries, inTournament, open, adopt],
+  );
+
   return (
     <CurrentGameCtx.Provider value={current}>
       <StateCtx.Provider value={state}>
         <DispatchCtx.Provider value={dispatch}>
-          <AssistCtx.Provider value={assist}>{children}</AssistCtx.Provider>
+          <TournamentCtx.Provider value={tournament}>
+            <AssistCtx.Provider value={assist}>{children}</AssistCtx.Provider>
+          </TournamentCtx.Provider>
+          {entries.map((e) => (
+            <TournamentSender
+              key={e.gameId}
+              entry={e}
+              events={e.gameId === state.id ? events : NO_EVENTS}
+            />
+          ))}
         </DispatchCtx.Provider>
       </StateCtx.Provider>
     </CurrentGameCtx.Provider>

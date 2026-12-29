@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, with a scorekeeper link for each division, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though no game sends its events to the server yet, so the panel has no games to show. The phone's half of sending them is ready ([the outbox](#sending-them-from-the-phone)), waiting for an endpoint. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, with a scorekeeper link for each division, behind the `VITE_TOURNAMENTS` flag. A scorekeeper starts a game from a division's link, the phone sends its events as they happen ([the outbox](#sending-them-from-the-phone)), and the organizers follow the tournament's games live from its panel. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -108,7 +108,7 @@ The game an event belongs to is not in the event: it is the list the event is in
 
 **Checking an event that arrives.** Phones have no account, so the server cannot trust what they send. `parseGameEvent` in [`packages/contracts`](../packages/contracts/src/gameEvent.ts) checks the shape of an event and the size of everything in it, and drops what it does not know. It tells an event from a newer version of the app, which is not an error of the sender, from a malformed one. It does not check whether the action is legal in its game: that is for the rebuild. Nor does it limit how much arrives in one request: `eventBatchRequestSchema` limits the events, and the bytes are for the endpoint.
 
-**Storing them.** [`apps/server/src/gameEvents.ts`](../apps/server/src/gameEvents.ts) adds the events of a batch that the game does not have yet, all of them or none: each needs the game's control number and the next order. Appends to one game take turns, on whichever instance they run, and the database's keys allow one event per order and per id. No endpoint calls it yet.
+**Storing them.** [`apps/server/src/gameEvents.ts`](../apps/server/src/gameEvents.ts) adds the events of a batch that the game does not have yet, all of them or none: each needs the game's control number and the next order. Appends to one game take turns, on whichever instance they run, and the database's keys allow one event per order and per id. A scorekeeper link is what lets a phone call it (see [Scorekeeper links](#scorekeeper-links)).
 
 `gameEvent.test.ts` holds this in place: 60 random games with every kind of action are scored straight on the reducer, and rebuilt from their events on a "device" with another clock and other ids.
 
@@ -210,7 +210,9 @@ The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `u
 
 The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
 
-Still missing: the endpoint, which takes the events of whoever holds a scorekeeper link; a tournament game on the phone that uses the outbox; its indicator and list of unsent actions; and taking control. Until the last one, nothing stops two tabs of one phone from scoring the same game, and they would overwrite each other's stored events.
+Still missing: the outbox's indicator and list of unsent actions, and taking control. Until the latter, nothing stops two tabs of one phone from scoring the same game.
+
+**On the phone**, a game is a tournament's when `tournamentEntries.ts` has an entry for it, with the link it is sent with; any other game is local and never reaches the server. Every game with an entry has an outbox for as long as the app is open, so what a game left behind is still sent. The entry is also what lets the link's page offer to go on with a game after the tab is closed, without a connection too, and a link that replaced another takes over the games of its division.
 
 [tournament-mode.md](tournament-mode.md#connection-and-game-control) describes the same rules as the user sees them.
 
@@ -225,7 +227,16 @@ The server delivers the app at the same address as the API: its files, and `inde
 
 ## Scorekeeper links
 
-Each division has at most one link that works, `/join/<token>`, which its organizers make, replace and revoke ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `rate_limits`.
+Each division has at most one link that works, `/join/<token>`, which its organizers make, replace and revoke ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `rate_limits`: reading it, starting a game and sending events each on a count of its own.
+
+Two requests do something with a link ([`linkGames.ts`](../apps/server/src/linkGames.ts)), and a revoked one is answered 410:
+
+| Under `/api/public/links/:token` | What it does                                                                                                                                                                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT /games/:gameId`             | Registers a game of the division, with its two teams, the scorekeeper's name and its first event, or nothing. The id is the phone's, so it can be asked again. A game that does not follow the division's rules (only the water break can be dropped) or team names is answered `changed` |
+| `POST /games/:gameId/events`     | Adds events to a game of the division, through `appendEvents`                                                                                                                                                                                                                             |
+
+Any holder of a division's link can send events to any of its games: what tells one phone from another is the control number, which only taking control will move.
 
 ## Data model
 

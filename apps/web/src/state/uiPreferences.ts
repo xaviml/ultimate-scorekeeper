@@ -165,3 +165,24 @@ export function watchSystemTheme(): void {
     if (loadTheme() === 'system') applyTheme('system');
   });
 }
+
+/*
+ * The name a scorekeeper gave for a tournament game, offered again for the next one.
+ */
+const SCOREKEEPER_NAME_KEY = 'ultimate-scorekeeper:scorekeeper-name';
+
+export function loadScorekeeperName(): string {
+  try {
+    return localStorage.getItem(SCOREKEEPER_NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveScorekeeperName(name: string): void {
+  try {
+    localStorage.setItem(SCOREKEEPER_NAME_KEY, name);
+  } catch {
+    /* storage unavailable: it is typed again next time */
+  }
+}
