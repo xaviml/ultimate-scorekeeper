@@ -1388,6 +1388,13 @@ export const es: typeof en = {
   divisionPerSide: '{n} por equipo',
   divisionWaterOn: 'Con pausas de hidratación',
   divisionWaterOff: 'Sin pausas de hidratación',
+  divisionStatsHint:
+    'Lo que registran todos los partidos de esta división. El anotador no puede cambiarlo. Los nombres salen del roster de cada equipo.',
+  divisionPassesHint:
+    'Añade un botón Pass junto a Turn: un toque por pase completado y mantener pulsado para quitar el último.',
+  divisionStatGoals: 'Goles y asistencias',
+  divisionStatTurnoverPlayers: 'Quién la pierde y quién defiende',
+  divisionScoreOnly: 'solo el marcador',
   divisionFix: 'Revisa {section} para guardar',
   divisionGone: 'Esta división se ha eliminado.',
   invitationsTitle: 'Invitaciones',
@@ -1487,7 +1494,23 @@ export const es: typeof en = {
     'Este enlace funciona, pero no se puede volver a mostrar. Crea uno nuevo para compartirlo.',
   joinTitle: 'Anotador',
   joinLoading: 'Comprobando el enlace…',
-  joinSoon: 'Todavía no se pueden empezar partidos desde este enlace.',
+  joinName: 'Tu nombre',
+  joinNameHint: 'Solo lo ven los organizadores.',
+  joinChooseTeam: 'Elige un equipo',
+  joinPublic: 'Cualquiera con el enlace del torneo puede seguir este partido en directo.',
+  joinFewTeams: 'Esta división necesita dos equipos. Pide a los organizadores que los añadan.',
+  joinNeedName: 'Escribe tu nombre',
+  joinNeedTeams: 'Elige los dos equipos',
+  joinStarting: 'Empezando…',
+  joinOffline:
+    'No se ha podido contactar con el servidor. Para empezar un partido hace falta conexión.',
+  joinChanged:
+    'Los organizadores acaban de cambiar la división. Revisa lo elegido y empieza otra vez.',
+  joinFailed: 'No se ha podido empezar el partido. Recarga la página y vuelve a probar.',
+  joinInProgress: 'Partido en curso',
+  joinContinue: 'Continuar partido',
+  joinAnother: 'Empezar otro partido',
+  joinWaterHint: 'Desactívalo para jugar este partido sin ellas.',
   joinRevoked: 'Este enlace se ha anulado. Pide el nuevo a la organización.',
   joinNotFound:
     'Este enlace no funciona. Comprueba que esté completo o pídeselo a la organización.',

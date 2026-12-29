@@ -1,0 +1,1 @@
+ALTER TABLE "divisions" ADD COLUMN "stats" jsonb DEFAULT '{"goals":false,"turnovers":false,"turnoverPlayers":false,"passes":false}'::jsonb NOT NULL;

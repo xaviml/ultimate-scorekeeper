@@ -44,6 +44,17 @@ export function DivisionList({
       return { ok: true, data: data.sort((a, b) => a.name.localeCompare(b.name)) };
     });
 
+  /** What its games record, as the dialog's switches have it. */
+  const recorded = ({ goals, turnovers, turnoverPlayers, passes }: TournamentDivision['stats']) => {
+    const names = [
+      goals && t('divisionStatGoals'),
+      turnovers && t('trackTurnoversLabel'),
+      turnovers && turnoverPlayers && t('divisionStatTurnoverPlayers'),
+      turnovers && passes && t('trackPassesLabel'),
+    ].filter(Boolean);
+    return names.length > 0 ? names.join(' · ') : t('divisionScoreOnly');
+  };
+
   const summary = ({ rules }: TournamentDivision) =>
     [
       t(CATEGORY_LABEL[rules.division]),
@@ -85,6 +96,9 @@ export function DivisionList({
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-board leading-tight">{division.name}</p>
                   <p className="pt-0.5 text-xs text-chalk/60">{summary(division)}</p>
+                  <p data-division-stats className="text-xs text-chalk/60">
+                    {t('statsTitle')}: {recorded(division.stats)}
+                  </p>
                 </div>
                 <button
                   type="button"

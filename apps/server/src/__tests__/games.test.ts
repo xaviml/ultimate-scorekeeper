@@ -58,7 +58,8 @@ const tournamentOf = async (who: string) => {
   return (await answered<Tournament>(await ask(who, 'POST', '', details))).id;
 };
 const addDivision = async (who: string, tournamentId: string, name: string) => {
-  const details = { name, rules: defaultConfig };
+  const stats = { goals: false, turnovers: false, turnoverPlayers: false, passes: false };
+  const details = { name, rules: defaultConfig, stats };
   const response = await ask(who, 'POST', `/${tournamentId}/divisions`, details);
   return (await answered<TournamentDivision>(response)).id;
 };

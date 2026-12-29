@@ -2,11 +2,12 @@ import {
   DIVISION_NAME_MAX,
   type DivisionDetails,
   type DivisionRules,
+  type DivisionStats,
   type TournamentDivision,
 } from '@scorekeeper/contracts';
 import { useState } from 'react';
 import { useFieldDrafts } from '../hooks/useFieldDrafts';
-import { useT } from '../i18n/useT';
+import { useT, type Dict } from '../i18n/useT';
 import { isHalfScoreValid } from '../state/gameRules';
 import {
   BEACH_TEMPLATE,
@@ -18,14 +19,16 @@ import { refusalKey } from '../state/tournaments';
 import type { Answer } from '../state/tournamentsApi';
 import { CheckField } from './CheckField';
 import { GameRulesForm, type OpenRuleSections } from './GameRulesForm';
-import { ChevronRightIcon } from './icons';
+import { ChevronRightIcon, StatsIcon } from './icons';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
+import { Section } from './Section';
 import { Segmented } from './Segmented';
 import {
   dialogFooter,
   errorText,
   fieldLabel,
+  hintText,
   inputClass,
   pillClass,
   primaryButton,
@@ -80,6 +83,19 @@ export function DivisionDialog({
     timeouts: false,
     water: false,
   });
+  const [stats, setStats] = useState<DivisionStats>(
+    () =>
+      division?.stats ?? { goals: false, turnovers: false, turnoverPlayers: false, passes: false },
+  );
+  const statSwitch = (key: keyof DivisionStats, label: keyof Dict, hint: keyof Dict) => (
+    <CheckField
+      variant="switch"
+      label={t(label)}
+      hint={t(hint)}
+      checked={stats[key]}
+      onChange={(on) => setStats((s) => ({ ...s, [key]: on }))}
+    />
+  );
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<number | null>(null);
   const halfScoreValid = isHalfScoreValid(rules);
@@ -88,7 +104,7 @@ export function DivisionDialog({
   const submit = async () => {
     setBusy(true);
     setRefused(null);
-    const answer = await save({ name: name.trim(), rules });
+    const answer = await save({ name: name.trim(), rules, stats });
     setBusy(false);
     if (answer.ok) return onSaved(answer.data);
     setRefused(answer.status);
@@ -191,6 +207,18 @@ export function DivisionDialog({
         idPrefix={ID_PREFIX}
         flat
       />
+
+      <Section title={t('statsTitle')} icon={<StatsIcon size="w-4 h-4" />} flat>
+        <p className={hintText}>{t('divisionStatsHint')}</p>
+        {statSwitch('goals', 'trackGoalPlayersLabel', 'trackGoalPlayersHint')}
+        {statSwitch('turnovers', 'trackTurnoversLabel', 'trackTurnoversHint')}
+        {stats.turnovers && (
+          <div className="space-y-3 pl-6">
+            {statSwitch('turnoverPlayers', 'trackTurnoverPlayersLabel', 'trackTurnoverPlayersHint')}
+            {statSwitch('passes', 'trackPassesLabel', 'divisionPassesHint')}
+          </div>
+        )}
+      </Section>
 
       <div className={dialogFooter}>
         {!halfScoreValid && (

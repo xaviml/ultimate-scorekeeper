@@ -2,7 +2,10 @@ import type { GameEvent } from '@scorekeeper/core';
 import type {
   DivisionDetails,
   DivisionLink,
+  EventBatchAnswer,
   GameDetails,
+  GameRegistration,
+  GameRegistrationAnswer,
   InvitationRequest,
   InvitationSent,
   OrganizerGame,
@@ -143,3 +146,32 @@ export const revokeLink = (tournamentId: string, divisionId: string) =>
 /** What a scorekeeper link opens, which anyone holding it may ask. */
 export const fetchScorekeeperEntry = (token: string) =>
   ask<ScorekeeperEntry>(`/public/links${pathOf(token)}`);
+
+/*
+ * What a scorekeeper link lets its holder do with a game of its division.
+ */
+const linkGamePath = (token: string, gameId: string) =>
+  `/public/links${pathOf(token)}/games${pathOf(gameId)}`;
+
+/** An answer that does not say `ok` is not our server's, such as a venue wifi's. */
+const verdict = <T extends { ok: boolean }>(answer: Answer<T>): Answer<T> =>
+  answer.ok && typeof answer.data?.ok !== 'boolean' ? { ok: false, status: 0 } : answer;
+
+export const registerGame = async (token: string, gameId: string, game: GameRegistration) =>
+  verdict(await send<GameRegistrationAnswer>('PUT', linkGamePath(token, gameId), game));
+
+/** For the outbox (state/eventOutbox.ts). */
+export const sendGameEvents = async (
+  token: string,
+  gameId: string,
+  events: readonly GameEvent[],
+  signal: AbortSignal,
+) =>
+  verdict(
+    await ask<EventBatchAnswer>(`${linkGamePath(token, gameId)}/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events }),
+      signal,
+    }),
+  );

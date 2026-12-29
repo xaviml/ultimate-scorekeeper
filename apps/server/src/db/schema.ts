@@ -1,4 +1,4 @@
-import type { DivisionRules } from '@scorekeeper/contracts';
+import type { DivisionRules, DivisionStats } from '@scorekeeper/contracts';
 import type { GameEventAction } from '@scorekeeper/core';
 import { sql } from 'drizzle-orm';
 import {
@@ -41,6 +41,11 @@ export const divisions = pgTable(
     name: text('name').notNull(),
     /** What its new games are played by. */
     rules: jsonb('rules').$type<DivisionRules>().notNull(),
+    /** What they record besides the score. */
+    stats: jsonb('stats')
+      .$type<DivisionStats>()
+      .notNull()
+      .default({ goals: false, turnovers: false, turnoverPlayers: false, passes: false }),
   },
   (table) => [index('divisions_tournament_id_idx').on(table.tournamentId)],
 );

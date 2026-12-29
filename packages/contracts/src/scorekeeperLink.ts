@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { divisionStatsSchema } from './division';
+import { divisionRulesSchema } from './gameRules';
+import { tournamentTeamSchema } from './team';
+import { SCOREKEEPER_NAME_MAX } from './tournamentLimits';
 
 /** A division and the link its scorekeepers get in with, as its organizers see them. */
 export const divisionLinkSchema = z.object({
@@ -18,6 +22,36 @@ export const scorekeeperEntrySchema = z.object({
   division: z.string(),
   /** A revoked link gets nobody in. */
   revoked: z.boolean(),
+  /** What a game is set up with. Null for a revoked link. */
+  setup: z
+    .object({
+      divisionId: z.uuid(),
+      rules: divisionRulesSchema,
+      stats: divisionStatsSchema,
+      /**
+       * By name. A team's colour is where its games start from. The rosters are empty
+       * unless the statistics name players.
+       */
+      teams: z.array(tournamentTeamSchema),
+    })
+    .nullable(),
 });
 
 export type ScorekeeperEntry = z.infer<typeof scorekeeperEntrySchema>;
+
+/** The body of registering a game, which a scorekeeper starts from a division's link. */
+export const gameRegistrationSchema = z.object({
+  /** Only for the tournament's organizers. */
+  scorekeeper: z.string().trim().min(1).max(SCOREKEEPER_NAME_MAX),
+  teams: z.object({ A: z.uuid(), B: z.uuid() }),
+  /** The game's first event, `START_GAME`, read with `parseGameEvent`. */
+  start: z.unknown(),
+});
+
+export type GameRegistration = z.input<typeof gameRegistrationSchema>;
+
+/**
+ * What the server made of it. `changed` is a game that no longer matches the division: its
+ * rules, its statistics or its teams are not the ones the link said, so they have to be asked for again.
+ */
+export type GameRegistrationAnswer = { ok: true } | { ok: false; reason: 'changed' };
