@@ -149,6 +149,9 @@ function relativePath(route: Route): string {
   }
 }
 
+/** The address of one of the app's pages, to be given to someone else. */
+export const addressOf = (route: Route) => new URL(routePath(route), location.origin).href;
+
 /** The pages a page is reached through, the first one first, not counting setup or itself. */
 export function pagesUnder(route: Route): Route[] {
   switch (route.name) {

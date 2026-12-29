@@ -2,18 +2,20 @@ import {
   eventBatchRequestSchema,
   gameRegistrationSchema,
   type DivisionLink,
+  type GameLink,
   statsConfig,
   type ScorekeeperEntry,
 } from '@scorekeeper/contracts';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { divisionOfTournament, UUID, type DivisionEnv, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { divisions, scorekeeperLinks, tournaments } from './db/schema';
+import { divisions, games, scorekeeperLinks, tournaments } from './db/schema';
+import { hasEvents } from './gameEvents';
 import { jsonBody } from './jsonBody';
-import { addEventsFromLink, registerGame, type LinkDivision } from './linkGames';
+import { addEventsFromLink, registerGame, type LinkScope } from './linkGames';
 import { withinLimit } from './rateLimit';
 import { divisionTeams } from './teams';
 
@@ -49,6 +51,7 @@ export async function findLink(db: Database, token: string) {
     .select({
       tournamentId: scorekeeperLinks.tournamentId,
       divisionId: scorekeeperLinks.divisionId,
+      gameId: scorekeeperLinks.gameId,
       tournament: tournaments.name,
       division: divisions.name,
       rules: divisions.rules,
@@ -64,19 +67,32 @@ export async function findLink(db: Database, token: string) {
   return { ...link, revoked: revokedAt !== null };
 }
 
-const working = (tournamentId: string, divisionId: string) =>
+/** A division's working link, or with a game the working link of that one. */
+const working = (tournamentId: string, divisionId: string, gameId: string | null = null) =>
   and(
     eq(scorekeeperLinks.tournamentId, tournamentId),
     eq(scorekeeperLinks.divisionId, divisionId),
+    gameId === null ? isNull(scorekeeperLinks.gameId) : eq(scorekeeperLinks.gameId, gameId),
     isNull(scorekeeperLinks.revokedAt),
   );
 
-/** Revokes the division's link, and makes another if a seed is given. */
+/** What is stored of a new link. */
+export function newLinkSecrets(secret: string) {
+  const seed = randomBytes(32).toString('base64url');
+  return { seed, tokenHash: hashOf(tokenOf(secret, seed)) };
+}
+
+/** A working link as its organizers are given it. */
+function shown(secret: string, { seed, tokenHash }: { seed: string; tokenHash: string }) {
+  const token = tokenOf(secret, seed);
+  return { token: hashOf(token) === tokenHash ? token : null };
+}
+
+/** Revokes the division's link, or the game's, and makes another if its secrets are given. */
 const replaceLink = (
   db: Database,
-  tournamentId: string,
-  divisionId: string,
-  next?: { seed: string; tokenHash: string },
+  { tournamentId, divisionId, gameId }: Pick<LinkScope, 'tournamentId' | 'divisionId' | 'gameId'>,
+  next?: ReturnType<typeof newLinkSecrets>,
 ) =>
   db.transaction(async (tx) => {
     // Two replacements at once would both find no link to revoke.
@@ -84,8 +100,9 @@ const replaceLink = (
     await tx
       .update(scorekeeperLinks)
       .set({ revokedAt: new Date() })
-      .where(working(tournamentId, divisionId));
-    if (next) await tx.insert(scorekeeperLinks).values({ tournamentId, divisionId, ...next });
+      .where(working(tournamentId, divisionId, gameId));
+    if (next)
+      await tx.insert(scorekeeperLinks).values({ tournamentId, divisionId, gameId, ...next });
   });
 
 /**
@@ -106,39 +123,95 @@ export function linkRoutes(db: Database, secret: string) {
       .from(divisions)
       .leftJoin(
         scorekeeperLinks,
-        and(eq(scorekeeperLinks.divisionId, divisions.id), isNull(scorekeeperLinks.revokedAt)),
+        and(
+          eq(scorekeeperLinks.divisionId, divisions.id),
+          isNull(scorekeeperLinks.gameId),
+          isNull(scorekeeperLinks.revokedAt),
+        ),
       )
       .where(eq(divisions.tournamentId, c.var.tournament.id))
       .orderBy(asc(divisions.name), asc(divisions.id));
     return c.json<DivisionLink[]>(
-      rows.map(({ id, name, seed, tokenHash }) => {
-        if (seed === null) return { division: { id, name }, link: null };
-        const token = tokenOf(secret, seed);
-        return {
-          division: { id, name },
-          link: { token: hashOf(token) === tokenHash ? token : null },
-        };
-      }),
+      rows.map(({ id, name, seed, tokenHash }) => ({
+        division: { id, name },
+        link: seed === null ? null : shown(secret, { seed, tokenHash: tokenHash! }),
+      })),
       200,
       { 'Cache-Control': 'no-store' },
     );
   });
 
   const one = new Hono<DivisionEnv>();
+  const ofDivision = (c: Context<DivisionEnv>) => ({
+    tournamentId: c.var.tournament.id,
+    divisionId: c.var.divisionId,
+    gameId: null,
+  });
   // A new link, which revokes the one there was.
   one.post('/', async (c) => {
-    const seed = randomBytes(32).toString('base64url');
-    const tokenHash = hashOf(tokenOf(secret, seed));
-    await replaceLink(db, c.var.tournament.id, c.var.divisionId, { seed, tokenHash });
+    await replaceLink(db, ofDivision(c), newLinkSecrets(secret));
     return c.body(null, 204);
   });
   one.delete('/', async (c) => {
-    await replaceLink(db, c.var.tournament.id, c.var.divisionId);
+    await replaceLink(db, ofDivision(c));
     return c.body(null, 204);
   });
 
   routes.use('/:divisionId', divisionOfTournament(db));
   routes.route('/:divisionId', one);
+
+  return routes;
+}
+
+/**
+ * The link of each prepared game. It goes under `/:tournamentId/games/:gameId/link`,
+ * where whoever asks is already known to organize that tournament.
+ */
+export function gameLinkRoutes(db: Database, secret: string) {
+  const routes = new Hono<TournamentEnv>();
+
+  /** The prepared game in the address, if the tournament has it. */
+  const addressed = async (c: Context<TournamentEnv>) => {
+    const gameId = c.req.param('gameId') ?? '';
+    const tournamentId = c.var.tournament.id;
+    const [game] = UUID.test(gameId)
+      ? await db
+          .select({ gameId: games.id, divisionId: games.divisionId })
+          .from(games)
+          .where(
+            and(
+              eq(games.tournamentId, tournamentId),
+              eq(games.id, gameId),
+              isNotNull(games.prepared),
+            ),
+          )
+      : [];
+    return game && { tournamentId, ...game };
+  };
+
+  routes.get('/', async (c) => {
+    const game = await addressed(c);
+    if (!game) return c.body(null, 404);
+    const [link] = await db
+      .select({ seed: scorekeeperLinks.seed, tokenHash: scorekeeperLinks.tokenHash })
+      .from(scorekeeperLinks)
+      .where(working(game.tournamentId, game.divisionId, game.gameId));
+    return c.json<GameLink>({ link: link ? shown(secret, link) : null }, 200, {
+      'Cache-Control': 'no-store',
+    });
+  });
+  routes.post('/', async (c) => {
+    const game = await addressed(c);
+    if (!game) return c.body(null, 404);
+    await replaceLink(db, game, newLinkSecrets(secret));
+    return c.body(null, 204);
+  });
+  routes.delete('/', async (c) => {
+    const game = await addressed(c);
+    if (!game) return c.body(null, 404);
+    await replaceLink(db, game);
+    return c.body(null, 204);
+  });
 
   return routes;
 }
@@ -159,11 +232,44 @@ async function workingLink(
   c: Context,
   what: string,
   perMinute: number,
-): Promise<LinkDivision | 404 | 410 | 429> {
+): Promise<LinkScope | 404 | 410 | 429> {
   if (!(await allowed(db, c, what, perMinute))) return 429;
   const link = await findLink(db, c.req.param('token') ?? '');
   if (!link) return 404;
   return link.revoked ? 410 : link;
+}
+
+/** What a working link sets a game up with, and the one game it is for, if it is. */
+async function opens(
+  db: Database,
+  link: LinkScope,
+): Promise<Pick<ScorekeeperEntry, 'game' | 'setup'>> {
+  const { tournamentId, divisionId, gameId } = link;
+  let { rules, stats } = link;
+  let game: ScorekeeperEntry['game'] = null;
+  let chosen: (string | null)[] | null = null;
+  if (gameId !== null) {
+    const [found] = await db
+      .select({
+        prepared: games.prepared,
+        teamAId: games.teamAId,
+        teamBId: games.teamBId,
+        started: hasEvents(db).mapWith(Boolean),
+      })
+      .from(games)
+      .where(and(eq(games.tournamentId, tournamentId), eq(games.id, gameId)));
+    // Removing the game takes its links with it, so only one removed this instant is missing.
+    if (!found?.prepared) return { game: null, setup: null };
+    ({ rules, stats } = found.prepared);
+    game = { id: gameId, field: found.prepared.field, started: found.started };
+    chosen = [found.teamAId, found.teamBId];
+  }
+  const all = await divisionTeams(db, tournamentId, divisionId);
+  const own = chosen ? chosen.flatMap((id) => all.find((team) => team.id === id) ?? []) : all;
+  // Whoever holds the link is told the players' names only if a game asks for them.
+  const named = statsConfig(stats).statsMode === 'players';
+  const teams = named ? own : own.map((team) => ({ ...team, players: [] }));
+  return { game, setup: { divisionId, rules, stats, teams } };
 }
 
 const limitedBody = bodyLimit({ maxSize: MAX_BODY_BYTES });
@@ -177,20 +283,9 @@ export function publicLinkRoutes(db: Database) {
     if (!(await allowed(db, c, 'links', LINK_REQUESTS_PER_MINUTE))) return c.body(null, 429);
     const link = await findLink(db, c.req.param('token'));
     if (!link) return c.body(null, 404);
-    const { tournamentId, tournament, division, divisionId, rules, stats, revoked } = link;
-    const setup = async () => {
-      const own = await divisionTeams(db, tournamentId, divisionId);
-      // Whoever holds the link is told the players' names only if a game asks for them.
-      const named = statsConfig(stats).statsMode === 'players';
-      const teams = named ? own : own.map((team) => ({ ...team, players: [] }));
-      return { divisionId, rules, stats, teams };
-    };
-    return c.json<ScorekeeperEntry>({
-      tournament,
-      division,
-      revoked,
-      setup: revoked ? null : await setup(),
-    });
+    const { tournament, division, revoked } = link;
+    const { game, setup } = revoked ? { game: null, setup: null } : await opens(db, link);
+    return c.json<ScorekeeperEntry>({ tournament, division, revoked, game, setup });
   });
 
   routes.put('/:token/games/:gameId', limitedBody, jsonBody(gameRegistrationSchema), async (c) => {

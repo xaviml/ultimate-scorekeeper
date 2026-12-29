@@ -52,8 +52,11 @@ export const TournamentCtx = createContext<{
   inTournament: boolean;
   /** Takes a tournament game in hand, one just registered or one to go on with. */
   open: (game: GameReplay, entry: TournamentEntry) => void;
-  /** A link that replaced another sends what the games of its division have left. */
-  adopt: (divisionId: string, token: string) => void;
+  /**
+   * A link that replaced another sends what the games of its division have left, or, for a
+   * prepared game's link (`gameId`), what that game has left.
+   */
+  adopt: (divisionId: string, token: string, gameId?: string) => void;
 } | null>(null);
 
 export function useTournament() {

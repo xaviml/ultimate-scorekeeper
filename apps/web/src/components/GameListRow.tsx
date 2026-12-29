@@ -1,4 +1,4 @@
-import type { GameListing } from '@scorekeeper/contracts';
+import type { GameListing, OrganizerGame } from '@scorekeeper/contracts';
 import { clockSeconds, type GameSummary, type TeamId } from '@scorekeeper/core';
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
@@ -86,9 +86,12 @@ export function GameListRow({
   atMs,
   under = 'division',
   onOpen,
+  planned,
   children,
 }: {
   game: GameListing;
+  /** What is already known of a game that has not started, for whoever may be told. */
+  planned?: OrganizerGame['prepared'];
   atMs: number;
   /** What the list it is in goes by. The row says the rest: its day, or its division. */
   under?: 'division' | 'day';
@@ -96,7 +99,7 @@ export function GameListRow({
   children?: ReactNode;
 }) {
   const { t } = useT();
-  const field = summary?.field.trim();
+  const field = (summary?.field ?? planned?.field)?.trim();
   const formatStart = under === 'day' ? formatTime : formatDateTime;
   const details = [
     under === 'day' && division.name,
@@ -123,6 +126,14 @@ export function GameListRow({
         </span>
         {summary ? (
           <Score summary={summary} progress={gameProgress(summary, atMs)} />
+        ) : planned ? (
+          <span className="mt-1.5 block space-y-0.5">
+            {(['A', 'B'] as TeamId[]).map((side) => (
+              <span key={side} className="block break-words font-board leading-7">
+                {planned.teams[side] ?? t('gameTeamRemoved')}
+              </span>
+            ))}
+          </span>
         ) : (
           readable && <span className="block pt-1.5 text-sm text-chalk/60">{t('gameNoTeams')}</span>
         )}

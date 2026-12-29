@@ -8,6 +8,7 @@ export * from './gameListing';
 export * from './gameRules';
 export * from './health';
 export * from './organizers';
+export * from './preparedGame';
 export * from './scorekeeperLink';
 export * from './signIn';
 export * from './streamUrl';

@@ -44,6 +44,16 @@ export type GameListing = z.infer<typeof gameListingSchema>;
 export const organizerGameSchema = gameListingSchema.extend({
   /** The name of whoever started it, if they gave one. */
   scorekeeper: z.string().nullable(),
+  /**
+   * What was chosen for a game prepared in advance, which has no summary until it starts.
+   * A team that has been removed since has no name. Null for any other game.
+   */
+  prepared: z
+    .object({
+      field: z.string(),
+      teams: z.object({ A: z.string().nullable(), B: z.string().nullable() }),
+    })
+    .nullable(),
 });
 
 export type OrganizerGame = z.infer<typeof organizerGameSchema>;

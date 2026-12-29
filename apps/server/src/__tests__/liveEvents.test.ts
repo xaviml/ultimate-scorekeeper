@@ -539,6 +539,7 @@ describe('following the games of a tournament', () => {
         lastEvent: null,
         streamUrl: null,
         scorekeeper: 'Grace',
+        prepared: null,
       },
     });
 

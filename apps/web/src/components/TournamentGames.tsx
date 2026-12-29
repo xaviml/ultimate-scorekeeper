@@ -9,25 +9,42 @@ import { gamesByDivision } from '../state/gameList';
 import { gameEventsPath, removeGame } from '../state/tournamentsApi';
 import { FollowedGameScreen } from './FollowedGameScreen';
 import { GameListRow } from './GameListRow';
-import { BinIcon, LinkIcon, PlayersIcon } from './icons';
+import { GameLinkDialog } from './GameLinkDialog';
+import { BinIcon, LinkIcon, PlayersIcon, PlusIcon, QrIcon } from './icons';
 import { ListGrid } from './ListGrid';
 import { PageHeader } from './PageHeader';
+import { PrepareGameDialog } from './PrepareGameDialog';
 import { SectionCard } from './SectionCard';
 import { StreamLinkDialog } from './StreamLinkDialog';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
-import { bodyText, listGridItem, pageBody, pageClass } from './ui';
+import { bodyText, listGridItem, pageBody, pageClass, primaryButton } from './ui';
+
+/** Who plays, as in "RAVENS — FOXES", once that is known. */
+function matchName({ summary, prepared }: OrganizerGame, t: TFunc) {
+  if (summary) return `${summary.teams.A.name} — ${summary.teams.B.name}`;
+  if (!prepared) return null;
+  const { A, B } = prepared.teams;
+  return `${A ?? t('gameTeamRemoved')} — ${B ?? t('gameTeamRemoved')}`;
+}
 
 /** What deleting a game says: the button and the question, which name it once it has teams. */
-function deleteTexts({ summary }: OrganizerGame, t: TFunc) {
-  if (!summary) return { label: t('btnDeleteGame'), question: t('gameDeleteConfirmNoTeams') };
+function deleteTexts(game: OrganizerGame, t: TFunc) {
+  const { summary } = game;
+  const name = matchName(game, t);
+  if (!name) return { label: t('btnDeleteGame'), question: t('gameDeleteConfirmNoTeams') };
+  if (!summary)
+    return {
+      label: t('gameDelete', { match: name }),
+      question: t('gameDeletePrepared', { match: name }),
+    };
   const { teams, scores } = summary;
   const match = `${teams.A.name} ${scores.A} — ${scores.B} ${teams.B.name}`;
   return { label: t('gameDelete', { match }), question: t('gameDeleteConfirm', { match }) };
 }
 
-function streamLabel({ summary }: OrganizerGame, t: TFunc) {
-  if (!summary) return t('streamTitle');
-  return t('gameStreamEdit', { match: `${summary.teams.A.name} — ${summary.teams.B.name}` });
+function streamLabel(game: OrganizerGame, t: TFunc) {
+  const match = matchName(game, t);
+  return match ? t('gameStreamEdit', { match }) : t('streamTitle');
 }
 
 const rowButton = 'flex min-h-11 flex-1 items-center px-3.5 text-chalk/40 active:scale-95';
@@ -59,6 +76,11 @@ export function TournamentGames({
   const toDelete = games?.find(({ id }) => id === deleting);
   const [linking, setLinking] = useState<string | null>(null);
   const toLink = games?.find(({ id }) => id === linking);
+  const [preparing, setPreparing] = useState(false);
+  /** The prepared game whose scorekeeper link is shown. */
+  const [sharing, setSharing] = useState<{ gameId: string; match: string } | null>(null);
+  const share = (game: OrganizerGame) =>
+    setSharing({ gameId: game.id, match: matchName(game, t)! });
   usePreservedScroll(!active);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -93,10 +115,18 @@ export function TournamentGames({
               <GameListRow
                 game={game}
                 atMs={atMs}
-                onOpen={() =>
-                  navigate({ name: 'tournamentGame', id: tournamentId, gameId: game.id })
-                }
+                planned={game.prepared}
+                onOpen={() => {
+                  // One that has not started has nothing to watch, but a link to give out.
+                  if (game.prepared && !game.summary) share(game);
+                  else navigate({ name: 'tournamentGame', id: tournamentId, gameId: game.id });
+                }}
               >
+                {game.prepared && !game.summary && (
+                  <span data-prepared className="block pt-1.5 text-xs text-chalk/60">
+                    {t('gamePrepared')}
+                  </span>
+                )}
                 {game.scorekeeper && (
                   <span className="block break-words pt-1.5 text-xs text-chalk/60">
                     {t('gameScorekeeper', { name: game.scorekeeper })}
@@ -104,6 +134,17 @@ export function TournamentGames({
                 )}
               </GameListRow>
               <div className="flex shrink-0 flex-col py-1">
+                {game.prepared && game.summary?.status !== 'finished' && (
+                  <button
+                    type="button"
+                    className={rowButton}
+                    aria-label={t('gameLinkButton', { match: matchName(game, t)! })}
+                    title={t('gameLinkButton', { match: matchName(game, t)! })}
+                    onClick={() => share(game)}
+                  >
+                    <QrIcon size="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   className={rowButton}
@@ -153,8 +194,37 @@ export function TournamentGames({
               {t('liveLost')}
             </p>
           )}
+          {games && refused === null && (
+            <button
+              type="button"
+              className={`${primaryButton} flex w-full items-center justify-center gap-2 lg:w-auto lg:px-6`}
+              onClick={() => setPreparing(true)}
+            >
+              <PlusIcon size="w-4 h-4" />
+              {t('gamesPrepare')}
+            </button>
+          )}
           {content()}
         </div>
+        {preparing && (
+          <PrepareGameDialog
+            tournamentId={tournamentId}
+            onPrepared={(gameId, match) => {
+              setPreparing(false);
+              setSharing({ gameId, match });
+            }}
+            onExpired={onExpired}
+            onClose={() => setPreparing(false)}
+          />
+        )}
+        {sharing && (
+          <GameLinkDialog
+            tournamentId={tournamentId}
+            {...sharing}
+            onExpired={onExpired}
+            onClose={() => setSharing(null)}
+          />
+        )}
         {toLink && (
           <StreamLinkDialog
             key={toLink.id}

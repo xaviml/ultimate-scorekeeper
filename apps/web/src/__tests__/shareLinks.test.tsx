@@ -142,7 +142,13 @@ describe('the Share page', () => {
 });
 
 describe('what a scorekeeper link opens', () => {
-  const entry = { tournament: 'Spring Cup', division: 'Mixed', revoked: false, setup: null };
+  const entry = {
+    tournament: 'Spring Cup',
+    division: 'Mixed',
+    revoked: false,
+    game: null,
+    setup: null,
+  };
 
   it('says the tournament and the division', async () => {
     server.entry = entry;

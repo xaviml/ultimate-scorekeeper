@@ -11,6 +11,8 @@ export interface TournamentEntry {
   gameId: string;
   token: string;
   divisionId: string;
+  /** The link is this game's own, a prepared one's, rather than its division's. */
+  ownLink?: boolean;
   /** The scorekeeper moved on to a new game: this one is no longer offered to continue. */
   left?: boolean;
 }

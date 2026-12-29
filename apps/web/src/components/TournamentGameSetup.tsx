@@ -3,6 +3,7 @@ import { SCOREKEEPER_NAME_MAX, statsConfig, type ScorekeeperEntry } from '@score
 import {
   createInitialState,
   defaultConfig,
+  emptyReplay,
   recordAction,
   replayFrom,
   type GameConfig,
@@ -38,20 +39,24 @@ export type GameSetup = NonNullable<ScorekeeperEntry['setup']>;
 
 const SIDES: TeamId[] = ['A', 'B'];
 
-type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinFailed';
+type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinGameChanged' | 'joinFailed';
 
 /**
- * The short setup of a game started from a division's link: only what is decided on the
- * field. The rules are the division's and the teams are its own. Starting registers the
- * game on our server, which needs a connection, and goes to the game screen.
+ * The short setup of a game started from a scorekeeper link: only what is decided on the
+ * field. The rules are the division's and the teams are its own. A prepared game has its
+ * teams and field chosen too, with its own rules. Starting registers the game on our
+ * server, which needs a connection, and goes to the game screen.
  */
 export function TournamentGameSetup({
   token,
   setup: { divisionId, rules, stats, teams },
+  prepared,
   onOutdated,
 }: {
   token: string;
   setup: GameSetup;
+  /** The game the link was made for. Its teams are the two of `setup`, team A first. */
+  prepared: ScorekeeperEntry['game'];
   /** The server no longer agrees with what the link said: ask it again. */
   onOutdated: () => void;
 }) {
@@ -60,11 +65,12 @@ export function TournamentGameSetup({
   const tournament = useTournament();
 
   const [scorekeeper, setScorekeeper] = useState(loadScorekeeperName);
-  const [chosen, setChosen] = useState<Record<TeamId, string>>({ A: '', B: '' });
+  const [picked, setChosen] = useState<Record<TeamId, string>>({ A: '', B: '' });
+  const chosen = prepared ? { A: teams[0]!.id, B: teams[1]!.id } : picked;
   /** A colour picked for this game. Without one, it is the team's own. */
   const [colors, setColors] = useState<Partial<Record<TeamId, string>>>({});
   const [venue, setVenue] = useState<Pick<GameConfig, 'fieldNumber' | 'startingTime'>>(() => ({
-    fieldNumber: defaultConfig.fieldNumber,
+    fieldNumber: prepared?.field ?? defaultConfig.fieldNumber,
     startingTime: { enabled: false, time: suggestedStartingTime() },
   }));
   const [toss, setToss] = useState<
@@ -109,6 +115,7 @@ export function TournamentGameSetup({
       ...rules,
       waterBreaks: { ...rules.waterBreaks, enabled: rules.waterBreaks.enabled && waterBreaks },
       ...venue,
+      ...(prepared && { fieldNumber: prepared.field }),
       ...toss,
       teams: {
         A: { name: nameOf('A'), color: colorOf('A') },
@@ -122,7 +129,8 @@ export function TournamentGameSetup({
       pending.current = {
         key,
         game: recordAction(
-          replayFrom(createInitialState()),
+          // A prepared game already has its id.
+          prepared ? emptyReplay(prepared.id) : replayFrom(createInitialState()),
           {
             type: 'START_GAME',
             config,
@@ -146,13 +154,20 @@ export function TournamentGameSetup({
 
     if (answer.ok && answer.data.ok) {
       saveScorekeeperName(scorekeeper.trim());
-      tournament.open(game, { gameId: game.state.id, token, divisionId });
+      tournament.open(game, {
+        gameId: game.state.id,
+        token,
+        divisionId,
+        ...(prepared && { ownLink: true }),
+      });
       // The game takes this page's place, with setup under it as for any game.
       navigate({ name: 'game' }, { replace: true });
       return;
     }
     if (answer.ok) {
-      setProblem('joinChanged');
+      // A game started on another phone says so once the link is asked again.
+      if (!answer.data.ok && answer.data.reason === 'changed')
+        setProblem(prepared ? 'joinGameChanged' : 'joinChanged');
       onOutdated();
     } else if (answer.status === 410 || answer.status === 404) onOutdated();
     else if (answer.status === 429) setProblem('joinTooMany');
@@ -179,7 +194,7 @@ export function TournamentGameSetup({
               <p className={hintText}>{t('joinNameHint')}</p>
             </div>
             {SIDES.map((side) => (
-              <div key={side} className="flex items-end gap-3">
+              <div key={side} className={`flex gap-3 ${prepared ? 'items-center' : 'items-end'}`}>
                 <TeamColorPicker
                   label={`${t('teamColor')} — ${nameOf(side)}`}
                   color={colorOf(side)}
@@ -187,31 +202,39 @@ export function TournamentGameSetup({
                   className="shrink-0 h-14 w-14 rounded-lg border border-line"
                 />
                 <div className="min-w-0 flex-1">
-                  <label className={fieldLabel} htmlFor={`join-team-${side}`}>
-                    {t(side === 'A' ? 'teamA' : 'teamB')}
-                  </label>
-                  <select
-                    id={`join-team-${side}`}
-                    className="w-full h-14 rounded-md bg-panel border border-line px-3 font-board text-lg font-bold text-chalk focus:outline-none focus:border-accent"
-                    value={teamOf(side)?.id ?? ''}
-                    onChange={(e) => {
-                      setChosen((c) => ({ ...c, [side]: e.target.value }));
-                      setColors((c) => ({ ...c, [side]: undefined }));
-                    }}
-                  >
-                    <option value="" disabled>
-                      {t('joinChooseTeam')}
-                    </option>
-                    {teams.map((team) => (
-                      <option
-                        key={team.id}
-                        value={team.id}
-                        disabled={team.id === chosen[side === 'A' ? 'B' : 'A']}
+                  {prepared ? (
+                    <p data-team={side} className="break-words font-board text-lg font-bold">
+                      {nameOf(side)}
+                    </p>
+                  ) : (
+                    <>
+                      <label className={fieldLabel} htmlFor={`join-team-${side}`}>
+                        {t(side === 'A' ? 'teamA' : 'teamB')}
+                      </label>
+                      <select
+                        id={`join-team-${side}`}
+                        className="w-full h-14 rounded-md bg-panel border border-line px-3 font-board text-lg font-bold text-chalk focus:outline-none focus:border-accent"
+                        value={teamOf(side)?.id ?? ''}
+                        onChange={(e) => {
+                          setChosen((c) => ({ ...c, [side]: e.target.value }));
+                          setColors((c) => ({ ...c, [side]: undefined }));
+                        }}
                       >
-                        {team.name}
-                      </option>
-                    ))}
-                  </select>
+                        <option value="" disabled>
+                          {t('joinChooseTeam')}
+                        </option>
+                        {teams.map((team) => (
+                          <option
+                            key={team.id}
+                            value={team.id}
+                            disabled={team.id === chosen[side === 'A' ? 'B' : 'A']}
+                          >
+                            {team.name}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -220,8 +243,9 @@ export function TournamentGameSetup({
                 venue={venue}
                 onChange={(patch) => setVenue((v) => ({ ...v, ...patch }))}
                 start={start}
+                fixedField={prepared !== null}
               />
-              {rules.waterBreaks.enabled && (
+              {!prepared && rules.waterBreaks.enabled && (
                 <CheckField
                   variant="switch"
                   label={t('waterBreakTitle')}

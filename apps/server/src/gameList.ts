@@ -20,14 +20,19 @@ import { isTeamA, isTeamB, nameColumns, teamA, teamB, teamNames } from './teamNa
 export interface ListedGame {
   readonly listing: GameListing;
   readonly scorekeeper: string | null;
+  readonly prepared: OrganizerGame['prepared'];
+  /** Prepared and not started, so it is none of the public's business yet. */
+  readonly waiting: boolean;
 }
 
-export const forOrganizers = ({ listing, scorekeeper }: ListedGame): OrganizerGame => ({
+export const forOrganizers = ({ listing, scorekeeper, prepared }: ListedGame): OrganizerGame => ({
   ...listing,
   scorekeeper,
+  prepared,
 });
 
-export const forPublic = ({ listing }: ListedGame): GameListing => listing;
+export const forPublic = ({ listing, waiting }: ListedGame): GameListing | null =>
+  waiting ? null : listing;
 
 /** What has been read of a game so far. */
 interface Read {
@@ -77,6 +82,7 @@ export function gameList(db: Database, tournamentId: string) {
           division: { id: divisions.id, name: divisions.name },
           scorekeeper: games.scorekeeper,
           streamUrl: games.streamUrl,
+          prepared: games.prepared,
           ...nameColumns,
           last: sql<number>`coalesce((
             select max(${gameEvents.order}) from ${gameEvents}
@@ -92,7 +98,7 @@ export function gameList(db: Database, tournamentId: string) {
 
       const current = new Map<string, Read>();
       const list: ListedGame[] = [];
-      for (const { id, division, scorekeeper, streamUrl, last, ...names } of rows) {
+      for (const { id, division, scorekeeper, streamUrl, prepared, last, ...names } of rows) {
         let read = known.get(id) ?? {
           last: 0,
           replay: emptyReplay(id),
@@ -109,7 +115,12 @@ export function gameList(db: Database, tournamentId: string) {
         const over = readable && summary !== null && summary.status !== 'inProgress';
         const lastEvent = over ? read.last : null;
         const listing = { id, division, summary, readable, lastEvent, streamUrl };
-        list.push({ listing, scorekeeper });
+        list.push({
+          listing,
+          scorekeeper,
+          prepared: prepared && { field: prepared.field, teams: teamNames(names) },
+          waiting: prepared !== null && last === 0,
+        });
       }
       known = current;
       return list;

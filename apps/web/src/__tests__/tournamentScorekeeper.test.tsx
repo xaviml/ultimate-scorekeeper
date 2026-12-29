@@ -34,6 +34,8 @@ const server = {
   /** A token that was revoked while another works. */
   dead: '',
   down: false,
+  /** The prepared game the link is for, if it is one's. */
+  game: null as ScorekeeperEntry['game'],
   /** What it answers to a registration instead of storing it. */
   changed: false,
   games: new Map<string, FakeEventServer>(),
@@ -55,6 +57,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       tournament: 'Spring Cup',
       division: 'Mixed',
       revoked: server.revoked,
+      game: server.revoked ? null : server.game,
       setup: server.revoked
         ? null
         : { divisionId: 'd1', rules: server.rules, stats: server.stats, teams: server.teams },
@@ -134,6 +137,7 @@ beforeEach(() => {
     dead: '',
     down: false,
     changed: false,
+    game: null,
     games: new Map(),
     registrations: [],
     requests: [],
@@ -375,5 +379,57 @@ describe('a local game', () => {
     await score();
     expect(await button('RAVENS: 1')).toBeInTheDocument();
     expect(server.requests).toEqual([]);
+  });
+});
+
+describe('a prepared game’s link', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  /** As the server has it: team A first, which is not the list's order. */
+  const prepare = (more: Partial<NonNullable<ScorekeeperEntry['game']>> = {}) =>
+    Object.assign(server, {
+      game: { id: ID, field: '7', started: false, ...more },
+      teams: [TEAMS[1]!, TEAMS[0]!],
+    });
+
+  it('asks only for the name, the start time, the coin toss and the colours', async () => {
+    prepare();
+    await openApp('/join/abc');
+    await screen.findByRole('textbox', { name: 'Your name' });
+    expect(screen.queryByRole('combobox', { name: 'Team 1' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Water break' })).toBeNull();
+    expect(screen.getByText('Field 7')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Colour — RAVENS' })).toBeVisible();
+
+    fireEvent.change(nameBox(), { target: { value: 'Robin' } });
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+
+    expect([...server.games.keys()]).toEqual([ID]);
+    expect(server.registrations).toMatchObject([{ teams: { A: 'r', B: 'f' } }]);
+    expect(onServer().config).toMatchObject({
+      fieldNumber: '7',
+      waterBreaks: RULES.waterBreaks,
+      teams: { A: { name: 'RAVENS' }, B: { name: 'FOXES' } },
+    });
+
+    // The same link goes back to it, and offers no other game.
+    await score();
+    await openApp('/join/abc');
+    await button('Continue game');
+    expect(screen.queryByRole('button', { name: 'Start another game' })).toBeNull();
+  });
+
+  it('starts nothing once another phone has started the game', async () => {
+    prepare({ started: true });
+    await openApp('/join/abc');
+    await screen.findByText(/already been started/);
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).toBeNull();
+  });
+
+  it('says that a team of the game has been removed', async () => {
+    prepare();
+    server.teams = [TEAMS[0]!];
+    await openApp('/join/abc');
+    await screen.findByText(/has been removed/);
   });
 });

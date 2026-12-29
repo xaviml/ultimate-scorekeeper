@@ -35,20 +35,32 @@ function storedReplay(gameId: string): GameReplay | null {
   }
 }
 
-/** The latest game started here that has not finished, with what it takes to go on with it. */
-function useUnfinishedGame(token: string, divisionId: string | undefined) {
+/**
+ * The latest game started here that has not finished, with what it takes to go on with it.
+ * A prepared game's link (`gameId`) is about that game alone.
+ */
+function useUnfinishedGame(
+  token: string,
+  divisionId: string | undefined,
+  gameId: string | undefined,
+) {
   const { state } = useCurrentGame();
   const { entries } = useTournament();
   const entry = [...entries]
     .reverse()
-    .find((e) => e.token === token || e.divisionId === divisionId);
+    .find((e) =>
+      gameId !== undefined
+        ? e.gameId === gameId
+        : e.token === token || (!e.ownLink && e.divisionId === divisionId),
+    );
   const inHand = entry !== undefined && entry.gameId === state.id;
   // The one in hand is read from memory, which is never behind what is stored.
   const stored = useMemo(
     () => (entry && !inHand ? storedReplay(entry.gameId) : null),
     [entry, inHand],
   );
-  if (!entry || entry.left) return null;
+  // A prepared game's link is the only way back to it, even once another was started.
+  if (!entry || (entry.left && !entry.ownLink)) return null;
   const game = inHand ? state : stored?.state;
   if (!game || game.status === 'finished') return null;
   return { entry, inHand, stored, game };
@@ -56,7 +68,7 @@ function useUnfinishedGame(token: string, divisionId: string | undefined) {
 
 /**
  * What a scorekeeper link opens (/join/<token>): the short setup of a game of its division,
- * and the way back into one already started here, which needs no connection. Like the
+ * or of the one game prepared for it, and the way back into one already started here, which needs no connection. Like the
  * public page it is not opened from anywhere in the app, so it has no way back, only the
  * menu.
  */
@@ -79,12 +91,14 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
 
   const entry = answer?.ok ? answer.data : null;
   const divisionId = entry?.setup?.divisionId;
+  const prepared = entry?.game ?? null;
+  const gameId = prepared?.id;
   const { adopt } = tournament;
   useEffect(() => {
-    if (divisionId) adopt(divisionId, token);
-  }, [adopt, divisionId, token]);
+    if (divisionId) adopt(divisionId, token, gameId);
+  }, [adopt, divisionId, token, gameId]);
 
-  const unfinished = useUnfinishedGame(token, divisionId);
+  const unfinished = useUnfinishedGame(token, divisionId, gameId);
   // A link that was revoked, or is not one, gets nobody back into a game.
   const closed = entry?.revoked === true || (answer?.ok === false && answer.status === 404);
 
@@ -103,7 +117,10 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
 
   const setup = entry && !entry.revoked ? entry.setup : null;
   const enoughTeams = setup !== null && setup.teams.length >= 2;
-  const showSetup = enoughTeams && (another || unfinished?.game.phase !== 'game');
+  // A prepared game is started once, and there is no other to start from its link.
+  const showSetup =
+    enoughTeams &&
+    (prepared ? !prepared.started && !unfinished : another || unfinished?.game.phase !== 'game');
 
   const message = () => {
     if (!answer) return <p className={bodyText}>{t('joinLoading')}</p>;
@@ -131,7 +148,10 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
             {t('joinRevoked')}
           </p>
         )}
-        {setup && !enoughTeams && <p className="text-sm">{t('joinFewTeams')}</p>}
+        {setup && !enoughTeams && (
+          <p className="text-sm">{t(prepared ? 'joinTeamRemoved' : 'joinFewTeams')}</p>
+        )}
+        {prepared?.started && !unfinished && <p className="text-sm">{t('joinStarted')}</p>}
       </>
     );
   };
@@ -163,7 +183,7 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
             </button>
           </SectionCard>
         )}
-        {enoughTeams && !showSetup && (
+        {enoughTeams && !prepared && !showSetup && (
           <button
             type="button"
             className={`${secondaryButtonOnPitch} w-full`}
@@ -177,6 +197,7 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
         <TournamentGameSetup
           token={token}
           setup={setup!}
+          prepared={prepared}
           // Asked without clearing the answer, so that what was chosen stays.
           onOutdated={() => void load().then((next) => next.ok && setAnswer(next))}
         />

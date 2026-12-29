@@ -9,3 +9,5 @@ export const SCOREKEEPER_NAME_MAX = 60;
 export const TOURNAMENT_FIRST_DAY = '2000-01-01';
 /** The longest address email can carry. */
 export const EMAIL_MAX = 254;
+/** As long as the setup screen lets a field's name be. */
+export const FIELD_NAME_MAX = 20;
