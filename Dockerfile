@@ -15,6 +15,8 @@ RUN pnpm install --frozen-lockfile --offline
 ARG VITE_SHARE_API_URL
 # "true" shows tournament mode, which is unfinished.
 ARG VITE_TOURNAMENTS
+# Only for the pull request previews: "true" adds what writes their made-up data.
+ARG DEMO_DATA
 RUN pnpm build
 
 FROM node:26-slim
