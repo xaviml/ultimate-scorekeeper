@@ -261,6 +261,87 @@ describe('the filters', () => {
     expect(shown()).toEqual(['mixed1', 'open1']);
   });
 
+  /** Noon on each day, so that it is the same day for the reader in any zone near. */
+  const on = (day: string) => Date.parse(`${day}T12:00:00Z`);
+  const SATURDAY = 'Saturday, 10 April 2027';
+  const SUNDAY = 'Sunday, 11 April 2027';
+  const twoDays = () => [
+    listed(scored('sat1', { atMs: on('2027-04-10'), over: true })),
+    listed(scored('sat2', { atMs: on('2027-04-10'), over: true, names: ['OWLS', 'LYNX'] }), OPEN),
+    listed(scored('sun1', { atMs: on('2027-04-11'), over: true, names: ['OWLS', 'FOXES'] })),
+    listed(emptyReplay('empty')),
+  ];
+
+  it('go by day too, the first one first, hiding the games without a time', async () => {
+    await openWith(twoDays());
+    expect(optionsOf('Day')).toEqual(['All', SATURDAY, SUNDAY]);
+    choose('Day', SATURDAY);
+    expect(cards()).toEqual([{ title: SATURDAY, games: ['sat1', 'sat2'] }]);
+    choose('Day', 'All');
+    expect(shown()).toEqual(['empty', 'sat1', 'sat2', 'sun1']);
+  });
+
+  it('go by day, division and team together, and say when nothing is left', async () => {
+    await openWith(twoDays());
+    choose('Day', SATURDAY);
+    choose('Division', 'Mixed');
+    expect(shown()).toEqual(['sat1']);
+    choose('Team', 'OWLS');
+    expect(shown()).toEqual([]);
+    expect(screen.getByText('No games match these filters.')).toBeVisible();
+    // The team stays chosen from one day to the next.
+    choose('Day', SUNDAY);
+    expect(shown()).toEqual(['sun1']);
+    expect(filterBy('Team')).toHaveDisplayValue('OWLS');
+    expect(screen.queryByText('No games match these filters.')).toBeNull();
+  });
+
+  it('take the games being played by the day too', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: on('2027-04-11') });
+    await openWith([
+      listed(scored('live', { atMs: on('2027-04-11') - 60_000 })),
+      listed(scored('old', { atMs: on('2027-04-10'), over: true })),
+    ]);
+    choose('Day', SATURDAY);
+    expect(cards()).toEqual([{ title: SATURDAY, games: ['old'] }]);
+    choose('Day', SUNDAY);
+    expect(cards()).toEqual([
+      { title: 'In progress', games: ['live'] },
+      { title: SUNDAY, games: ['live'] },
+    ]);
+  });
+
+  it('take the day a game had where it was played', async () => {
+    vi.stubEnv('TZ', 'Europe/London');
+    // Eight in the morning of the 11th in Sydney, still the 10th in London.
+    const atMs = Date.parse('2027-04-10T22:00:00Z');
+    await openWith([
+      listed(scored('sydney', { atMs, over: true, timeZone: 'Australia/Sydney' })),
+      listed(scored('london', { atMs, over: true, timeZone: 'Europe/London' })),
+    ]);
+    expect(optionsOf('Day')).toEqual(['All', SATURDAY, SUNDAY]);
+    choose('Day', SUNDAY);
+    expect(cards()).toEqual([{ title: SUNDAY, games: ['sydney'] }]);
+    choose('Day', SATURDAY);
+    expect(cards()).toEqual([{ title: SATURDAY, games: ['london'] }]);
+  });
+
+  it('go back to all days when the chosen one loses its last game', async () => {
+    await openWith([...twoDays(), listed(scored('mon1', { atMs: on('2027-04-12'), over: true }))]);
+    choose('Day', SUNDAY);
+    send('gone', 'sun1');
+    expect(filterBy('Day')).toHaveDisplayValue('All');
+    expect(shown()).toEqual(['empty', 'mon1', 'sat1', 'sat2']);
+  });
+
+  it('offer no choice of one day, and hide nothing once it is the only one', async () => {
+    await openWith(twoDays());
+    choose('Day', SATURDAY);
+    send('gone', 'sun1');
+    expect(screen.queryByRole('combobox', { name: 'Day' })).toBeNull();
+    expect(shown()).toEqual(['empty', 'sat1', 'sat2']);
+  });
+
   it('offer no choice of one division', async () => {
     await openWith(games().slice(0, 2));
     expect(screen.queryByRole('combobox', { name: 'Division' })).toBeNull();

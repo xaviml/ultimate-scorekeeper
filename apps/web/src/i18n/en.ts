@@ -1501,6 +1501,9 @@ export const en = {
   followCannotShow:
     "This game can't be shown on this version of the app. Close and reopen the app to update it.",
   publicNotFound: 'There is no tournament at this address. Check that the link is complete.',
+  filterDay: 'Day',
+  filterAllDays: 'All',
+  filterNoGames: 'No games match these filters.',
   filterTeam: 'Team',
   filterAllDivisions: 'All',
 };
