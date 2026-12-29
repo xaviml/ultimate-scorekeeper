@@ -240,6 +240,16 @@ One server hosts many tournaments at once, so every table with tournament data c
 
 The slug is made from the name when the tournament is created, and renaming it does not change it: the public link is permanent. A tournament's status (in preparation, in progress, finished) is not stored: it follows from its dates.
 
+### Games without a tournament
+
+Later on, a game that belongs to no tournament will be storable on the server too. It is not being built yet, and until then a local game stays on its phone. Whatever is added to store tournament games has to leave room for it:
+
+- **A game and its events stand on their own.** A game is identified by its id and its events mean the same with or without a tournament. Nothing about one goes into the event format, or into the phone's outbox.
+- **The tournament is around the storage, not inside it.** It decides who may write, who may read and which lists show the game. Adding, numbering and reading events must not come to depend on more of it than they do today.
+- **Today the schema requires one**: `games` requires a tournament and a division, and `game_events` a tournament. Making them optional is a migration for that later step, which also has to say who owns such a game and how long it is kept.
+
+Moving the share server into ours is a separate step too (see [Web app addresses](#web-app-addresses)).
+
 ## Scaling
 
 - One deployment hosts many tournaments. There is no server per tournament.
