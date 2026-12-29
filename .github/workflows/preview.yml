@@ -83,12 +83,13 @@ jobs:
         env:
           SSH_PRIVATE_KEY: ${{ secrets.PREVIEW_SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.PREVIEW_SSH_KNOWN_HOSTS }}
-      # Without sharing: the share server is production's. And without provenance,
-      # which would add untagged versions that sweep.sh takes for old ones.
+      # Without sharing: the share server is production's. With tournament mode and
+      # the demo data, which production's image does not have. And without
+      # provenance, which would add untagged versions that sweep.sh takes for old ones.
       - name: Build the image
         if: steps.place.outputs.place == 'reserved'
         run: |
-          docker build --provenance=false --label scorekeeper.preview --build-arg VITE_SHARE_API_URL= --tag "$IMAGE" .
+          docker build --provenance=false --label scorekeeper.preview --build-arg VITE_SHARE_API_URL= --build-arg VITE_TOURNAMENTS=true --build-arg DEMO_DATA=true --tag "$IMAGE" .
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
           docker push "$IMAGE"
       - name: Delete the database, to start again
@@ -99,6 +100,8 @@ jobs:
         run: |
           deploy/previews/deploy.sh "$PR"
           deploy/previews/comment.sh "$PR" "**Preview:** https://pr-$PR-preview.ulti-scorekeeper.app
+
+          **Public page of a made-up tournament:** https://pr-$PR-preview.ulti-scorekeeper.app/t/demo-cup (its games are written again on every update)
 
           It has $(git rev-parse HEAD^2) and a database of its own. Anyone with the link can open it, without logging in; Cloudflare does not cache it and search engines are told not to list it. Sharing a report is turned off in it."
       - name: Say that it failed

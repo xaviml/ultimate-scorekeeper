@@ -162,17 +162,18 @@ Every pull request against `main` gets its own copy of the app at `https://pr-<n
 - **The database** is a branch of a separate [Neon](https://neon.com) project, which has no production data. It takes nothing from the server.
 - **Anyone with the link** can open them: there is no login.
 - **Sharing a report is turned off**, because the share server is production's.
+- **Tournament mode is shown**, with [a made-up tournament](#demo-data) at `/t/demo-cup`. Organizers cannot sign in, since a preview has none of the [settings for it](#organizers-sign-in).
 - **Pull requests from forks and from Dependabot** have no preview: their code does not get to run on the server.
 
 ### What happens to a pull request
 
-| When                    | What                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| It is opened or updated | It takes one of the three places, the image is built, the database branch is created if it is new, the migrations are applied and the app starts |
-| There is no place left  | Nothing is created. A comment says which pull requests have the places, and the run ends well                                                    |
-| It is closed or merged  | The app, the database branch and the image are deleted                                                                                           |
-| Every day, at 04:23 UTC | Whatever a failed run left behind is deleted                                                                                                     |
-| Something fails         | A comment links to the run, and the Preview check is red. The CI & Deploy checks are separate. It keeps its place until it closes                |
+| When                    | What                                                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It is opened or updated | It takes one of the three places, the image is built, the database branch is created if it is new, the migrations are applied, the demo data is written and the app starts |
+| There is no place left  | Nothing is created. A comment says which pull requests have the places, and the run ends well                                                                              |
+| It is closed or merged  | The app, the database branch and the image are deleted                                                                                                                     |
+| Every day, at 04:23 UTC | Whatever a failed run left behind is deleted                                                                                                                               |
+| Something fails         | A comment links to the run, and the Preview check is red. The CI & Deploy checks are separate. It keeps its place until it closes                                          |
 
 Under Actions → **Preview** → **Run workflow**, with the number of a pull request, you can:
 
@@ -241,10 +242,15 @@ for n in $(scorekeeper-preview list); do scorekeeper-preview remove "$n"; done
 
 ### Demo data
 
-The databases start empty. Next, in a later change:
+Every preview has one made-up tournament, Demo Cup, on its public page: `https://pr-<n>-preview.ulti-scorekeeper.app/t/demo-cup`, which the pull request's comment links to. It has three divisions with their teams and rosters, and games over several days that are over, being played, left unfinished and still to start. Some have a streaming link, which leads nowhere.
 
-- Made-up tournaments in the default branch of the Neon project, which every new preview copies. The option to start again with a new database already goes back to them.
-- An optional scenario of its own for a pull request.
+[`apps/server/src/demo`](../apps/server/src/demo) plays the games through the rules and stores them as the server stores any game. `deploy/previews/deploy.sh` runs it after the migrations, on every update of the preview. It replaces the tournament with a new one, so nothing is repeated, the days are around today again and **Start again with a new database** gives the same data. Between updates the games being played keep their clocks running, and those of tomorrow start by themselves when their time comes: run the workflow by hand for fresh ones.
+
+It cannot reach other databases by accident:
+
+- Only an image built with `DEMO_DATA=true` has it, which is the previews'. Production's and a self-hosted one do not.
+- It refuses to run without `DEMO_DATA=preview`, which only `deploy/previews/deploy.sh` sets.
+- It writes nothing in a database that has an account or any other tournament.
 
 To let people in by email instead of a shared password, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/) in front of `*-preview.ulti-scorekeeper.app`. It needs a Zero Trust account.
 
