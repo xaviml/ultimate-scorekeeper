@@ -5,6 +5,7 @@ import GuideScreen from './components/GuideScreen';
 import { InstallBanner } from './components/InstallBanner';
 import OrganizerScreen from './components/OrganizerScreen';
 import PastGamesScreen from './components/PastGamesScreen';
+import PublicTournamentScreen from './components/PublicTournamentScreen';
 import ReportScreen from './components/ReportScreen';
 import SharedGameScreen from './components/SharedGameScreen';
 import StatsGuideScreen from './components/StatsGuideScreen';
@@ -156,10 +157,22 @@ export default function App() {
       case 'tournamentGames':
       case 'tournamentGame':
         return <OrganizerScreen route={route} onBack={() => back(phaseRoute(phase))} />;
+      case 'publicTournament':
+      case 'publicGame':
+        return (
+          <PublicTournamentScreen
+            key={route.slug}
+            slug={route.slug}
+            openGame={route.name === 'publicGame' ? route.gameId : null}
+          />
+        );
       default:
         return null;
     }
   })();
+  /** Opened from a link by someone who is mostly reading a result, not looking for an app to install. */
+  const readingALink =
+    route.name === 'shared' || route.name === 'publicTournament' || route.name === 'publicGame';
   usePreservedScroll(overlay !== null);
 
   // The game stays on screen for the moment between the back gesture from the report
@@ -173,9 +186,7 @@ export default function App() {
 
   return (
     <>
-      {/* Not over a shared report: whoever opens a link is mostly reading a result,
-          not looking for a scorekeeping app to install. */}
-      {phase !== 'game' && route.name !== 'shared' && <InstallBanner />}
+      {phase !== 'game' && !readingALink && <InstallBanner />}
       <div hidden={overlay !== null}>{base}</div>
       {overlay}
     </>

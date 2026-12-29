@@ -19,8 +19,9 @@
 
 	# Only /assets has names that change with every version. Cloudflare would
 	# tell browsers to keep the other files for four hours, and phones would
-	# stay on an old version.
-	@named not path /assets/*
+	# stay on an old version. The other exception is the stored events of a game,
+	# which the server gives a time limit: docs/hosting.md, "Cloudflare's cache".
+	@named not path /assets/* /api/public/tournaments/*/games/*/events/*
 	header @named Cloudflare-CDN-Cache-Control no-store
 }
 

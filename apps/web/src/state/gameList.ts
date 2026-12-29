@@ -1,5 +1,6 @@
 import type { GameListing } from '@scorekeeper/contracts';
 import { clockSeconds, type GameSummary } from '@scorekeeper/core';
+import { groupByDay, type GameDay } from './dateFormat';
 
 export type GameProgress = 'waiting' | 'playing' | 'left' | 'finished';
 
@@ -45,8 +46,76 @@ export function gamesByDivision<G extends GameListing>(
         a.id.localeCompare(b.id),
     );
   }
-  return [...groups.values()].sort(
-    (a, b) =>
-      a.division.name.localeCompare(b.division.name) || a.division.id.localeCompare(b.division.id),
+  return [...groups.values()].sort(byDivision);
+}
+
+type Division = GameListing['division'];
+const byDivision = (a: { division: Division }, b: { division: Division }) =>
+  a.division.name.localeCompare(b.division.name) || a.division.id.localeCompare(b.division.id);
+
+/** The games in the public page's order: those being played, and then all of them by day. */
+export interface GameSchedule<G extends GameListing> {
+  /** Being played at `atMs`, in the order they started. */
+  playing: G[];
+  /** Every game with a time to start, the latest first. */
+  days: GameDay<G>[];
+  /** The ones without it, which are on no day yet. */
+  undated: G[];
+}
+
+export function gameSchedule<G extends GameListing>(
+  games: readonly G[],
+  atMs: number,
+): GameSchedule<G> {
+  const start = (game: G) => game.summary?.startedAtMs ?? null;
+  const dated = games
+    .filter((game) => start(game) !== null)
+    .sort((a, b) => start(b)! - start(a)! || a.id.localeCompare(b.id));
+  return {
+    playing: dated.filter((game) => gameProgress(game.summary, atMs) === 'playing').reverse(),
+    days: groupByDay(dated, (game) => ({
+      atMs: start(game)!,
+      timeZone: game.summary?.timeZone,
+    })),
+    undated: games.filter((game) => start(game) === null),
+  };
+}
+
+/** Which games to show. Whatever is left out lets them all through. */
+export interface GameFilter {
+  /** Its id. */
+  division?: string;
+  /** By name and division, since two divisions can have teams with the same name. */
+  team?: { division: string; name: string };
+}
+
+export const filterGames = <G extends GameListing>(
+  games: readonly G[],
+  { division, team }: GameFilter,
+): G[] =>
+  games.filter(
+    (game) =>
+      (division === undefined || game.division.id === division) &&
+      (team === undefined ||
+        (game.division.id === team.division &&
+          game.summary !== null &&
+          [game.summary.teams.A.name, game.summary.teams.B.name].includes(team.name))),
   );
+
+/** The divisions that have games, and the teams that have played in each, all by name. */
+export function teamsByDivision(
+  games: readonly GameListing[],
+): { division: Division; teams: string[] }[] {
+  const found = new Map<string, { division: Division; names: Set<string> }>();
+  for (const { division, summary } of games) {
+    const { names } = found.get(division.id) ?? { names: new Set<string>() };
+    if (summary) names.add(summary.teams.A.name).add(summary.teams.B.name);
+    found.set(division.id, { division, names });
+  }
+  return [...found.values()]
+    .map(({ division, names }) => ({
+      division,
+      teams: [...names].sort((a, b) => a.localeCompare(b)),
+    }))
+    .sort(byDivision);
 }

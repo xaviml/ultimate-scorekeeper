@@ -424,6 +424,7 @@ describe('following the games of a tournament', () => {
         division: { id: divisionId, name: 'Mixed' },
         summary: null,
         readable: true,
+        lastEvent: null,
         scorekeeper: 'Grace',
       },
     });

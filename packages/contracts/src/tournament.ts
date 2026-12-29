@@ -39,3 +39,8 @@ export const tournamentSchema = z.object({
 });
 
 export type Tournament = z.infer<typeof tournamentSchema>;
+
+/** The same tournament as its public page shows it, to anyone. */
+export const publicTournamentSchema = tournamentSchema.omit({ id: true });
+
+export type PublicTournament = z.infer<typeof publicTournamentSchema>;

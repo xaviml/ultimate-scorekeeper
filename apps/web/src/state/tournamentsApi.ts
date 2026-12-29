@@ -1,8 +1,10 @@
+import type { GameEvent } from '@scorekeeper/core';
 import type {
   DivisionDetails,
   InvitationRequest,
   InvitationSent,
   OrganizerGame,
+  PublicTournament,
   ReceivedInvitation,
   TeamDetails,
   Tournament,
@@ -73,6 +75,26 @@ export const gamesLivePath = (tournamentId: string) => `/api${gamesOf(tournament
 /** The live stream of a game's events, for `useLiveGame`. */
 export const gameEventsPath = (tournamentId: string, gameId: string) =>
   `/api${gamePath(tournamentId, gameId)}/events`;
+
+/*
+ * The public page, which our server finds by the tournament's slug and serves to anyone.
+ */
+const publicPath = (slug: string) => `/public/tournaments${pathOf(slug)}`;
+const publicGamePath = (slug: string, gameId: string) =>
+  `${publicPath(slug)}/games${pathOf(gameId)}/events`;
+
+export const fetchPublicTournament = (slug: string) => ask<PublicTournament>(publicPath(slug));
+/** The live stream of its games, for `useLiveGameList`. */
+export const publicGamesLivePath = (slug: string) => `/api${publicPath(slug)}/games/live`;
+/** The live stream of a game's events, for `useLiveGame`. */
+export const publicGameEventsPath = (slug: string, gameId: string) =>
+  `/api${publicGamePath(slug, gameId)}`;
+/**
+ * A game's events up to the order `last`, all at once. They never change, so they may
+ * come from a cache on the way.
+ */
+export const fetchStoredEvents = (slug: string, gameId: string, last: number) =>
+  ask<GameEvent[]>(`${publicGamePath(slug, gameId)}/${last}`);
 
 const divisionsOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/divisions`;
 const divisionPath = (tournamentId: string, id: string) => divisionsOf(tournamentId) + pathOf(id);

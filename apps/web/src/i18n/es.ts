@@ -1443,4 +1443,7 @@ export const es: typeof en = {
     'Este partido sigue en una versión más nueva de la app. Cierra y vuelve a abrir la app para ver el resto.',
   followCannotShow:
     'Este partido no se puede mostrar en esta versión de la app. Cierra y vuelve a abrir la app para actualizarla.',
+  publicNotFound: 'No hay ningún torneo en esta dirección. Comprueba que el enlace esté completo.',
+  filterTeam: 'Equipo',
+  filterAllDivisions: 'Todas',
 };

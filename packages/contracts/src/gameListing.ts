@@ -29,6 +29,11 @@ export const gameListingSchema = z.object({
   summary: gameSummarySchema.nullable(),
   /** False when some event cannot be read here: `summary` is the game up to that one. */
   readable: z.boolean(),
+  /**
+   * The order of its last event, once it has ended or been left: what the address of its
+   * stored events needs. Null while it goes on, so that not every tap changes the list.
+   */
+  lastEvent: z.int().positive().nullable(),
 });
 
 export type GameListing = z.infer<typeof gameListingSchema>;

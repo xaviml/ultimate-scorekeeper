@@ -4,6 +4,7 @@ import type { Database } from './db/connect';
 import type { SendInvitation } from './invitationEmail';
 import { invitationRoutes } from './organizers';
 import type { LiveEvents } from './liveEvents';
+import { publicRoutes } from './publicPage';
 import type { SignIn } from './signIn';
 import { tournamentRoutes } from './tournaments';
 
@@ -25,6 +26,7 @@ export function createApp(
   app.get('/api/sign-in-methods', (c) => c.json<SignInMethods>(signIn.methods));
   app.all('/api/auth/*', (c) => signIn.handler(c.req.raw));
   app.route('/api/tournaments', tournamentRoutes(db, signIn, sendInvitation, live));
+  app.route('/api/public/tournaments', publicRoutes(db, live));
   app.route('/api/invitations', invitationRoutes(db, signIn));
 
   return app;

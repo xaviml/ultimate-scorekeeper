@@ -1,8 +1,8 @@
 import type { OrganizerGame } from '@scorekeeper/contracts';
-import { useCallback, useEffect, useState } from 'react';
-import { openLiveStream } from '../state/liveStream';
+import { useCallback } from 'react';
 import { fetchGames, gamesLivePath } from '../state/tournamentsApi';
 import { useAnswer } from './useAnswer';
+import { useLiveGameList } from './useLiveGameList';
 
 /**
  * A tournament's games, kept up to date over one connection while the page is `active`.
@@ -12,38 +12,20 @@ import { useAnswer } from './useAnswer';
 export function useGameList(tournamentId: string, active: boolean, onExpired: () => void) {
   const load = useCallback(() => fetchGames(tournamentId), [tournamentId]);
   const { answer, retry } = useAnswer(load, onExpired, active);
-  const [live, setLive] = useState<OrganizerGame[]>();
-  const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [lost, setLost] = useState(false);
-
   const loaded = answer?.ok === true;
+  // A refusal is said by the list, to the organizer or to `onExpired`.
+  const {
+    games: live,
+    setGames: setLive,
+    clockOffsetMs,
+    lost,
+  } = useLiveGameList<OrganizerGame>(gamesLivePath(tournamentId), active && loaded, retry);
   const games = live ?? (answer?.ok ? answer.data : undefined);
 
   const forget = useCallback(
     (id: string) => setLive((current) => (current ?? games)?.filter((game) => game.id !== id)),
-    [games],
+    [games, setLive],
   );
-
-  useEffect(() => {
-    if (!active || !loaded) return;
-    return openLiveStream(() => gamesLivePath(tournamentId), {
-      messages: {
-        games: (data) => setLive(JSON.parse(data) as OrganizerGame[]),
-        game: (data) => {
-          const changed = JSON.parse(data) as OrganizerGame;
-          setLive((current) => [
-            ...(current ?? []).filter((game) => game.id !== changed.id),
-            changed,
-          ]);
-        },
-        gone: (id) => setLive((current) => current?.filter((game) => game.id !== id)),
-      },
-      onClock: setClockOffsetMs,
-      onConnection: (up) => setLost(!up),
-      // The list says why, to the organizer or to `onExpired`.
-      onRefused: retry,
-    });
-  }, [tournamentId, active, loaded, retry]);
 
   return {
     /** Undefined until they are loaded. */

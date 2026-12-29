@@ -1,10 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameEvent } from '@scorekeeper/core';
 import { openLiveStream } from '../state/liveStream';
+import type { Answer } from '../state/tournamentsApi';
 import { useFollowedGame, type FollowedGame } from './useFollowedGame';
 
 /** Events that arrive together, as the first ones do, are taken in one go. */
 const BATCH_MS = 50;
+/** How long after failing to get the stored events they are asked for again. */
+const RETRY_MS = 5_000;
+
+/**
+ * Asks for all the events of a game that is over, which spares it a stream. It has to be
+ * stable, and another one once there are more.
+ */
+export type StoredEvents = () => Promise<Answer<GameEvent[]>>;
 
 /** Why a game is no longer followed: it will not come back by waiting. */
 export type FollowingEnd =
@@ -40,15 +49,22 @@ const nothing = (url: string): Received => ({
 
 /**
  * A game followed from our server's stream, asking on each connection only for what it
- * does not have.
+ * does not have. With `stored` its events come from there instead, and it is for whoever
+ * passes it to notice that there are more. The game stays on screen from one to the other.
  *
  * @param url the game's stream, without a query (see `gameEventsPath`).
  */
-export function useLiveGame(gameId: string, url: string): LiveGame {
+export function useLiveGame(
+  gameId: string,
+  url: string,
+  stored: StoredEvents | null = null,
+): LiveGame {
   const [received, setReceived] = useState(() => nothing(url));
+  const kept = useRef<{ url: string; events: readonly GameEvent[] }>({ url, events: [] });
 
   useEffect(() => {
-    const events: GameEvent[] = [];
+    const events = kept.current.url === url ? [...kept.current.events] : [];
+    kept.current = { url, events };
     // What to add to this device's clock to get the server's, taken to be the
     // scorekeeper's too.
     let serverOffset = 0;
@@ -65,6 +81,26 @@ export function useLiveGame(gameId: string, url: string): LiveGame {
         setReceived({ url, events: [...events], clockOffsetMs, end, lost });
       }, BATCH_MS);
     };
+
+    if (stored) {
+      let current = true;
+      const load = async () => {
+        const answer = await stored();
+        if (!current) return;
+        lost = !answer.ok && answer.status !== 404;
+        if (answer.ok) events.splice(0, events.length, ...answer.data);
+        else if (lost) retry = setTimeout(() => void load(), RETRY_MS);
+        else end = 'notFound';
+        publish();
+      };
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      void load();
+      return () => {
+        current = false;
+        clearTimeout(flush);
+        clearTimeout(retry);
+      };
+    }
 
     const close = openLiveStream(() => `${url}?from=${events.length + 1}`, {
       messages: {
@@ -101,7 +137,7 @@ export function useLiveGame(gameId: string, url: string): LiveGame {
       clearTimeout(flush);
       close();
     };
-  }, [url]);
+  }, [url, stored]);
 
   const { events, clockOffsetMs, end, lost } = received.url === url ? received : nothing(url);
   return { ...useFollowedGame(gameId, events, clockOffsetMs), end, lost };

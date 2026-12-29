@@ -2,7 +2,7 @@ import type { GameListing } from '@scorekeeper/contracts';
 import { clockSeconds, type GameSummary } from '@scorekeeper/core';
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
-import { formatDateTime, formatInGameZone } from '../state/dateFormat';
+import { formatDateTime, formatInGameZone, formatTime } from '../state/dateFormat';
 import { formatClock } from '../state/durationFormat';
 import { gameProgress } from '../state/gameList';
 import { GameScoreline } from './GameScoreline';
@@ -41,23 +41,29 @@ export function GameProgressTag({ summary, atMs }: { summary: GameSummary | null
  * to open it. It says only what anyone may know; whoever shows more puts it in `children`.
  */
 export function GameListRow({
-  game: { id, summary, readable },
+  game: { id, division, summary, readable },
   atMs,
+  under = 'division',
   onOpen,
   children,
 }: {
   game: GameListing;
   atMs: number;
+  /** What the list it is in goes by. The row says the rest: its day, or its division. */
+  under?: 'division' | 'day';
   onOpen: () => void;
   children?: ReactNode;
 }) {
   const { t } = useT();
   const field = summary?.field.trim();
-  const details = summary && [
+  const formatStart = under === 'day' ? formatTime : formatDateTime;
+  const details = [
+    under === 'day' && division.name,
     field && t('field', { n: field }),
-    summary.startedAtMs !== null &&
-      formatInGameZone(formatDateTime, summary.startedAtMs, summary.timeZone, t),
-  ];
+    summary &&
+      summary.startedAtMs !== null &&
+      formatInGameZone(formatStart, summary.startedAtMs, summary.timeZone, t),
+  ].filter(Boolean);
   return (
     <button
       type="button"
@@ -67,7 +73,7 @@ export function GameListRow({
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-chalk/60">
         <GameProgressTag summary={summary} atMs={atMs} />
-        {details && <span>{details.filter(Boolean).join(' · ')}</span>}
+        {details.length > 0 && <span className="min-w-0 break-words">{details.join(' · ')}</span>}
       </span>
       {summary ? (
         <GameScoreline teams={summary.teams} scores={summary.scores} />

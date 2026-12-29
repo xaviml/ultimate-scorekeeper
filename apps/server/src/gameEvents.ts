@@ -1,6 +1,6 @@
 import { parseGameEvent } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
-import { and, asc, eq, gte, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, max, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { gameEvents, games } from './db/schema';
 
@@ -116,13 +116,14 @@ export async function appendEvents(
 }
 
 /**
- * A game's events from the order `from` on, in order, as `receiveEvents` and
+ * A game's events from the order `from` on, up to `to` if it is given, in order, as `receiveEvents` and
  * `replayGame` take them. None for a game that is not of that tournament.
  */
 export async function readEvents(
   db: Database,
   { tournamentId, gameId }: GameRef,
   from = 1,
+  to?: number,
 ): Promise<GameEvent[]> {
   const rows = await db
     .select()
@@ -132,6 +133,7 @@ export async function readEvents(
         eq(gameEvents.tournamentId, tournamentId),
         eq(gameEvents.gameId, gameId),
         gte(gameEvents.order, from),
+        to === undefined ? undefined : lte(gameEvents.order, to),
       ),
     )
     .orderBy(asc(gameEvents.order));

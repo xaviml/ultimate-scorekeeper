@@ -56,7 +56,10 @@ describe('the service worker cache', () => {
   });
 
   it('leaves the API to the network', async () => {
-    const { handled } = await serve({ ok: true, type: 'basic' }, { path: '/api/games' });
+    const { handled } = await serve(
+      { ok: true, type: 'basic' },
+      { path: '/api/public/tournaments/x/games/y/events/9' },
+    );
     expect(handled).toBe(false);
   });
 });

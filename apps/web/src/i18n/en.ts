@@ -1500,4 +1500,7 @@ export const en = {
     'This game goes on in a newer version of the app. Close and reopen the app to see the rest.',
   followCannotShow:
     "This game can't be shown on this version of the app. Close and reopen the app to update it.",
+  publicNotFound: 'There is no tournament at this address. Check that the link is complete.',
+  filterTeam: 'Team',
+  filterAllDivisions: 'All',
 };

@@ -1,9 +1,10 @@
+import type { GameListing } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { games } from './db/schema';
 import { EVENTS_CHANNEL, readEvents, type GameRef } from './gameEvents';
-import { forOrganizers, gameList } from './gameList';
+import { forOrganizers, forPublic, gameList, type ListedGame } from './gameList';
 
 /**
  * Sends what happens to whoever is watching, as Server-Sent Events. There are two things
@@ -108,11 +109,15 @@ function gameSource(db: Database, ref: GameRef): Source {
 }
 
 /**
- * A tournament's games as its organizers see them: `games` is the whole list, which is
+ * A tournament's games, each as `shown` to whoever this is for: `games` is the whole list, which is
  * how every stream starts, `game` one that is new or has changed, and `gone` the id of
  * one that has been removed.
  */
-function organizerGamesSource(db: Database, tournamentId: string): Source {
+function gamesSource(
+  db: Database,
+  tournamentId: string,
+  shown: (game: ListedGame) => GameListing,
+): Source {
   const list = gameList(db, tournamentId);
   let last = 0;
   let whole: Uint8Array | undefined;
@@ -136,7 +141,7 @@ function organizerGamesSource(db: Database, tournamentId: string): Source {
       for (const game of await list.read()) {
         const { id } = game.listing;
         ids.add(id);
-        const text = JSON.stringify(forOrganizers(game));
+        const text = JSON.stringify(shown(game));
         if (texts.get(id)?.text === text) continue;
         texts.set(id, { text, frame: frame('game', text), changed: next });
         changed = true;
@@ -155,6 +160,9 @@ function organizerGamesSource(db: Database, tournamentId: string): Source {
   };
 }
 
+/** Where the public's list of a tournament's games is kept, apart from its organizers'. */
+const publicList = (tournamentId: string) => `public/${tournamentId}`;
+
 export type LiveEvents = ReturnType<typeof createLiveEvents>;
 
 export function createLiveEvents(
@@ -163,7 +171,7 @@ export function createLiveEvents(
   timings: Partial<LiveTimings> = {},
 ) {
   const { heartbeatMs, checkMs, checkTimeoutMs, retryMs } = { ...TIMINGS, ...timings };
-  /** By the id of the game or the tournament watched. */
+  /** By the id of the game or the tournament watched, or by `publicList`. */
   const feeds = new Map<string, Feed>();
   let closed = false;
 
@@ -209,7 +217,10 @@ export function createLiveEvents(
       const check = `live_check_${crypto.randomUUID().replaceAll('-', '')}`;
       let heard = false;
       await opened.listen(EVENTS_CHANNEL, (ids) => {
-        for (const id of ids.split('/')) feeds.get(id)?.pull();
+        for (const id of ids.split('/')) {
+          feeds.get(id)?.pull();
+          feeds.get(publicList(id))?.pull();
+        }
       });
       await opened.listen(check, () => (heard = true));
       if (mine !== attempt) return;
@@ -322,7 +333,7 @@ export function createLiveEvents(
     });
   }
 
-  // Neither stream ends by itself while what it is about exists. Whoever calls has
+  // No stream ends by itself while what it is about exists. Whoever calls has
   // already decided that this viewer may see it.
   return {
     /** A game's events from the order `from` on, and `gone` if it is deleted. */
@@ -331,7 +342,11 @@ export function createLiveEvents(
 
     /** A tournament's games with what only its organizers may see. */
     streamOrganizerGames: (tournamentId: string) =>
-      stream(tournamentId, () => organizerGamesSource(db, tournamentId), 0),
+      stream(tournamentId, () => gamesSource(db, tournamentId, forOrganizers), 0),
+
+    /** The same games with nothing that anyone may not see. */
+    streamPublicGames: (tournamentId: string) =>
+      stream(publicList(tournamentId), () => gamesSource(db, tournamentId, forPublic), 0),
 
     /** Ends every stream, for the server to stop. */
     close() {
