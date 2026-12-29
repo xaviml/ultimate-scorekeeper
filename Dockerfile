@@ -1,8 +1,6 @@
 # One image with the app and the server, which serves both on the same address.
 FROM node:26 AS build
 WORKDIR /repo
-# A build of a commit, as in CI (see apps/web/scripts/version.mjs).
-ENV CI=true
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # The pnpm version pinned by packageManager.

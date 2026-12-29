@@ -22,10 +22,7 @@ const date = git('git log -1 --format=%cd --date=format:%Y.%m.%d', 'unknown');
 // Date.now() rather than a fixed string: without git the sha is the only thing
 // left making the service worker's bytes differ per build.
 const sha = git('git rev-parse --short HEAD', String(Date.now()));
-// A CI build is by definition a build of a commit, so it is never dirty —
-// whatever the pipeline writes into the workspace on the way (a rewritten
-// tsconfig.tsbuildinfo, say) is not a local change to the code.
-const dirty = !process.env.CI && git('git status --porcelain', '') !== '';
+const dirty = git('git status --porcelain', '') !== '';
 
 // `-dev` so a screenshot off `pnpm dev` is never mistaken for a deployed build.
 // Beware that this module runs *inside* Vite's config load, while Vite's own
