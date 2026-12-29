@@ -176,6 +176,7 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
       {showSetup && (
         <TournamentGameSetup
           token={token}
+          slug={entry!.slug}
           setup={setup!}
           // Asked without clearing the answer, so that what was chosen stays.
           onOutdated={() => void load().then((next) => next.ok && setAnswer(next))}

@@ -56,6 +56,33 @@ export function loadTournamentGame(gameId: string): TournamentGame | null {
   return { events, confirmed, lostControlTo };
 }
 
+const listeners = new Set<() => void>();
+
+/** Called when a game is stored, here or in another tab. */
+export function subscribeTournamentGames(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+/**
+ * Whether the server has confirmed every event of a tournament game. One that is no longer
+ * stored counts, since only a game sent whole is removed (see `removeSentGames`).
+ */
+export function isSentWhole(gameId: string): boolean {
+  const key = PREFIX + gameId;
+  try {
+    if (localStorage.getItem(key) === null) return true;
+  } catch {
+    return false;
+  }
+  const game = read(key);
+  return game !== null && game.confirmed >= game.events.length;
+}
+
 /** False when it could not be stored: the game goes on, but closing the tab would lose it. */
 export function saveTournamentGame(gameId: string, game: TournamentGame): boolean {
   const key = PREFIX + gameId;
@@ -76,6 +103,7 @@ export function saveTournamentGame(gameId: string, game: TournamentGame): boolea
   const write = () => {
     try {
       localStorage.setItem(key, text);
+      listeners.forEach((listener) => listener());
       return true;
     } catch {
       return false;

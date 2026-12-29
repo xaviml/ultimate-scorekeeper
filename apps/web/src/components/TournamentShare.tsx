@@ -1,10 +1,10 @@
 import type { DivisionLink } from '@scorekeeper/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAnswer } from '../hooks/useAnswer';
+import { useCopy } from '../hooks/useCopy';
 import { back } from '../hooks/useRoute';
 import { useT } from '../i18n/useT';
-import { copyText } from '../state/clipboard';
-import { routePath, type Route } from '../state/route';
+import { addressOf } from '../state/route';
 import { refusalKey } from '../state/tournaments';
 import { fetchLinks, fetchTournament, newLink, revokeLink } from '../state/tournamentsApi';
 import { CopyIcon, LinkIcon, PlayersIcon, QrIcon } from './icons';
@@ -28,9 +28,6 @@ import {
   secondaryButton,
   sideColumn,
 } from './ui';
-
-/** The address of one of the app's pages, to be given to someone else. */
-const addressOf = (route: Route) => new URL(routePath(route), location.origin).href;
 
 /** Replacing or revoking a link that works, which asks first. */
 type Change = { kind: 'renew' | 'revoke'; division: DivisionLink['division'] };
@@ -201,18 +198,8 @@ export function TournamentShare({
 /** A link written out, to be copied or shown as a QR code for another phone to read. */
 function SharedLink({ name, url }: { name: string; url: string }) {
   const { t } = useT();
-  const [copied, setCopied] = useState<boolean | null>(null);
+  const { copied, copy } = useCopy(url);
   const [showQr, setShowQr] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  // A new link has not been copied.
-  useEffect(() => setCopied(null), [url]);
-
-  const copy = async () => {
-    setCopied(await copyText(url));
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(null), 2000);
-  };
 
   return (
     <>

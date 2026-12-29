@@ -1,3 +1,4 @@
+import { loadGameHistory } from './gameHistory';
 import { loadTournamentGame } from './tournamentGameStorage';
 
 /**
@@ -11,6 +12,8 @@ export interface TournamentEntry {
   gameId: string;
   token: string;
   divisionId: string;
+  /** The tournament's, for the game's public address. Entries from before it have none. */
+  slug?: string;
   /** The scorekeeper moved on to a new game: this one is no longer offered to continue. */
   left?: boolean;
 }
@@ -41,10 +44,16 @@ function write(entries: readonly TournamentEntry[]): void {
 /** Read and written one entry at a time, so that another tab's are kept. */
 export const saveEntry = (entry: TournamentEntry) => write(withEntry(read(), entry));
 
-/** The entries, without those of games that are no longer stored, except the one in hand. */
+/**
+ * The entries, without those of games this phone no longer has: not stored to be sent, not
+ * in match history and not in hand.
+ */
 export function loadEntries(currentGameId: string): TournamentEntry[] {
   const all = read();
-  const kept = all.filter((e) => e.gameId === currentGameId || loadTournamentGame(e.gameId));
+  const inHistory = new Set(loadGameHistory().map((game) => game.id));
+  const kept = all.filter(
+    ({ gameId }) => gameId === currentGameId || inHistory.has(gameId) || loadTournamentGame(gameId),
+  );
   if (kept.length < all.length) write(kept);
   return kept;
 }

@@ -114,6 +114,7 @@ describe('a scorekeeper link', () => {
     expect(forMixed).not.toBe(forOpen);
     expect(await entry(forMixed)).toMatchObject({
       tournament: 'Spring Cup',
+      slug: 'spring-cup',
       division: 'Mixed',
       revoked: false,
       setup: { divisionId: mixed, teams: [] },

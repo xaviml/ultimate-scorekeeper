@@ -47,10 +47,12 @@ type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinFailed';
  */
 export function TournamentGameSetup({
   token,
+  slug,
   setup: { divisionId, rules, stats, teams },
   onOutdated,
 }: {
   token: string;
+  slug: string;
   setup: GameSetup;
   /** The server no longer agrees with what the link said: ask it again. */
   onOutdated: () => void;
@@ -146,7 +148,7 @@ export function TournamentGameSetup({
 
     if (answer.ok && answer.data.ok) {
       saveScorekeeperName(scorekeeper.trim());
-      tournament.open(game, { gameId: game.state.id, token, divisionId });
+      tournament.open(game, { gameId: game.state.id, token, divisionId, slug });
       // The game takes this page's place, with setup under it as for any game.
       navigate({ name: 'game' }, { replace: true });
       return;

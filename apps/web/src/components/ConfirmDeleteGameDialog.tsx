@@ -9,11 +9,14 @@ import { dangerButton, secondaryButton } from './ui';
  */
 export function ConfirmDeleteGameDialog({
   match,
+  note,
   onConfirm,
   onCancel,
 }: {
   /** "Ravens 15 — 12 Foxes", so the dialog names the game rather than "this game". */
   match: string;
+  /** What else to know before deleting it. */
+  note?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -21,6 +24,7 @@ export function ConfirmDeleteGameDialog({
   return (
     <Modal title={t('confirmDeleteGameTitle')} onClose={onCancel} size="sm">
       <p className="text-sm text-chalk/80">{t('confirmDeleteGame', { match })}</p>
+      {note && <p className="text-sm text-chalk/80">{note}</p>}
       <div className="grid grid-cols-2 gap-3">
         <button className={secondaryButton} onClick={onCancel}>
           {t('btnCancel')}
