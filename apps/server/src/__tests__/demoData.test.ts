@@ -73,8 +73,8 @@ afterAll(async () => {
 });
 
 describe('the demo data of the previews', () => {
-  // Also just after midnight, when "three hours ago" was another day.
-  it.each(['2027-04-10T12:00:00Z', '2027-04-10T00:05:00Z'])(
+  // Also around midnight, when "three hours ago" was another day, here or in Madrid.
+  it.each(['2027-04-10T12:00:00Z', '2027-04-10T00:05:00Z', '2027-04-10T23:30:00Z'])(
     'is what the public routes answer with, seeded at %s',
     async (instant) => {
       const now = Date.parse(instant);
@@ -82,7 +82,7 @@ describe('the demo data of the previews', () => {
 
       expect(publicTournamentSchema.strict().parse(await (await get('')).json())).toMatchObject({
         name: 'Demo Cup',
-        startsOn: '2027-04-09',
+        startsOn: '2027-04-08',
         endsOn: '2027-04-11',
       });
 
@@ -91,9 +91,17 @@ describe('the demo data of the previews', () => {
       expect(new Set(games.map((game) => game.division.name))).toEqual(
         new Set(['Open', 'Mixed', 'Women']),
       );
+      // The day where it is played, as the public page groups them, wherever the test runs.
       const days = games.flatMap(({ summary }) =>
-        summary!.startedAtMs === null ? [] : [new Date(summary!.startedAtMs).toDateString()],
+        summary!.startedAtMs === null
+          ? []
+          : [
+              new Date(summary!.startedAtMs).toLocaleDateString('en-CA', {
+                timeZone: summary!.timeZone,
+              }),
+            ],
       );
+      expect(days.every((day) => day >= '2027-04-08' && day <= '2027-04-11')).toBe(true);
       expect(new Set(days).size).toBeGreaterThanOrEqual(3);
       const progress = games.map((game) => progressOf(game.summary!, now));
       expect(new Set(progress)).toEqual(new Set(['finished', 'left', 'playing', 'waiting']));

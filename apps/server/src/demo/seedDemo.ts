@@ -108,8 +108,9 @@ interface DemoGame {
 }
 
 /**
- * The games around `now`: yesterday's are over, today has some being played, and
- * tomorrow's have not started.
+ * The games around `now`: those of the two days before are over, today has some being
+ * played, and tomorrow's have not started. Just after midnight every game played
+ * "today" is still of the day before, so two past days keep the day filter useful.
  */
 function schedule(now: number): DemoGame[] {
   const midnight = Math.floor(now / DAY) * DAY;
@@ -126,11 +127,11 @@ function schedule(now: number): DemoGame[] {
   ): DemoGame => ({ division, teams, field, atMs, end, streamUrl });
 
   return [
-    game(0, [0, 1], '1', at(-1, 8), finished, STREAM),
+    game(0, [0, 1], '1', at(-2, 8), finished, STREAM),
     game(0, [2, 3], '2', at(-1, 8), finished),
-    game(1, [0, 1], '3', at(-1, 10), finished),
+    game(1, [0, 1], '3', at(-2, 10), finished),
     game(1, [2, 3], '1', at(-1, 10), finished),
-    game(2, [0, 1], '2', at(-1, 12), finished),
+    game(2, [0, 1], '2', at(-2, 12), finished),
     game(2, [2, 3], '3', at(-1, 14), { kind: 'left', score: [6, 4] }),
     game(0, [0, 2], '1', now - 3 * HOUR, finished),
     game(2, [0, 2], '2', now - 3 * HOUR, finished),
@@ -177,7 +178,7 @@ export async function seedDemo(db: Database, now = Date.now()): Promise<string> 
     // anything an organizer could not have written.
     const details = tournamentDetailsSchema.parse({
       name: NAME,
-      startsOn: day(now - DAY),
+      startsOn: day(now - 2 * DAY),
       endsOn: day(now + DAY),
       venue: 'Imaginary Fields',
     });

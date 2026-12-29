@@ -242,7 +242,7 @@ for n in $(scorekeeper-preview list); do scorekeeper-preview remove "$n"; done
 
 ### Demo data
 
-Every preview has one made-up tournament, Demo Cup, on its public page: `https://pr-<n>-preview.ulti-scorekeeper.app/t/demo-cup`, which the pull request's comment links to. It has three divisions with their teams and rosters, and games over three days that are over, being played, left unfinished and still to start. Some have a streaming link, which leads nowhere.
+Every preview has one made-up tournament, Demo Cup, on its public page: `https://pr-<n>-preview.ulti-scorekeeper.app/t/demo-cup`, which the pull request's comment links to. It has three divisions with their teams and rosters, and games over several days that are over, being played, left unfinished and still to start. Some have a streaming link, which leads nowhere.
 
 [`apps/server/src/demo`](../apps/server/src/demo) plays the games through the rules and stores them as the server stores any game. `deploy/previews/deploy.sh` runs it after the migrations, on every update of the preview. It replaces the tournament with a new one, so nothing is repeated, the days are around today again and **Start again with a new database** gives the same data. Between updates the games being played keep their clocks running, and those of tomorrow start by themselves when their time comes: run the workflow by hand for fresh ones.
 
