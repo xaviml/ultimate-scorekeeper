@@ -1,6 +1,6 @@
 import type { GameListing } from '@scorekeeper/contracts';
 import { clockSeconds, type GameSummary } from '@scorekeeper/core';
-import { groupByDay, type GameDay } from './dateFormat';
+import { gameDayKey, groupByDay, type GameDay } from './dateFormat';
 
 export type GameProgress = 'waiting' | 'playing' | 'left' | 'finished';
 
@@ -63,26 +63,41 @@ export interface GameSchedule<G extends GameListing> {
   undated: G[];
 }
 
+const startOf = (game: GameListing) => game.summary?.startedAtMs ?? null;
+
+const playedAt = (game: GameListing) => ({
+  atMs: startOf(game)!,
+  timeZone: game.summary?.timeZone,
+});
+
+/**
+ * The games with a time to start, by the day they had where they were played: the latest
+ * day first, and the latest game first in each.
+ */
+export function gameDays<G extends GameListing>(games: readonly G[]): GameDay<G>[] {
+  const dated = games
+    .filter((game) => startOf(game) !== null)
+    .sort((a, b) => startOf(b)! - startOf(a)! || a.id.localeCompare(b.id));
+  return groupByDay(dated, playedAt);
+}
+
 export function gameSchedule<G extends GameListing>(
   games: readonly G[],
   atMs: number,
 ): GameSchedule<G> {
-  const start = (game: G) => game.summary?.startedAtMs ?? null;
-  const dated = games
-    .filter((game) => start(game) !== null)
-    .sort((a, b) => start(b)! - start(a)! || a.id.localeCompare(b.id));
   return {
-    playing: dated.filter((game) => gameProgress(game.summary, atMs) === 'playing').reverse(),
-    days: groupByDay(dated, (game) => ({
-      atMs: start(game)!,
-      timeZone: game.summary?.timeZone,
-    })),
-    undated: games.filter((game) => start(game) === null),
+    playing: games
+      .filter((game) => startOf(game) !== null && gameProgress(game.summary, atMs) === 'playing')
+      .sort((a, b) => startOf(a)! - startOf(b)! || a.id.localeCompare(b.id)),
+    days: gameDays(games),
+    undated: games.filter((game) => startOf(game) === null),
   };
 }
 
 /** Which games to show. Whatever is left out lets them all through. */
 export interface GameFilter {
+  /** A `GameDay`'s key. A game without a time to start is on none. */
+  day?: string;
   /** Its id. */
   division?: string;
   /** By name and division, since two divisions can have teams with the same name. */
@@ -91,10 +106,13 @@ export interface GameFilter {
 
 export const filterGames = <G extends GameListing>(
   games: readonly G[],
-  { division, team }: GameFilter,
+  { day, division, team }: GameFilter,
 ): G[] =>
   games.filter(
     (game) =>
+      (day === undefined ||
+        (startOf(game) !== null &&
+          gameDayKey(playedAt(game).atMs, playedAt(game).timeZone) === day)) &&
       (division === undefined || game.division.id === division) &&
       (team === undefined ||
         (game.division.id === team.division &&

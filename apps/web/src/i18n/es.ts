@@ -1444,6 +1444,9 @@ export const es: typeof en = {
   followCannotShow:
     'Este partido no se puede mostrar en esta versión de la app. Cierra y vuelve a abrir la app para actualizarla.',
   publicNotFound: 'No hay ningún torneo en esta dirección. Comprueba que el enlace esté completo.',
+  filterDay: 'Día',
+  filterAllDays: 'Todos',
+  filterNoGames: 'Ningún partido con estos filtros.',
   filterTeam: 'Equipo',
   filterAllDivisions: 'Todas',
 };

@@ -1442,6 +1442,9 @@ export const ca: typeof en = {
   followCannotShow:
     'Aquest partit no es pot mostrar en aquesta versió de l’app. Tanca i torna a obrir l’app per actualitzar-la.',
   publicNotFound: 'No hi ha cap torneig en aquesta adreça. Comprova que l’enllaç sigui complet.',
+  filterDay: 'Dia',
+  filterAllDays: 'Tots',
+  filterNoGames: 'Cap partit amb aquests filtres.',
   filterTeam: 'Equip',
   filterAllDivisions: 'Totes',
 };

@@ -7,7 +7,13 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { back, navigate } from '../hooks/useRoute';
 import { useT } from '../i18n/useT';
 import { formatDayHeading, formatDays } from '../state/dateFormat';
-import { filterGames, gameSchedule, teamsByDivision, type GameFilter } from '../state/gameList';
+import {
+  filterGames,
+  gameDays,
+  gameSchedule,
+  teamsByDivision,
+  type GameFilter,
+} from '../state/gameList';
 import {
   fetchPublicTournament,
   fetchStoredEvents,
@@ -162,15 +168,19 @@ function Games({
   useHeartbeat(active, tick);
   const atMs = nowMs + clockOffsetMs;
 
+  const allDays = useMemo(() => gameDays(games), [games]);
   const divisions = useMemo(() => teamsByDivision(games), [games]);
-  // What was chosen may be gone since, with its last game.
+  // What was chosen may be gone since, with its last game. A day also goes when it is the
+  // only one left, or the games without a time would stay hidden with no way to see them.
+  const day = allDays.length > 1 ? allDays.find(({ key }) => key === filter.day)?.key : undefined;
   const division = divisions.find((each) => each.division.id === filter.division)?.division.id;
   const teamsOf = (id: string) => divisions.find((each) => each.division.id === id)?.teams;
   const team =
     filter.team && teamsOf(filter.team.division)?.includes(filter.team.name)
       ? filter.team
       : undefined;
-  const { playing, days, undated } = gameSchedule(filterGames(games, { division, team }), atMs);
+  const passing = filterGames(games, { day, division, team });
+  const { playing, days, undated } = gameSchedule(passing, atMs);
 
   const card = (key: string, title: string, icon: ReactNode, own: readonly GameListing[]) => (
     <SectionCard key={key} data-games={key} title={title} icon={icon} className="!space-y-0">
@@ -191,7 +201,17 @@ function Games({
 
   return (
     <>
-      <Filters divisions={divisions} filter={{ division, team }} onChange={setFilter} />
+      <Filters
+        days={allDays}
+        divisions={divisions}
+        filter={{ day, division, team }}
+        onChange={setFilter}
+      />
+      {passing.length === 0 && (
+        <SectionCard>
+          <p className={bodyText}>{t('filterNoGames')}</p>
+        </SectionCard>
+      )}
       {playing.length > 0 &&
         card('playing', t('gameInProgress'), <PlayIcon size="w-4 h-4" />, playing)}
       {days.map((day) =>
@@ -208,17 +228,22 @@ function Games({
   );
 }
 
-/** Which division and which team to see. A choice of one is not offered. */
+/**
+ * Which day, division and team to see. A choice of one is not offered. The day has a line of
+ * its own, to be read as the list heads it: three in a row leave a phone no room for names.
+ */
 function Filters({
+  days,
   divisions,
-  filter: { division, team },
+  filter: { day, division, team },
   onChange,
 }: {
+  days: ReturnType<typeof gameDays>;
   divisions: ReturnType<typeof teamsByDivision>;
   filter: GameFilter;
   onChange: (filter: GameFilter) => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const offered = divisions.filter(
     (each) => each.teams.length > 0 && (division === undefined || each.division.id === division),
   );
@@ -238,10 +263,28 @@ function Filters({
           </option>
         ),
     );
-  if (teams.length === 0 && divisions.length < 2) return null;
+  if (teams.length === 0 && divisions.length < 2 && days.length < 2) return null;
 
   return (
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-3">
+      {days.length > 1 && (
+        <label className="w-full">
+          <span className={fieldLabel}>{t('filterDay')}</span>
+          <select
+            className={inputClass}
+            value={day ?? ''}
+            onChange={(e) => onChange({ day: e.target.value || undefined, division, team })}
+          >
+            <option value="">{t('filterAllDays')}</option>
+            {/* The first day first, unlike the list: it is a choice, read like a programme. */}
+            {[...days].reverse().map(({ key, atMs, timeZone }) => (
+              <option key={key} value={key}>
+                {formatDayHeading(atMs, lang, timeZone)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {divisions.length > 1 && (
         <label className="min-w-0 flex-1">
           <span className={fieldLabel}>{t('division')}</span>
@@ -251,7 +294,7 @@ function Filters({
             onChange={(e) => {
               const next = e.target.value || undefined;
               const keepsTeam = next === undefined || team?.division === next;
-              onChange({ division: next, team: keepsTeam ? team : undefined });
+              onChange({ day, division: next, team: keepsTeam ? team : undefined });
             }}
           >
             <option value="">{t('filterAllDivisions')}</option>
@@ -271,6 +314,7 @@ function Filters({
             value={chosen === -1 ? '' : chosen}
             onChange={(e) =>
               onChange({
+                day,
                 division,
                 team: e.target.value === '' ? undefined : teams[Number(e.target.value)],
               })

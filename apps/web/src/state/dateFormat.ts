@@ -58,6 +58,10 @@ export function awayZone(atMs: number, gameZone: string | undefined): string | u
   }
 }
 
+/** The day a game was played on where it was played, `YYYY-MM-DD`. */
+export const gameDayKey = (atMs: number, gameZone: string | undefined) =>
+  calendarDay(atMs, awayZone(atMs, gameZone));
+
 /** Games played on one calendar day. */
 export interface GameDay<G> {
   /** The day where they were played, `YYYY-MM-DD` — not what is displayed. */
@@ -84,7 +88,7 @@ export function groupByDay<G>(
   for (const game of games) {
     const { atMs, timeZone: gameZone } = playedAt(game);
     const timeZone = awayZone(atMs, gameZone);
-    const key = calendarDay(atMs, timeZone);
+    const key = gameDayKey(atMs, gameZone);
     const day = days.get(key);
     if (day) day.games.push(game);
     else days.set(key, { key, atMs, timeZone, games: [game] });

@@ -83,7 +83,7 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Share             | Organizer   | One scorekeeper link per division and the public link, with copy and QR. Scorekeeper links can be revoked and regenerated                                                                                           |
 | Live panel        | Organizer   | Games by division, in progress and finished, with score, time and scorekeeper's name; open, edit or delete them; share the link of a game in progress; create preconfigured games; set game type and streaming link |
 | Tournament entry  | Scorekeeper | Tournament and division, name, team picker and the short setup                                                                                                                                                      |
-| Tournament page   | Public      | Games in progress on top, then all games by day, the latest first, with filters by division and team, and later by day; game type and a streaming icon                                                              |
+| Tournament page   | Public      | Games in progress on top, then all games by day, the latest first, with filters by day, division and team; game type and a streaming icon                                                                           |
 | Game view         | Public      | The scorekeeper's report, read-only and live, with a "Watch stream" button if there is a link                                                                                                                       |
 
 ### Changes to existing screens
@@ -123,5 +123,5 @@ Each phase is made of small pull requests that leave the app working. Phase 2 is
 | 2. End-to-end skeleton  | `apps/server` with Hono and `/health`; Postgres and Drizzle with migrations; Dockerfile and `docker compose`; Hetzner, domain and Cloudflare; CI/CD and previews; the web app served from the server |
 | 3. Organizer            | Login (Google and email link), tournaments, divisions, teams and rosters, co-organizers                                                                                                              |
 | 4. Scorekeeper and live | Division links, entry and short setup, events sent to the server, SSE, public page, live panel                                                                                                       |
-| 5. Remaining features   | Taking control, offline queue, preconfigured games, game type and streaming, filter by day, organizer corrections, tournament games in match history                                                 |
+| 5. Remaining features   | Taking control, offline queue, preconfigured games, game type and streaming, organizer corrections, tournament games in match history                                                                |
 | 6. Real-world trial     | Load test (k6: dozens of scorekeepers and about a thousand viewers for an hour) and a pilot at a small tournament                                                                                    |

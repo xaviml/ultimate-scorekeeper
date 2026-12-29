@@ -201,7 +201,7 @@ The header's menu button — at its right-hand end, the corner the setup screen 
 
 - **One connection at a time.** The list is followed with `useLiveGameList`, which the organizers' `useGameList` is built on. An open game that goes on is followed by its own stream, and still is once it ends (`followed`), while the list waits. A game already over is asked for at once (`stored`, at the address with its `lastEvent`), and the list's stream stays open to say when that changes: a correction is another address, and a game that is resumed goes on by its stream from the events `useLiveGame` already has, without leaving the screen.
 - **The order is `gameSchedule`** (`state/gameList.ts`): the games being played, then every game by the day it had where it was played (`groupByDay` in `dateFormat.ts`, shared with match history), and last the ones without a time. A game being played is in both, since the days have all of them.
-- **The filters are `filterGames`**, one field of `GameFilter` each, so another is one more field. Their options come from the games listed. Games have no team ids, so a team is its name _and_ its division.
+- **The filters are `filterGames`**, one field of `GameFilter` each, so another is one more field. Their options come from the games listed, and a choice of one is not offered. A day is `gameDays`' key, the one the headings are grouped by; a game without a time is on none, and the day is let go of once it is the only one, or those games would stay hidden. Filters that leave no game say so. Games have no team ids, so a team is its name _and_ its division.
 
 ### There are two guides, and they are two chapters of one book
 
