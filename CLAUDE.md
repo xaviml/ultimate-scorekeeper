@@ -34,7 +34,7 @@ pnpm is the package manager, pinned by `packageManager` in `package.json` (CI ru
 ```bash
 pnpm dev                              # Vite on :5173 and the server on :3000
 pnpm build                            # type-check every package, then build the app → apps/web/dist/ and the server → apps/server/dist/
-pnpm test                             # vitest run, in every package
+pnpm test                             # vitest run, in every package, one package at a time (each already uses the cores)
 pnpm test:watch
 pnpm lint                             # eslint on every package's src
 pnpm format                           # prettier --write on the same
