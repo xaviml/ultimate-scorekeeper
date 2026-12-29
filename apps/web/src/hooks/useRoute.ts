@@ -16,8 +16,8 @@ import { parseOldHash, parseRoute, routePath, type Route } from '../state/route'
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-/** Set by `home()`: the traversal it started should land on the setup page. */
-let homing = false;
+/** Set by `home()`: the traversal it started should land on the setup page, and then go on. */
+let homing: { then?: Route } | null = null;
 
 /**
  * Moves an entry at an old hash address (`#/s/<id>`) to the path of the same page.
@@ -37,10 +37,12 @@ function onHashChange() {
 function onPop() {
   replaceOldHash();
   if (homing) {
-    homing = false;
+    const { then } = homing;
+    homing = null;
     if (location.pathname !== routePath({ name: 'setup' })) {
       history.replaceState({ idx: 0 }, '', routePath({ name: 'setup' }));
     }
+    if (then) navigate(then);
   }
   notify();
 }
@@ -98,15 +100,17 @@ export function back(fallback: Route): void {
 /**
  * Back to the setup page and to the bottom of the app's history, as if every page
  * since had been backed out of — so after leaving a game, the back gesture leaves
- * the app rather than walking back through a game that no longer exists.
+ * the app rather than walking back through a game that no longer exists. `then` is a page
+ * to open over it.
  */
-export function home(): void {
+export function home(then?: Route): void {
   const d = depth();
   if (d > 0) {
-    homing = true;
+    homing = { then };
     history.go(-d);
   } else {
     navigate({ name: 'setup' }, { replace: true });
+    if (then) navigate(then);
   }
 }
 

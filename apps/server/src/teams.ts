@@ -43,6 +43,25 @@ const addressed = ({ tournament, divisionId }: DivisionEnv['Variables'], teamId:
     eq(teams.id, teamId),
   );
 
+/** A division's teams, by name, each with its roster in its order. */
+export async function divisionTeams(
+  db: Database,
+  tournamentId: string,
+  divisionId: string,
+): Promise<TournamentTeam[]> {
+  const inDivision = and(eq(teams.tournamentId, tournamentId), eq(teams.divisionId, divisionId));
+  const [own, roster] = await Promise.all([
+    db.select(teamColumns).from(teams).where(inDivision).orderBy(asc(teams.name)),
+    db
+      .select(playerColumns)
+      .from(players)
+      .innerJoin(teams, eq(players.teamId, teams.id))
+      .where(and(eq(players.tournamentId, tournamentId), inDivision))
+      .orderBy(asc(players.position)),
+  ]);
+  return own.map((team) => withPlayers(team, roster));
+}
+
 /** Writes the roster of a team that has none stored, and answers the team with it. */
 async function storeRoster(
   tx: Transaction,
@@ -88,17 +107,7 @@ export function teamRoutes(db: Database) {
 
   routes.get('/', async (c) => {
     const { tournament, divisionId } = c.var;
-    const inDivision = and(eq(teams.tournamentId, tournament.id), eq(teams.divisionId, divisionId));
-    const [own, roster] = await Promise.all([
-      db.select(teamColumns).from(teams).where(inDivision).orderBy(asc(teams.name)),
-      db
-        .select(playerColumns)
-        .from(players)
-        .innerJoin(teams, eq(players.teamId, teams.id))
-        .where(and(eq(players.tournamentId, tournament.id), inDivision))
-        .orderBy(asc(players.position)),
-    ]);
-    return c.json<TournamentTeam[]>(own.map((team) => withPlayers(team, roster)));
+    return c.json<TournamentTeam[]>(await divisionTeams(db, tournament.id, divisionId));
   });
 
   routes.post('/', details, async (c) => {

@@ -64,7 +64,8 @@ const RULES: DivisionRules = {
   },
   waterBreaks: { enabled: true, atScores: [4, 12], durationSeconds: 180 },
 };
-const MIXED = { name: 'Mixed', rules: RULES };
+const SCORE_ONLY = { goals: false, turnovers: false, turnoverPlayers: false, passes: false };
+const MIXED = { name: 'Mixed', rules: RULES, stats: SCORE_ONLY };
 
 const tournamentOf = async (who: string) => {
   const response = await ask(who, 'POST', '', {
@@ -119,6 +120,7 @@ describe('an organizer', () => {
     const mixed = await add(ADA, adas);
     const women = await add(ADA, adas, {
       name: ' Women ',
+      stats: SCORE_ONLY,
       rules: {
         ...RULES,
         division: 'women',
@@ -142,6 +144,7 @@ describe('an organizer', () => {
     const other = await add(ADA, adas, { ...MIXED, name: 'Open' });
     const edited = {
       name: 'Mixed B',
+      stats: { ...SCORE_ONLY, goals: true },
       rules: { ...RULES, waterBreaks: { ...RULES.waterBreaks, enabled: false } },
     };
 
@@ -209,6 +212,8 @@ it('everything is refused without signing in', async () => {
 it.each([
   ['a blank name', { name: '  ' }],
   ['an endless name', { name: 'x'.repeat(51) }],
+  ['half a choice of statistics', { stats: { goals: true } }],
+  ['no statistics', { stats: undefined }],
   ['no rules', { rules: undefined }],
   ['half a set of rules', { rules: { targetScore: 15 } }],
   ['no players on the field', { rules: { ...RULES, lineSize: 0 } }],

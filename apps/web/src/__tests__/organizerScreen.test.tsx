@@ -636,6 +636,36 @@ describe('a tournament’s divisions', () => {
     expect(server.divisions[0]!.rules.waterBreaks.enabled).toBe(false);
   });
 
+  it('record what their organizers choose, and only the score unless told', async () => {
+    await open();
+    await press('Add');
+    nameIt('Open');
+    await save();
+    expect(screen.getByText('Statistics: score only')).toBeVisible();
+
+    await press('Edit Open');
+    const stat = (label: string) => dialog().queryByRole('checkbox', { name: label });
+    // Nothing that hangs off turnovers is offered without them.
+    expect(stat('Passes')).toBeNull();
+    fireEvent.click(stat('Ask who scored')!);
+    fireEvent.click(stat('Turnovers')!);
+    fireEvent.click(stat('Ask who turned it over')!);
+    fireEvent.click(stat('Passes')!);
+    await save('Save');
+
+    expect(server.divisions[0]!.stats).toEqual({
+      goals: true,
+      turnovers: true,
+      turnoverPlayers: true,
+      passes: true,
+    });
+    expect(
+      screen.getByText(
+        'Statistics: Goals and assists · Turnovers · Who lost it and who got the D · Passes',
+      ),
+    ).toBeVisible();
+  });
+
   it('offer the templates saved in this browser', async () => {
     localStorage.setItem(
       'ultimate-scorekeeper:saved-templates',
@@ -739,7 +769,12 @@ describe('a division’s teams', () => {
       },
     ];
     server.divisions = [
-      { id: 'd1', name: 'Mixed', rules: { division: 'mixed' } } as TournamentDivision,
+      {
+        id: 'd1',
+        name: 'Mixed',
+        rules: { division: 'mixed' },
+        stats: { goals: false, turnovers: false },
+      } as TournamentDivision,
     ];
     server.divisions[0]!.rules.waterBreaks = { enabled: false } as never;
     await openApp('/organize/t1');

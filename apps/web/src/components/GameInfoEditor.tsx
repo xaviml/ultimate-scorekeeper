@@ -47,26 +47,33 @@ export function GameInfoFields({
             <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
               <div>
                 <label className={fieldLabel}>{label}</label>
-                <TeamNameCombobox
-                  label={label}
-                  value={d.name}
-                  savedTeams={savedTeams}
-                  otherTeamName={draft.teams[id === 'A' ? 'B' : 'A'].name}
-                  onChangeText={(name) => setTeam(id, { name, picked: null, addedAsNew: false })}
-                  onSelectTeam={(team) =>
-                    setTeam(id, {
-                      name: team.name,
-                      color: team.color,
-                      // Picking the team already playing is not a roster swap: it would
-                      // hand every current player to removedPlayers for their own copies.
-                      picked: normalize(team.name) === normalize(cfg.teams[id].name) ? null : team,
-                      addedAsNew: false,
-                    })
-                  }
-                  onAddAsNewTeam={(name) => setTeam(id, { name, picked: null, addedAsNew: true })}
-                  addedAsNew={d.addedAsNew}
-                  maxLength={40}
-                />
+                {game.inTournament ? (
+                  <p className="flex h-[42px] items-center truncate font-board font-bold">
+                    {d.name}
+                  </p>
+                ) : (
+                  <TeamNameCombobox
+                    label={label}
+                    value={d.name}
+                    savedTeams={savedTeams}
+                    otherTeamName={draft.teams[id === 'A' ? 'B' : 'A'].name}
+                    onChangeText={(name) => setTeam(id, { name, picked: null, addedAsNew: false })}
+                    onSelectTeam={(team) =>
+                      setTeam(id, {
+                        name: team.name,
+                        color: team.color,
+                        // Picking the team already playing is not a roster swap: it would
+                        // hand every current player to removedPlayers for their own copies.
+                        picked:
+                          normalize(team.name) === normalize(cfg.teams[id].name) ? null : team,
+                        addedAsNew: false,
+                      })
+                    }
+                    onAddAsNewTeam={(name) => setTeam(id, { name, picked: null, addedAsNew: true })}
+                    addedAsNew={d.addedAsNew}
+                    maxLength={40}
+                  />
+                )}
               </div>
               <div>
                 <label className={fieldLabel}>{t('teamColor')}</label>

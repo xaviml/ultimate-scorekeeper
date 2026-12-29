@@ -88,7 +88,11 @@ const tournamentOf = async (who: string) => {
 
 /** A new division of a tournament, as the address of its teams. */
 const divisionOf = async (who: string, tournament: string, name = 'Mixed') => {
-  const response = await ask(who, 'POST', `${tournament}/divisions`, { name, rules: RULES });
+  const response = await ask(who, 'POST', `${tournament}/divisions`, {
+    name,
+    rules: RULES,
+    stats: { goals: false, turnovers: false, turnoverPlayers: false, passes: false },
+  });
   return `${tournament}/divisions/${((await response.json()) as TournamentDivision).id}/teams`;
 };
 

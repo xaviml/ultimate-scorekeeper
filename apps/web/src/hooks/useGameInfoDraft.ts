@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useGame, useGameDispatch } from '../state/gameHooks';
+import { useGame, useGameDispatch, useTournament } from '../state/gameHooks';
 import { canEditGameInfo, uid } from '@scorekeeper/core';
 import type { GameConfig, SavedTeam, TeamId } from '@scorekeeper/core';
 import { renameTeam } from '../state/rosterStorage';
@@ -42,6 +42,8 @@ const fromConfig = (cfg: GameConfig) => ({
 export function useGameInfoDraft() {
   const cfg = useGame().config;
   const dispatch = useGameDispatch();
+  // A tournament's teams are its own: they cannot be renamed, loaded or made here.
+  const { inTournament } = useTournament();
   const [draft, setDraft] = useState(() => fromConfig(cfg));
 
   const dirty =
@@ -73,6 +75,7 @@ export function useGameInfoDraft() {
       // team's name, though: swapping the two would chain the moves and the second
       // would carry the first team's entry away — the sync files both as they are.
       else if (
+        !inTournament &&
         !d.addedAsNew &&
         normalize(d.name) !== normalize(cfg.teams[id === 'A' ? 'B' : 'A'].name)
       )
@@ -96,7 +99,7 @@ export function useGameInfoDraft() {
     }));
   };
 
-  return { cfg, draft, setDraft, setTeam, dirty, check, save };
+  return { cfg, draft, setDraft, setTeam, dirty, check, save, inTournament };
 }
 
 export type GameInfoDraft = ReturnType<typeof useGameInfoDraft>;

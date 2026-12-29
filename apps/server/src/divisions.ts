@@ -11,7 +11,12 @@ import { teamRoutes } from './teams';
 const details = jsonBody(divisionDetailsSchema);
 
 /** What the API says of a division: not its tournament, which is in the address. */
-const columns = { id: divisions.id, name: divisions.name, rules: divisions.rules };
+const columns = {
+  id: divisions.id,
+  name: divisions.name,
+  rules: divisions.rules,
+  stats: divisions.stats,
+};
 
 /** The one in the address, only if it belongs to the tournament in the address. */
 const addressed = (tournamentId: string, divisionId: string) =>

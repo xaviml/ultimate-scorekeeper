@@ -112,10 +112,11 @@ describe('a scorekeeper link', () => {
     const forMixed = await newLink(mixed);
     const forOpen = await newLink(open);
     expect(forMixed).not.toBe(forOpen);
-    expect(await entry(forMixed)).toEqual({
+    expect(await entry(forMixed)).toMatchObject({
       tournament: 'Spring Cup',
       division: 'Mixed',
       revoked: false,
+      setup: { divisionId: mixed, teams: [] },
     });
     expect((await entry(forOpen)).division).toBe('Open');
     // It can be copied again.
@@ -131,7 +132,7 @@ describe('a scorekeeper link', () => {
   it('stops working when it is revoked', async () => {
     const token = await newLink(mixed);
     expect((await ask(ADA, 'DELETE', `/${cup}/links/${mixed}`)).status).toBe(204);
-    expect((await entry(token)).revoked).toBe(true);
+    expect(await entry(token)).toMatchObject({ revoked: true, setup: null });
     expect((await links())[0]!.link).toBeNull();
   });
 

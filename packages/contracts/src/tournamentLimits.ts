@@ -5,6 +5,7 @@
 export const TOURNAMENT_NAME_MAX = 100;
 export const TOURNAMENT_VENUE_MAX = 200;
 export const DIVISION_NAME_MAX = 50;
+export const SCOREKEEPER_NAME_MAX = 60;
 export const TOURNAMENT_FIRST_DAY = '2000-01-01';
 /** The longest address email can carry. */
 export const EMAIL_MAX = 254;
