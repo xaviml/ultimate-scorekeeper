@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useT } from '../i18n/useT';
 import { AppMenu } from './AppMenu';
 import { ArrowBackIcon, MenuIcon } from './icons';
@@ -22,7 +22,7 @@ export function PageHeader({
   backLabel,
   onBack,
 }: {
-  title: string;
+  title: ReactNode;
   backLabel?: string;
   onBack?: () => void;
 }) {

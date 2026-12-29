@@ -16,6 +16,7 @@ import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { GameScoreline } from './GameScoreline';
 import { CrossIcon, HistoryIcon } from './icons';
 import { SectionCard } from './SectionCard';
+import { pageBody, pageClass } from './ui';
 import ReportScreen from './ReportScreen';
 import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFormat';
 
@@ -74,84 +75,90 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
           </DispatchCtx.Provider>
         </StateCtx.Provider>
       )}
-      <div
-        hidden={open !== null}
-        className="min-h-dvh bg-pitch text-chalk p-4 pb-10 max-w-2xl mx-auto space-y-4"
-      >
+      <div hidden={open !== null} className={`${pageClass} pb-10`}>
         <PageHeader
           title={t('pastGamesTitle')}
           backLabel={t('btnBack')}
           onBack={() => back({ name: 'setup' })}
         />
 
-        {games.length === 0 && (
-          <SectionCard>
-            <p className="text-sm text-chalk/60">{t('pastGamesEmpty')}</p>
-          </SectionCard>
-        )}
+        <div className={pageBody}>
+          {games.length === 0 && (
+            <SectionCard>
+              <p className="text-sm text-chalk/60">{t('pastGamesEmpty')}</p>
+            </SectionCard>
+          )}
 
-        {/* One card per day, the date as its heading and the games split by
+          {/* One card per day, the date as its heading and the games split by
             hairlines inside it — the report's and the setup screen's card, rather
             than loose rows under a bare title. */}
-        {groups.map((group) => (
-          <SectionCard
-            key={group.key}
-            title={formatDayHeading(group.atMs, lang, group.timeZone)}
-            icon={<HistoryIcon size="w-4 h-4" />}
-            className="!space-y-0"
-          >
-            <ul className="mt-1">
-              {group.games.map((game) => {
-                // A game the volunteer left from the menu rather than one the
-                // scoreline (or a cap) ended: said with a small tag beside the time,
-                // in grey rather than amber, since an archived game has nothing left
-                // for anyone to act on. A game with no win conditions only ever ends
-                // from the menu, so it is never tagged (gameHasEnded).
-                const unfinished = !gameHasEnded(game);
-                return (
-                  <li
-                    key={game.id}
-                    className="flex items-stretch gap-2 border-t border-line first:border-t-0"
-                  >
-                    {/* The row and its cross are siblings rather than nested buttons:
+          <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+            {groups.map((group) => (
+              <SectionCard
+                key={group.key}
+                title={formatDayHeading(group.atMs, lang, group.timeZone)}
+                icon={<HistoryIcon size="w-4 h-4" />}
+                className="!space-y-0"
+              >
+                <ul className="mt-1">
+                  {group.games.map((game) => {
+                    // A game the volunteer left from the menu rather than one the
+                    // scoreline (or a cap) ended: said with a small tag beside the time,
+                    // in grey rather than amber, since an archived game has nothing left
+                    // for anyone to act on. A game with no win conditions only ever ends
+                    // from the menu, so it is never tagged (gameHasEnded).
+                    const unfinished = !gameHasEnded(game);
+                    return (
+                      <li
+                        key={game.id}
+                        className="flex items-stretch gap-2 border-t border-line first:border-t-0"
+                      >
+                        {/* The row and its cross are siblings rather than nested buttons:
                       a button inside a button is invalid, and the cross must not be
                       a way of opening the game it deletes. */}
-                    <button
-                      type="button"
-                      data-past-game={game.id}
-                      className="flex-1 min-w-0 text-left py-3 active:scale-[0.99]"
-                      onClick={() => navigate({ name: 'historyGame', id: game.id })}
-                    >
-                      <div className="flex items-center gap-2 text-xs text-chalk/50">
-                        <span className="font-clock text-sm">
-                          {/* The day is the card's heading, so a row only needs the time it started. */}
-                          {formatInGameZone(formatTime, gameStartedAtMs(game), game.timeZone, t)}
-                        </span>
-                        {unfinished && (
-                          <span
-                            data-unfinished
-                            className="font-board uppercase tracking-wide text-[10px] text-chalk/60 border border-dashed border-chalk/40 rounded-sm px-1.5 py-px"
-                          >
-                            {t('pastGameUnfinished')}
-                          </span>
-                        )}
-                      </div>
-                      <GameScoreline teams={game.config.teams} scores={game.scores} />
-                    </button>
-                    <button
-                      type="button"
-                      className="shrink-0 pl-3 text-chalk/40 active:scale-95"
-                      aria-label={t('deleteGameAria', { match: matchLabel(game) })}
-                      onClick={() => setPendingDelete(game)}
-                    >
-                      <CrossIcon size="w-4 h-4" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </SectionCard>
-        ))}
+                        <button
+                          type="button"
+                          data-past-game={game.id}
+                          className="flex-1 min-w-0 text-left py-3 active:scale-[0.99]"
+                          onClick={() => navigate({ name: 'historyGame', id: game.id })}
+                        >
+                          <div className="flex items-center gap-2 text-xs text-chalk/50">
+                            <span className="font-clock text-sm">
+                              {/* The day is the card's heading, so a row only needs the time it started. */}
+                              {formatInGameZone(
+                                formatTime,
+                                gameStartedAtMs(game),
+                                game.timeZone,
+                                t,
+                              )}
+                            </span>
+                            {unfinished && (
+                              <span
+                                data-unfinished
+                                className="font-board uppercase tracking-wide text-[10px] text-chalk/60 border border-dashed border-chalk/40 rounded-sm px-1.5 py-px"
+                              >
+                                {t('pastGameUnfinished')}
+                              </span>
+                            )}
+                          </div>
+                          <GameScoreline teams={game.config.teams} scores={game.scores} />
+                        </button>
+                        <button
+                          type="button"
+                          className="-mr-3.5 flex w-11 shrink-0 items-center justify-center text-chalk/40 active:scale-95"
+                          aria-label={t('deleteGameAria', { match: matchLabel(game) })}
+                          onClick={() => setPendingDelete(game)}
+                        >
+                          <CrossIcon size="w-4 h-4" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </SectionCard>
+            ))}
+          </div>
+        </div>
 
         {pendingDelete && (
           <ConfirmDeleteGameDialog

@@ -35,3 +35,21 @@ export function withTeamNameCase<T extends { teams: Record<TeamId, { name: strin
     },
   };
 }
+
+/** What a game's teams are called outside it, or null for one that is only known in it. */
+export type TeamNames = Record<TeamId, string | null>;
+
+/**
+ * A game's teams by the names they go by now. A tournament's game is told by its events,
+ * which keep the names it started with, while its organizers may rename a team later. The
+ * rest of each team, its colour in that game included, stays as it is.
+ */
+export function withTeamNames<T extends { name: string }>(
+  teams: Record<TeamId, T>,
+  names: TeamNames,
+): Record<TeamId, T> {
+  return {
+    A: { ...teams.A, name: names.A ?? teams.A.name },
+    B: { ...teams.B, name: names.B ?? teams.B.name },
+  };
+}

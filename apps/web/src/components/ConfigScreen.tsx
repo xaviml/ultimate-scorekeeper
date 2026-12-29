@@ -64,7 +64,17 @@ import { TeamRosterDialog } from './TeamRosterDialog';
 import { VenueFields } from './VenueFields';
 import { AppLogo } from './AppLogo';
 import { Segmented, type SegmentOption } from './Segmented';
-import { errorText, fieldLabel, hintText, inputClass, pillClass } from './ui';
+import {
+  barPageClass,
+  bottomBar,
+  bottomBarLook,
+  pageBody,
+  errorText,
+  fieldLabel,
+  hintText,
+  inputClass,
+  pillClass,
+} from './ui';
 
 const PREDEFINED_TEMPLATES = {
   grass: GRASS_TEMPLATE,
@@ -411,401 +421,418 @@ export default function ConfigScreen() {
       : undefined;
 
   return (
-    <div className="min-h-dvh bg-pitch text-chalk px-4 pt-4 max-w-2xl mx-auto space-y-4">
-      {/* The language picker sits back beside the menu button now that the guide
+    <div className={barPageClass}>
+      <div className={`${pageBody} pb-4`}>
+        {/* The language picker sits back beside the menu button now that the guide
           chip is gone. It had been moved to a full-width row of its own precisely
           because that chip needed the room — with one control left there is no row
           to justify, and an all-but-empty one under the title read as a gap. */}
-      <header className="flex items-start justify-between gap-2 pt-2">
-        {/* The wordmark: the logo beside the name set in two capitalised lines —
+        <header className="flex items-start justify-between gap-2 pt-2">
+          {/* The wordmark: the logo beside the name set in two capitalised lines —
             `w-min` puts each word on its own line whatever the language. */}
-        <h1 className="flex items-center gap-3 font-board text-xl font-bold uppercase tracking-wide leading-[0.95]">
-          <AppLogo />
-          <span className="w-min">{t('appTitle')}</span>
-        </h1>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {/* The ⓘ that used to sit here opened one dialog and said so; the menu it
+          <h1 className="flex items-center gap-3 font-board text-xl font-bold uppercase tracking-wide leading-[0.95]">
+            <AppLogo />
+            <span className="w-min">{t('appTitle')}</span>
+          </h1>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {/* The ⓘ that used to sit here opened one dialog and said so; the menu it
               became holds that dialog plus the things the setup screen had no door
               to — the archive of past games, and both guides. Same control, same
               corner, as the game screen's menu. */}
-          <button
-            type="button"
-            className="rounded-md bg-panel border border-line w-8 h-8 text-chalk/70 flex items-center justify-center"
-            aria-label={t('menuTitle')}
-            onClick={() => setShowMenu(true)}
-          >
-            <MenuIcon size="w-5 h-5" />
-          </button>
-        </div>
-      </header>
-
-      <AppMenu open={showMenu} onClose={() => setShowMenu(false)} newGame={false} />
-
-      {/* First, because what follows depends on it: the coin toss asks the ratio
-          only for mixed with ABBA, and the template sets the rules below. */}
-      <Section
-        title={t('setupTitle')}
-        icon={<SetupIcon size="w-4 h-4" />}
-        action={
-          <button
-            type="button"
-            className="-my-1 shrink-0 h-8 rounded-md px-2 text-xs border border-line text-accent font-board font-semibold flex items-center gap-1 active:bg-pitch"
-            onClick={() => setShowSaveTemplate(true)}
-          >
-            <PlusIcon size="w-3.5 h-3.5" />
-            {t('saveAsTemplateBtn')}
-          </button>
-        }
-      >
-        {/* Templates as chips: the built-in two, then the saved ones (saving another is
-            the heading's corner button). Picking one rewrites the rules below. */}
-        <div>
-          <span id="template-label" className={fieldLabel}>
-            {t('templateSelectLabel')}
-          </span>
-          <div role="radiogroup" aria-labelledby="template-label" className="flex flex-wrap gap-2">
-            {[
-              { key: 'predefined:grass', name: t('templateGrassName') },
-              { key: 'predefined:beach', name: t('templateBeachName') },
-              ...savedTemplates.map((template) => ({
-                key: `custom:${template.name}`,
-                name: template.name,
-              })),
-            ].map(({ key, name }) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={selectedTemplateKey === key}
-                data-value={key}
-                className={`${pillClass(selectedTemplateKey === key)} h-9 font-board font-semibold`}
-                onClick={() => applyTemplateChoice(key)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          {selectedCustomName && (
             <button
               type="button"
-              className="pt-2 text-xs text-chalk/50 underline"
-              onClick={() => setPendingDeleteTemplate(selectedCustomName)}
+              className="rounded-md bg-panel border border-line w-8 h-8 text-chalk/70 flex items-center justify-center"
+              aria-label={t('menuTitle')}
+              onClick={() => setShowMenu(true)}
             >
-              {t('btnDeleteTemplate')}
+              <MenuIcon size="w-5 h-5" />
             </button>
-          )}
-        </div>
+          </div>
+        </header>
 
-        <Segmented
-          label={t('division')}
-          value={cfg.division}
-          options={[
-            { value: 'open', label: t('divisionOpen') },
-            { value: 'women', label: t('divisionWomen') },
-            { value: 'mixed', label: t('divisionMixed') },
-          ]}
-          onChange={(division) => setDivisionOrMixedRule({ division })}
-        />
+        <AppMenu open={showMenu} onClose={() => setShowMenu(false)} newGame={false} />
 
-        {/* What matters about the mixed ratio is only whether the app calls it: ABBA
+        {/* On a computer, the game itself on the left and the rules it is played by on the
+          right; on a phone, one after the other. */}
+        <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+          <div className="space-y-4">
+            {/* First, because what follows depends on it: the coin toss asks the ratio
+          only for mixed with ABBA, and the template sets the rules below. */}
+            <Section
+              title={t('setupTitle')}
+              icon={<SetupIcon size="w-4 h-4" />}
+              action={
+                <button
+                  type="button"
+                  className="-my-1 shrink-0 h-8 rounded-md px-2 text-xs border border-line text-accent font-board font-semibold flex items-center gap-1 active:bg-pitch"
+                  onClick={() => setShowSaveTemplate(true)}
+                >
+                  <PlusIcon size="w-3.5 h-3.5" />
+                  {t('saveAsTemplateBtn')}
+                </button>
+              }
+            >
+              {/* Templates as chips: the built-in two, then the saved ones (saving another is
+            the heading's corner button). Picking one rewrites the rules below. */}
+              <div>
+                <span id="template-label" className={fieldLabel}>
+                  {t('templateSelectLabel')}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="template-label"
+                  className="flex flex-wrap gap-2"
+                >
+                  {[
+                    { key: 'predefined:grass', name: t('templateGrassName') },
+                    { key: 'predefined:beach', name: t('templateBeachName') },
+                    ...savedTemplates.map((template) => ({
+                      key: `custom:${template.name}`,
+                      name: template.name,
+                    })),
+                  ].map(({ key, name }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selectedTemplateKey === key}
+                      data-value={key}
+                      className={`${pillClass(selectedTemplateKey === key)} h-9 font-board font-semibold`}
+                      onClick={() => applyTemplateChoice(key)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                {selectedCustomName && (
+                  <button
+                    type="button"
+                    className="pt-2 text-xs text-chalk/50 underline"
+                    onClick={() => setPendingDeleteTemplate(selectedCustomName)}
+                  >
+                    {t('btnDeleteTemplate')}
+                  </button>
+                )}
+              </div>
+
+              <Segmented
+                label={t('division')}
+                value={cfg.division}
+                options={[
+                  { value: 'open', label: t('divisionOpen') },
+                  { value: 'women', label: t('divisionWomen') },
+                  { value: 'mixed', label: t('divisionMixed') },
+                ]}
+                onChange={(division) => setDivisionOrMixedRule({ division })}
+              />
+
+              {/* What matters about the mixed ratio is only whether the app calls it: ABBA
             (stored as mixedRule 'A') is announced point by point; off ('B') leaves
             it to the teams, however they settle it. */}
-        {cfg.division === 'mixed' && (
-          <CheckField
-            variant="switch"
-            label={t('ratioAbbaLabel')}
-            hint={t(cfg.mixedRule === 'A' ? 'ratioAbbaOnHint' : 'ratioAbbaOffHint')}
-            checked={cfg.mixedRule === 'A'}
-            onChange={(on) => setDivisionOrMixedRule({ mixedRule: on ? 'A' : 'B' })}
-          />
-        )}
-      </Section>
+              {cfg.division === 'mixed' && (
+                <CheckField
+                  variant="switch"
+                  label={t('ratioAbbaLabel')}
+                  hint={t(cfg.mixedRule === 'A' ? 'ratioAbbaOnHint' : 'ratioAbbaOffHint')}
+                  checked={cfg.mixedRule === 'A'}
+                  onChange={(on) => setDivisionOrMixedRule({ mixedRule: on ? 'A' : 'B' })}
+                />
+              )}
+            </Section>
 
-      {/* The matchup first: the one thing set every game, laid out like the
+            {/* The matchup first: the one thing set every game, laid out like the
           scoreboard it is about to become — each team's colour as a large tile,
           the name beside it in board type, "vs" between them — then where and when. */}
-      <Section id="setup-match" title={t('matchTitle')} icon={<ShirtIcon size="w-4 h-4" />}>
-        {(['A', 'B'] as TeamId[]).map((id) => (
-          <div key={id}>
-            {id === 'B' && (
-              <div
-                aria-hidden="true"
-                className="flex items-center gap-3 pb-3 font-board text-xs font-bold tracking-widest text-chalk/40"
-              >
-                <span className="h-px flex-1 bg-line" />
-                VS
-                <span className="h-px flex-1 bg-line" />
-              </div>
-            )}
-            <div className="flex items-end gap-3">
-              <TeamColorPicker
-                label={`${t('teamColor')} — ${cfg.teams[id].name}`}
-                color={cfg.teams[id].color}
-                onChange={(color) => setTeam(id, { color })}
-                className="shrink-0 h-14 w-14 rounded-lg border border-line flex items-center justify-center"
-              />
-              <div className="flex-1 min-w-0">
-                <label className={fieldLabel}>{id === 'A' ? t('teamA') : t('teamB')}</label>
-                <TeamNameCombobox
-                  label={id === 'A' ? t('teamA') : t('teamB')}
-                  value={cfg.teams[id].name}
-                  savedTeams={savedTeams}
-                  otherTeamName={cfg.teams[id === 'A' ? 'B' : 'A'].name}
-                  onChangeText={(name) => changeTeamName(id, name)}
-                  onSelectTeam={(team) => selectSavedTeam(id, team)}
-                  onAddAsNewTeam={(name) => addSavedTeam(id, name)}
-                  onDeleteTeam={removeSavedTeam}
-                  maxLength={40}
-                  inputClassName="w-full h-14 rounded-md bg-panel border border-line px-3 font-board text-xl font-bold tracking-wide text-chalk placeholder:text-chalk/30 focus:outline-none focus:border-accent"
-                />
-              </div>
-            </div>
-            {/* The roster lives with its team: always editable, whatever the
+            <Section id="setup-match" title={t('matchTitle')} icon={<ShirtIcon size="w-4 h-4" />}>
+              {(['A', 'B'] as TeamId[]).map((id) => (
+                <div key={id}>
+                  {id === 'B' && (
+                    <div
+                      aria-hidden="true"
+                      className="flex items-center gap-3 pb-3 font-board text-xs font-bold tracking-widest text-chalk/40"
+                    >
+                      <span className="h-px flex-1 bg-line" />
+                      VS
+                      <span className="h-px flex-1 bg-line" />
+                    </div>
+                  )}
+                  <div className="flex items-end gap-3">
+                    <TeamColorPicker
+                      label={`${t('teamColor')} — ${cfg.teams[id].name}`}
+                      color={cfg.teams[id].color}
+                      onChange={(color) => setTeam(id, { color })}
+                      className="shrink-0 h-14 w-14 rounded-lg border border-line flex items-center justify-center"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <label className={fieldLabel}>{id === 'A' ? t('teamA') : t('teamB')}</label>
+                      <TeamNameCombobox
+                        label={id === 'A' ? t('teamA') : t('teamB')}
+                        value={cfg.teams[id].name}
+                        savedTeams={savedTeams}
+                        otherTeamName={cfg.teams[id === 'A' ? 'B' : 'A'].name}
+                        onChangeText={(name) => changeTeamName(id, name)}
+                        onSelectTeam={(team) => selectSavedTeam(id, team)}
+                        onAddAsNewTeam={(name) => addSavedTeam(id, name)}
+                        onDeleteTeam={removeSavedTeam}
+                        maxLength={40}
+                        inputClassName="w-full h-14 rounded-md bg-panel border border-line px-3 font-board text-xl font-bold tracking-wide text-chalk placeholder:text-chalk/30 focus:outline-none focus:border-accent"
+                      />
+                    </div>
+                  </div>
+                  {/* The roster lives with its team: always editable, whatever the
                 statistics are set to, in a sheet so a squad of twenty doesn't push
                 the rest of the page down. Indented to sit under the name, and only
                 once there is a team — typed or picked — for it to belong to. */}
-            {cfg.teams[id].name.trim() !== '' && (
-              <button
-                type="button"
-                data-roster-team={id}
-                className="ml-[4.25rem] mt-1.5 flex max-w-[calc(100%-4.25rem)] items-center gap-2 py-1 text-left active:opacity-70"
-                onClick={() => setRosterTeam(id)}
-              >
-                <span className="shrink-0 text-accent">
-                  <PlayersIcon size="w-4 h-4" />
-                </span>
-                {/* Two lines, so a full squad's count and split never get cut off. */}
-                <span className="min-w-0 flex flex-col leading-tight">
-                  <span className="font-board text-sm font-semibold text-accent">
-                    {t('playersTitle')}
-                  </span>
-                  <span className="truncate text-xs text-chalk/60">
-                    {rosterSummary(cfg.players[id])}
-                  </span>
-                </span>
-                <span className="shrink-0 text-chalk/40">
-                  <ChevronRightIcon size="w-3.5 h-3.5" />
-                </span>
-              </button>
-            )}
-          </div>
-        ))}
-        {duplicateTeamNames && <p className={errorText}>{t('duplicateTeamNames')}</p>}
-        <div className="border-t border-line pt-3 space-y-3">
-          <VenueFields
-            venue={cfg}
-            onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
-            start={start}
-          />
-        </div>
-      </Section>
+                  {cfg.teams[id].name.trim() !== '' && (
+                    <button
+                      type="button"
+                      data-roster-team={id}
+                      className="ml-[4.25rem] mt-1.5 flex max-w-[calc(100%-4.25rem)] items-center gap-2 py-1 text-left active:opacity-70"
+                      onClick={() => setRosterTeam(id)}
+                    >
+                      <span className="shrink-0 text-accent">
+                        <PlayersIcon size="w-4 h-4" />
+                      </span>
+                      {/* Two lines, so a full squad's count and split never get cut off. */}
+                      <span className="min-w-0 flex flex-col leading-tight">
+                        <span className="font-board text-sm font-semibold text-accent">
+                          {t('playersTitle')}
+                        </span>
+                        <span className="truncate text-xs text-chalk/60">
+                          {rosterSummary(cfg.players[id])}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-chalk/40">
+                        <ChevronRightIcon size="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  )}
+                </div>
+              ))}
+              {duplicateTeamNames && <p className={errorText}>{t('duplicateTeamNames')}</p>}
+              <div className="border-t border-line pt-3 space-y-3">
+                <VenueFields
+                  venue={cfg}
+                  onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
+                  start={start}
+                />
+              </div>
+            </Section>
 
-      {/* After the teams, which it asks about, and after Game setup, since its ratio
+            {/* After the teams, which it asks about, and after Game setup, since its ratio
           question depends on the division and ABBA. Answered with the captains in
           front of you, so the choices are the teams by name. */}
-      <CoinTossSection
-        toss={cfg}
-        onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
-        teams={teamOptions}
-        division={cfg.division}
-        mixedRule={cfg.mixedRule}
-      />
+            <CoinTossSection
+              toss={cfg}
+              onChange={(patch) => setCfg((c) => ({ ...c, ...patch }))}
+              teams={teamOptions}
+              division={cfg.division}
+              mixedRule={cfg.mixedRule}
+            />
+          </div>
+          <div className="space-y-4">
+            <GameRulesForm
+              rules={cfg}
+              onChange={(update) => setCfg((c) => ({ ...c, ...update(c) }))}
+              drafts={drafts}
+              open={openRules}
+              onToggle={(section) => setOpenRules((o) => ({ ...o, [section]: !o[section] }))}
+            />
 
-      <GameRulesForm
-        rules={cfg}
-        onChange={(update) => setCfg((c) => ({ ...c, ...update(c) }))}
-        drafts={drafts}
-        open={openRules}
-        onToggle={(section) => setOpenRules((o) => ({ ...o, [section]: !o[section] }))}
-      />
-
-      {/* What this game records on top of the score. Last, because nothing above
+            {/* What this game records on top of the score. Last, because nothing above
           depends on it — the rosters live with their teams. */}
-      {/* Off by default, like a section that can be switched off: off is the plain
+            {/* Off by default, like a section that can be switched off: off is the plain
           score-only game (statsMode 'none'), and the choice below is then only how
           much detail — a team, or a named player. */}
-      <Section
-        title={t('statsTitle')}
-        icon={<StatsIcon size="w-4 h-4" />}
-        enabled={{
-          checked: cfg.statsMode !== 'none',
-          onChange: (on) => setStatsMode(on ? statsDetail : 'none'),
-          label: t('statsEnabled'),
-        }}
-      >
-        <Segmented
-          label={t('statsModeLabel')}
-          value={cfg.statsMode === 'players' ? 'players' : 'teams'}
-          options={[
-            { value: 'teams', label: t('statsModeTeams') },
-            { value: 'players', label: t('statsModePlayers') },
-          ]}
-          onChange={setStatsMode}
-          hint={t(statsModeHintKey)}
-        />
-        {/* Which rosters, once there are players to name. "Both teams" is the value
+            <Section
+              title={t('statsTitle')}
+              icon={<StatsIcon size="w-4 h-4" />}
+              enabled={{
+                checked: cfg.statsMode !== 'none',
+                onChange: (on) => setStatsMode(on ? statsDetail : 'none'),
+                label: t('statsEnabled'),
+              }}
+            >
+              <Segmented
+                label={t('statsModeLabel')}
+                value={cfg.statsMode === 'players' ? 'players' : 'teams'}
+                options={[
+                  { value: 'teams', label: t('statsModeTeams') },
+                  { value: 'players', label: t('statsModePlayers') },
+                ]}
+                onChange={setStatsMode}
+                hint={t(statsModeHintKey)}
+              />
+              {/* Which rosters, once there are players to name. "Both teams" is the value
             `trackedTeam: null` carries here — the same null that means "no roster at
             all" in the other modes, which is why nothing tries to remember it. */}
-        {/* A dropdown, not segments: two team names and "Both teams" side by side
+              {/* A dropdown, not segments: two team names and "Both teams" side by side
             would cut long names off. */}
-        {cfg.statsMode === 'players' && (
-          <div>
-            <label className={fieldLabel}>{t('trackedTeamLabel')}</label>
-            <select
-              className={inputClass}
-              value={cfg.trackedTeam ?? 'both'}
-              onChange={(e) =>
-                setTrackedTeam(e.target.value === 'both' ? null : (e.target.value as TeamId))
-              }
-            >
-              {teamOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="both">{t('trackedTeamBoth')}</option>
-            </select>
-          </div>
-        )}
-        {/* A followed roster that is still empty gets a quiet suggestion, not a
+              {cfg.statsMode === 'players' && (
+                <div>
+                  <label className={fieldLabel}>{t('trackedTeamLabel')}</label>
+                  <select
+                    className={inputClass}
+                    value={cfg.trackedTeam ?? 'both'}
+                    onChange={(e) =>
+                      setTrackedTeam(e.target.value === 'both' ? null : (e.target.value as TeamId))
+                    }
+                  >
+                    {teamOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                    <option value="both">{t('trackedTeamBoth')}</option>
+                  </select>
+                </div>
+              )}
+              {/* A followed roster that is still empty gets a quiet suggestion, not a
             warning: players can just as well be added once the game is underway. */}
-        {rosters
-          .filter((id) => cfg.teams[id].name.trim() !== '' && cfg.players[id].length === 0)
-          .map((id) => (
-            <p key={id} className={hintText}>
-              {t('rosterMissingNudge', { team: teamOptions.find((o) => o.value === id)!.label })}
-            </p>
-          ))}
-        {/* What this game records, on top of the detail above. Each is opt-in for the
+              {rosters
+                .filter((id) => cfg.teams[id].name.trim() !== '' && cfg.players[id].length === 0)
+                .map((id) => (
+                  <p key={id} className={hintText}>
+                    {t('rosterMissingNudge', {
+                      team: teamOptions.find((o) => o.value === id)!.label,
+                    })}
+                  </p>
+                ))}
+              {/* What this game records, on top of the detail above. Each is opt-in for the
             same reason line tracking is: the volunteer who wants goals and assists for
             a tournament has no use for the most frequent button on the action row, and
             the coach tracking lines may not want a dialog after every goal. Nothing is
             offered where the detail above has no answer for it. */}
-        {statsTrackingEnabled(cfg) && (
-          <CheckField
-            variant="switch"
-            label={t('trackTurnoversLabel')}
-            hint={t('trackTurnoversHint')}
-            checked={cfg.trackTurnovers}
-            onChange={(v) => set('trackTurnovers', v)}
-          />
-        )}
-        {/* Nested under Turnovers, and only where there is a roster to ask against:
+              {statsTrackingEnabled(cfg) && (
+                <CheckField
+                  variant="switch"
+                  label={t('trackTurnoversLabel')}
+                  hint={t('trackTurnoversHint')}
+                  checked={cfg.trackTurnovers}
+                  onChange={(v) => set('trackTurnovers', v)}
+                />
+              )}
+              {/* Nested under Turnovers, and only where there is a roster to ask against:
             without one the tap has nobody to attribute the disc to. */}
-        {showRoster && cfg.trackTurnovers && (
-          <div className="pl-6">
-            <CheckField
-              variant="switch"
-              label={t('trackTurnoverPlayersLabel')}
-              hint={t('trackTurnoverPlayersHint')}
-              checked={cfg.trackTurnoverPlayers}
-              onChange={(v) => set('trackTurnoverPlayers', v)}
-            />
-          </div>
-        )}
-        {/* Also nested under Turnovers, but for a different reason than the switch
+              {showRoster && cfg.trackTurnovers && (
+                <div className="pl-6">
+                  <CheckField
+                    variant="switch"
+                    label={t('trackTurnoverPlayersLabel')}
+                    hint={t('trackTurnoverPlayersHint')}
+                    checked={cfg.trackTurnoverPlayers}
+                    onChange={(v) => set('trackTurnoverPlayers', v)}
+                  />
+                </div>
+              )}
+              {/* Also nested under Turnovers, but for a different reason than the switch
             above: not because there is nobody to ask — passes never ask — but
             because a pass is credited to whoever holds the disc, and possession only
             changes hands when the Turn button exists (see passesTracked). It needs
             no roster, so it is offered from team detail up, unlike its neighbour. */}
-        {statsTrackingEnabled(cfg) && cfg.trackTurnovers && (
-          <div className="pl-6">
-            <CheckField
-              variant="switch"
-              label={t('trackPassesLabel')}
-              hint={t('trackPassesHint')}
-              checked={cfg.trackPasses}
-              onChange={(v) => set('trackPasses', v)}
-            />
-          </div>
-        )}
-        {showRoster && (
-          <CheckField
-            variant="switch"
-            label={t('trackGoalPlayersLabel')}
-            hint={t('trackGoalPlayersHint')}
-            checked={cfg.trackGoalPlayers}
-            onChange={(v) => set('trackGoalPlayers', v)}
-          />
-        )}
-        {/* Line tracking sits here rather than in a section of its own: it is another
+              {statsTrackingEnabled(cfg) && cfg.trackTurnovers && (
+                <div className="pl-6">
+                  <CheckField
+                    variant="switch"
+                    label={t('trackPassesLabel')}
+                    hint={t('trackPassesHint')}
+                    checked={cfg.trackPasses}
+                    onChange={(v) => set('trackPasses', v)}
+                  />
+                </div>
+              )}
+              {showRoster && (
+                <CheckField
+                  variant="switch"
+                  label={t('trackGoalPlayersLabel')}
+                  hint={t('trackGoalPlayersHint')}
+                  checked={cfg.trackGoalPlayers}
+                  onChange={(v) => set('trackGoalPlayers', v)}
+                />
+              )}
+              {/* Line tracking sits here rather than in a section of its own: it is another
             thing this game tracks, and it is narrower than showRoster on purpose —
             it follows a single roster, so "Both teams" never offers it (see
             lineTrackingEnabled). It names no team; changing the followed team above
             moves it. */}
-        {showLines && (
-          <>
-            <CheckField
-              variant="switch"
-              label={t('linesEnabledLabel')}
-              hint={t('linesEnabledHint')}
-              checked={cfg.lines.enabled}
-              onChange={(v) => setLines({ enabled: v })}
-            />
-
-            {cfg.lines.enabled && (
-              <>
-                <div>
-                  <label className={fieldLabel}>{t('lineSizeLabel')}</label>
-                  <NumberField
-                    drafts={drafts}
-                    name="lineSize"
-                    label={t('lineSizeLabel')}
-                    value={cfg.lineSize}
-                    min={1}
-                    max={15}
-                    onCommit={(n) => set('lineSize', n)}
+              {showLines && (
+                <>
+                  <CheckField
+                    variant="switch"
+                    label={t('linesEnabledLabel')}
+                    hint={t('linesEnabledHint')}
+                    checked={cfg.lines.enabled}
+                    onChange={(v) => setLines({ enabled: v })}
                   />
-                </div>
 
-                <div>
-                  <label className={fieldLabel}>{t('lineGenderCheckLabel')}</label>
-                  <select
-                    className={inputClass}
-                    value={cfg.lines.genderCheck}
-                    onChange={(e) => setLines({ genderCheck: e.target.value as LineGenderCheck })}
-                  >
-                    <option value="none">{t('lineGenderCheckNone')}</option>
-                    {/* Without ABBA no ratio is computed and the other divisions have none,
+                  {cfg.lines.enabled && (
+                    <>
+                      <div>
+                        <label className={fieldLabel}>{t('lineSizeLabel')}</label>
+                        <NumberField
+                          drafts={drafts}
+                          name="lineSize"
+                          label={t('lineSizeLabel')}
+                          value={cfg.lineSize}
+                          min={1}
+                          max={15}
+                          onCommit={(n) => set('lineSize', n)}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={fieldLabel}>{t('lineGenderCheckLabel')}</label>
+                        <select
+                          className={inputClass}
+                          value={cfg.lines.genderCheck}
+                          onChange={(e) =>
+                            setLines({ genderCheck: e.target.value as LineGenderCheck })
+                          }
+                        >
+                          <option value="none">{t('lineGenderCheckNone')}</option>
+                          {/* Without ABBA no ratio is computed and the other divisions have none,
                     so there would be nothing for a line to be checked against. */}
-                    {ratioGenderCheckAvailable(cfg.division, cfg.mixedRule) && (
-                      <option value="gameRatio">{t('lineGenderCheckRatio')}</option>
-                    )}
-                    <option value="fixed">{t('lineGenderCheckFixed')}</option>
-                  </select>
-                  <p className={hintText}>{t(genderCheckHintKey, genderCheckVars)}</p>
-                </div>
+                          {ratioGenderCheckAvailable(cfg.division, cfg.mixedRule) && (
+                            <option value="gameRatio">{t('lineGenderCheckRatio')}</option>
+                          )}
+                          <option value="fixed">{t('lineGenderCheckFixed')}</option>
+                        </select>
+                        <p className={hintText}>{t(genderCheckHintKey, genderCheckVars)}</p>
+                      </div>
 
-                {cfg.lines.genderCheck === 'fixed' && (
-                  <div>
-                    <label className={fieldLabel}>{t('lineFixedFemaleLabel')}</label>
-                    <NumberField
-                      drafts={drafts}
-                      name="lines.fixedFemale"
-                      label={t('lineFixedFemaleLabel')}
-                      value={cfg.lines.fixedFemale}
-                      min={0}
-                      max={cfg.lineSize}
-                      onCommit={(n) => setLines({ fixedFemale: n })}
-                    />
-                    <p className={hintText}>
-                      {t('lineFixedSplit', {
-                        female: cfg.lines.fixedFemale,
-                        male: cfg.lineSize - cfg.lines.fixedFemale,
-                      })}
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </Section>
+                      {cfg.lines.genderCheck === 'fixed' && (
+                        <div>
+                          <label className={fieldLabel}>{t('lineFixedFemaleLabel')}</label>
+                          <NumberField
+                            drafts={drafts}
+                            name="lines.fixedFemale"
+                            label={t('lineFixedFemaleLabel')}
+                            value={cfg.lines.fixedFemale}
+                            min={0}
+                            max={cfg.lineSize}
+                            onCommit={(n) => setLines({ fixedFemale: n })}
+                          />
+                          <p className={hintText}>
+                            {t('lineFixedSplit', {
+                              female: cfg.lines.fixedFemale,
+                              male: cfg.lineSize - cfg.lines.fixedFemale,
+                            })}
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
+        </div>
+      </div>
 
       {/* Start, always within reach: the matchup and the headline rules, and while
           something blocks the start, what it is — a tap takes you there. */}
-      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-pitch/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="flex items-center gap-3">
+      <div className={`${bottomBar} ${bottomBarLook}`}>
+        <div className="mx-auto flex max-w-2xl items-center gap-3 lg:max-w-6xl">
           <div className="min-w-0 flex-1">
             <p className="truncate font-board text-sm font-bold uppercase">
               {teamOptions[0].label} <span className="text-chalk/40">vs</span>{' '}

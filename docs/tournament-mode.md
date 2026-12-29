@@ -83,8 +83,8 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Share             | Organizer   | One scorekeeper link per division and the public link, with copy and QR. Scorekeeper links can be revoked and regenerated                                                                                           |
 | Live panel        | Organizer   | Games by division, in progress and finished, with score, time and scorekeeper's name; open, edit or delete them; share the link of a game in progress; create preconfigured games; set game type and streaming link |
 | Tournament entry  | Scorekeeper | Tournament and division, name, team picker and the short setup                                                                                                                                                      |
-| Tournament page   | Public      | Games in progress on top, then all games by day, the latest first, with filters by day, division and team; game type and a streaming icon                                                                           |
-| Game view         | Public      | The scorekeeper's report, read-only and live, with a "Watch stream" button if there is a link                                                                                                                       |
+| Tournament page   | Public      | Games in progress on top, then all games by day, the latest first, with filters by day, division and team; game type and a camera that opens the stream                                                             |
+| Game view         | Public      | While it is played, a live view: the score, what is going on and the latest point first. Once over, the scorekeeper's report, read-only. A camera leads to the stream if there is a link                            |
 
 ### Changes to existing screens
 

@@ -6,9 +6,12 @@ import { addTeam, editTeam, fetchTeams, removeTeam } from '../state/tournamentsA
 import { ChevronRightIcon, PlusIcon } from './icons';
 import { TeamDialog } from './TeamDialog';
 import { Refusal } from './tournamentParts';
-import { bodyText, cardAction, teamOutline } from './ui';
+import { bodyText, cardAction } from './ui';
 
-/** A division's teams, under it on the tournament page. */
+/**
+ * A division's teams, under it on the tournament page. Their colours are only in the dialog
+ * of each one: they are what a game starts from, and it may be played in another.
+ */
 export function TeamList({
   tournamentId,
   divisionId,
@@ -44,19 +47,14 @@ export function TeamList({
   return (
     <div className="space-y-2">
       {answer.data.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="grid gap-1 sm:grid-cols-2 sm:gap-2">
           {answer.data.map((team) => (
-            <li key={team.id} data-team-row={team.id}>
+            <li key={team.id} data-team-row={team.id} className="min-w-0">
               <button
                 type="button"
-                className="flex w-full min-h-11 items-center gap-3 rounded-md bg-pitch px-3 py-2 text-left active:scale-[0.99]"
+                className="flex h-full w-full min-h-11 items-center gap-3 rounded-md bg-pitch px-3 py-2 text-left active:scale-[0.99]"
                 onClick={() => setEditing(team)}
               >
-                <span
-                  aria-hidden="true"
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: team.color, ...teamOutline(team.color) }}
-                />
                 <span className="min-w-0 flex-1 break-words font-board leading-tight">
                   {team.name}
                 </span>

@@ -49,7 +49,11 @@ function scored(id: string, { atMs, goals = 1, over, names, timeZone }: Played =
 /** One more thing that happens in a game. */
 const then = (game: GameReplay, action: RecordableAction) => {
   const { atMs } = game.events[game.events.length - 1];
-  return recordAction(game, action, { atMs: atMs + 100, control: 1, id: 'then' });
+  return recordAction(game, action, {
+    atMs: atMs + 100,
+    control: 1,
+    id: `then${game.events.length}`,
+  });
 };
 
 const listed = (game: GameReplay, division = MIXED): GameListing => {
@@ -121,6 +125,9 @@ const cards = () =>
   }));
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-game="${id}"]`)!;
 const scoreCard = () => document.querySelector('[data-score-card]');
+/** The score of a game that is on, "1-0": the live view has each number in its team's half. */
+const liveScore = () =>
+  [...document.querySelectorAll('[data-score]')].map((number) => number.textContent).join('-');
 /** By role, since the setup form underneath, hidden, has a division too. */
 const filterBy = (label: string) =>
   screen.getByRole<HTMLSelectElement>('combobox', { name: label });
@@ -365,10 +372,14 @@ describe('a game of the public page', () => {
     await waitFor(() => expect(stream().url).toBe(`${EVENTS}?from=1`));
     expect(list.readyState).toBe(FakeEventSource.CLOSED);
     sendEvents(game);
-    await waitFor(() => expect(scoreCard()).toHaveTextContent('1—0'));
+    await waitFor(() => expect(liveScore()).toBe('1-0'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Live' })).toBeVisible();
 
+    // Over, it is a report, without leaving the page.
     sendEvents(then(game, { type: 'END_GAME' }), game.events.length);
     await waitFor(() => expect(scoreCard()).toHaveTextContent('Unfinished'));
+    expect(scoreCard()).toHaveTextContent('1—0');
+    expect(screen.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
     expect(FakeEventSource.all).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -411,8 +422,31 @@ describe('a game of the public page', () => {
     await waitFor(() => expect(stream().url).toBe(`${EVENTS}?from=${game.events.length + 1}`));
     expect(scoreCard()).toHaveTextContent('3—0');
     sendEvents(undone, game.events.length);
-    await waitFor(() => expect(scoreCard()).toHaveTextContent('2—0'));
+    await waitFor(() => expect(liveScore()).toBe('2-0'));
     expect(scoreCard()).toHaveTextContent('In progress');
+  });
+
+  it('that is on has its latest point on top, and the report the first', async () => {
+    const order = () =>
+      [...document.querySelectorAll('[data-point-row]')].map((point) =>
+        point.getAttribute('data-point-row'),
+      );
+    const on = then(scored('g1', { goals: 2 }), { type: 'PULL_THROWN' });
+    await openWith([listed(on)]);
+    fireEvent.click(row('g1'));
+    await waitFor(() => expect(stream().url).toContain('/games/g1/events'));
+    sendEvents(on);
+    await waitFor(() => expect(order()).toEqual(['3', '2', '1']));
+    // The one being played is open, and folds by hand like any other.
+    const [current] = document.querySelectorAll('[data-point-row]');
+    const toggle = within(current as HTMLElement).getByRole('button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('[data-live-now]')).toHaveTextContent('Disc in play');
+
+    sendEvents(then(on, { type: 'END_GAME' }), on.events.length);
+    await waitFor(() => expect(order()).toEqual(['1', '2', '3']));
   });
 
   it('that is deleted goes away, whatever a cache still has', async () => {
@@ -451,6 +485,44 @@ describe('a game of the public page', () => {
   });
 });
 
+describe('a team renamed by the organizers', () => {
+  it('changes its name in an open game that is on, and not its colour', async () => {
+    const game = scored('g1');
+    await openWith([listed(game)]);
+    fireEvent.click(row('g1'));
+    await waitFor(() => expect(stream().url).toContain('/games/g1/events'));
+    act(() => {
+      for (const event of game.events) stream().send('message', JSON.stringify(event));
+    });
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('RAVENS'));
+    const colours = () =>
+      [...scoreCard()!.querySelectorAll('[style]')].map((part) => part.getAttribute('style'));
+    const before = colours();
+
+    send('names', { A: 'CROWS', B: null });
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('CROWS'));
+    expect(scoreCard()).toHaveTextContent('FOXES');
+    expect(scoreCard()).not.toHaveTextContent('RAVENS');
+    expect(colours()).toEqual(before);
+  });
+
+  it('changes its name in the report of one that is over, as the list says', async () => {
+    const game = scored('g1', { goals: 3, over: true });
+    server.stored = { [`g1/events/${game.events.length}`]: game.events };
+    const called = (name: string) => {
+      const listing = listed(game);
+      const { summary } = listing;
+      const teams = { ...summary!.teams, A: { ...summary!.teams.A, name } };
+      return { ...listing, summary: { ...summary!, teams } };
+    };
+    await openWith([called('CROWS')], `${PAGE}/games/g1`);
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('CROWS'));
+    send('game', called('WOLVES'));
+    await waitFor(() => expect(scoreCard()).toHaveTextContent('WOLVES'));
+    expect(scoreCard()).not.toHaveTextContent('RAVENS');
+  });
+});
+
 describe('a game that is streamed', () => {
   const URL = 'https://youtu.be/final';
   const watch = () => screen.queryByRole('link', { name: 'Watch stream' });
@@ -458,8 +530,19 @@ describe('a game that is streamed', () => {
 
   it('is marked in the list, and only it', async () => {
     await openWith([streamed(scored('g1')), listed(scored('g2'))]);
-    expect(within(row('g1')).getByRole('img', { name: 'Streamed' })).toBeVisible();
-    expect(within(row('g2')).queryByRole('img', { name: 'Streamed' })).toBeNull();
+    const cameras = screen.getAllByRole('link', { name: 'Watch stream of RAVENS — FOXES' });
+    // One under the games in progress, and one under its day: the same game.
+    expect(cameras).toHaveLength(2);
+    for (const camera of cameras) {
+      expect(camera).toHaveAttribute('href', URL);
+      expect(camera).toHaveAttribute('target', '_blank');
+      expect(camera.previousElementSibling).toHaveAttribute('data-game', 'g1');
+    }
+  });
+
+  it('has none of the colours of the teams in the list', async () => {
+    await openWith([listed(scored('g1'))]);
+    expect(row('g1').querySelector('[style]')).toBeNull();
   });
 
   it('has a button to watch it in a new tab, which follows its own stream', async () => {
@@ -470,7 +553,7 @@ describe('a game that is streamed', () => {
     act(() => {
       for (const event of game.events) stream().send('message', JSON.stringify(event));
     });
-    await waitFor(() => expect(scoreCard()).toHaveTextContent('1—0'));
+    await waitFor(() => expect(liveScore()).toBe('1-0'));
     expect(watch()).toBeNull();
 
     send('stream', JSON.stringify(URL));

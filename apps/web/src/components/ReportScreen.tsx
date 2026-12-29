@@ -2,39 +2,28 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useShareGame, type ShareAction, type ShareStatus } from '../hooks/useShareGame';
 import { useT, type TFunc } from '../i18n/useT';
 import { useGame, useGameDispatch } from '../state/gameHooks';
-import {
-  gameLoser,
-  lineTrackingEnabled,
-  playerStatLines,
-  sortPlayerStatLines,
-  teamStats,
-  turnoverPlayersTracked,
-} from '@scorekeeper/core';
+import { gameLoser, sortPlayerStatLines, teamStats } from '@scorekeeper/core';
 import type { PlayerStatView, TeamId } from '@scorekeeper/core';
 import { formatInGameZone, formatTimeWithSeconds } from '../state/dateFormat';
 import { formatClock } from '../state/durationFormat';
 import { pointsModel, pointsTextLines } from '../state/pointsModel';
 import { copyText } from '../state/clipboard';
-import { APP_URL, playerStatsTeams, reportMeta, teamStatRows } from '../state/reportCard';
+import { APP_URL, playerFigures, reportMeta, teamStatRows } from '../state/reportCard';
 import { playerStatColumns, statCellText } from './playerStatColumns';
-import { FullLogDialog } from './FullLogDialog';
-import { CopyIcon, FoldIcon, LinkIcon, LogIcon, PlayersIcon, StatsIcon, UnfoldIcon } from './icons';
+import { CopyIcon, LinkIcon } from './icons';
 import { PageHeader } from './PageHeader';
+import { PlayerStatsCard, PointsCard, TeamStatsCard } from './ReportSections';
 import { SectionCard } from './SectionCard';
-import { Segmented } from './Segmented';
-import { PlayerStatsTable } from './PlayerStatsTable';
-import { PointByPoint } from './PointByPoint';
-import { contrastText, teamOutline, primaryButton, secondaryButtonOnPitch } from './ui';
-
-/** A control in a section heading's corner — the same 32px height as the nav buttons. */
-const smallControl =
-  'inline-flex items-center justify-center h-8 min-w-8 rounded-md bg-pitch border border-line px-2 font-board text-xs font-semibold uppercase tracking-wide text-chalk/80 whitespace-nowrap active:scale-95';
-
-const VIEW_KEY = {
-  scoring: 'viewScoring',
-  playing: 'viewPlaying',
-  possession: 'viewPossession',
-} as const;
+import {
+  contrastText,
+  barPageClass,
+  bottomBar,
+  bottomBarLook,
+  pageBody,
+  primaryButton,
+  secondaryButtonOnPitch,
+  teamOutline,
+} from './ui';
 
 /**
  * The report on a game, in five modes.
@@ -56,9 +45,9 @@ const VIEW_KEY = {
  *   way as `archived`, but a page on its own rather than over another, so it has no
  *   way back at all — its header carries only the menu — and its share buttons send
  *   on the link it was opened from (`linkId`).
- * - `followed`: a game that another device scores, as it happens (FollowedGameScreen).
- *   Like `archived`, a layer over the list it was opened from, but the game may be going
- *   on, and it is not this device's to share: it has no share buttons at all.
+ * - `followed`: a game that another device scored (FollowedGameScreen), once it is over:
+ *   while it goes on it is LiveGameScreen's. Like `archived`, a layer over the list it was
+ *   opened from, but it is not this device's to share: it has no share buttons at all.
  *
  * None of them carries a "Final report" heading or a "Final score" label over the
  * score boxes: in most of them coming back to the game is a door, so nothing here
@@ -83,11 +72,7 @@ export default function ReportScreen({
   const state = useGame();
   const dispatch = useGameDispatch();
   const { t } = useT();
-  const [teamFilter, setTeamFilter] = useState<TeamId | 'all'>('all');
   const [view, setView] = useState<PlayerStatView>('scoring');
-  const [showFullLog, setShowFullLog] = useState(false);
-  // Which points of "Point by point" are open — held here rather than in the list,
-  // so the section heading can open or fold them all at once.
   const [openPoints, setOpenPoints] = useState<ReadonlySet<string>>(() => new Set());
 
   // Live (over the game) and archived (over match history) are pages opened over
@@ -101,38 +86,13 @@ export default function ReportScreen({
 
   const statRows = teamStatRows(state, t);
 
-  const playerStatTeams = playerStatsTeams(state.config);
-  // A game following one team has player detail for that side only; following both
-  // gets a filter to page through them on a small screen.
-  const showTeamFilter = playerStatTeams.length > 1;
-  const playerLines = playerStatLines(state, playerStatTeams, t('unassignedPlayers'));
-  // Playing is read off `PointRecord.line`, so it needs line tracking. Possession
-  // is read off the log's turnoverId/defenseId, so it needs only "Ask who turned
-  // it over" — line tracking is not a gate for it at all. The config flag is the
-  // normal reason it has anything to show, but `LogEditDialog` can attribute a
-  // turnover as a correction whatever the flag says, so a game that turned the
-  // flag on late — or never — still gets the view once a turn or a D is named.
-  const showPlayingView = lineTrackingEnabled(state.config);
-  const showPossessionView =
-    turnoverPlayersTracked(state.config) || playerLines.some((p) => p.turns > 0 || p.defenses > 0);
-  const availableViews = (['scoring', 'playing', 'possession'] as const).filter((v) =>
-    v === 'playing' ? showPlayingView : v === 'possession' ? showPossessionView : true,
-  );
+  const {
+    lines: playerLines,
+    views: availableViews,
+    bothTeams: showTeamFilter,
+  } = playerFigures(state, t);
   // Point by point, one model for the screen (see state/pointsModel.ts).
   const points = useMemo(() => pointsModel(state, t), [state, t]);
-  // Possession drops the aggregate row: it has no figure to state there (see
-  // `playerStatLines`), and a "not recorded" line of zeroes would read as a claim.
-  const visiblePlayerLines = sortPlayerStatLines(
-    playerLines.filter(
-      (p) =>
-        (teamFilter === 'all' || p.team === teamFilter) && !(view === 'possession' && p.unassigned),
-    ),
-    view,
-  );
-
-  const pointNumbers = points.rows.flatMap((r) => (r.kind === 'point' ? [r.number] : []));
-  const allPointsOpen = pointNumbers.length > 0 && pointNumbers.every((n) => openPoints.has(n));
-
   // The line over the score (state/reportCard.ts) and who lost.
   const meta = reportMeta(state, t);
   const loser = gameLoser(state);
@@ -209,9 +169,7 @@ export default function ReportScreen({
   };
 
   return (
-    <div
-      className={`min-h-dvh bg-pitch text-chalk px-4 pt-4 max-w-2xl mx-auto space-y-4 ${sharing.available ? '' : 'pb-4'}`}
-    >
+    <div className={barPageClass}>
       {/* The way back, in every mode: the game for a report reached from it (live
           mode hands its own callback in, the dashboard being mounted underneath; the
           report of a left game goes back by dispatching), the list for an archived or
@@ -223,236 +181,81 @@ export default function ReportScreen({
         onBack={mode === 'shared' ? undefined : layered ? onBack! : backToGame}
       />
 
-      <SectionCard data-score-card>
-        {notice}
-        <p
-          data-report-meta
-          className="text-center font-board text-xs uppercase tracking-wide text-chalk/60"
-        >
-          {meta.join(' · ')}
-        </p>
-        {/* Two rows, not one: a name that wraps to a second line must never nudge its
+      <div className={`${pageBody} pb-4`}>
+        <SectionCard data-score-card>
+          {notice}
+          <p
+            data-report-meta
+            className="text-center font-board text-xs uppercase tracking-wide text-chalk/60"
+          >
+            {meta.join(' · ')}
+          </p>
+          {/* Two rows, not one: a name that wraps to a second line must never nudge its
             own score box out of alignment with the other team's. The name row mirrors
             the dash with an invisible twin so both name columns still land under their
             score boxes. */}
-        <div className="flex items-center justify-center gap-4">
-          {(['A', 'B'] as TeamId[]).map((id, i) => (
-            <Fragment key={id}>
-              {i === 1 && <span className="font-clock text-3xl text-chalk/40">—</span>}
-              <div
-                data-result={loser === null ? undefined : loser === id ? 'loss' : 'win'}
-                className={`w-28 text-center font-clock text-6xl font-semibold rounded-md px-4 py-2 ${
-                  loser === id ? 'opacity-40' : ''
-                }`}
-                style={{
-                  backgroundColor: state.config.teams[id].color,
-                  ...teamOutline(state.config.teams[id].color),
-                  color: contrastText(state.config.teams[id].color),
-                }}
-              >
-                {state.scores[id]}
-              </div>
-            </Fragment>
-          ))}
-        </div>
-        <div className="flex items-start justify-center gap-4 mt-1">
-          {(['A', 'B'] as TeamId[]).map((id, i) => (
-            <Fragment key={id}>
-              {i === 1 && <span className="font-clock text-3xl invisible">—</span>}
-              <div
-                className={`w-28 text-center font-board break-words ${
-                  loser === id ? 'text-chalk/50' : loser !== null ? 'font-semibold' : ''
-                }`}
-              >
-                {nameOf(id)}
-              </div>
-            </Fragment>
-          ))}
-        </div>
-      </SectionCard>
-
-      {/* Modelled on a broadcast game summary: large figures, each followed by the
-          small rows that qualify it (the clean count under Holds, the average under
-          Passes) with no rule in between. The percentage shares the figure's cell
-          rather than taking a column of its own: at 360px a fifth column would leave
-          the labels between them a few words wide. */}
-      <SectionCard title={t('reportTeamsTitle')} icon={<StatsIcon size="w-4 h-4" />}>
-        {/* Named and dotted at the head of each column: the score card above uses the
-            same left/right order, but a column of figures should say whose it is
-            without sending the eye back up the page. */}
-        <table className="w-full table-fixed text-sm" data-team-stats>
-          <colgroup>
-            <col className="w-[30%]" />
-            <col />
-            <col className="w-[30%]" />
-          </colgroup>
-          <thead>
-            <tr className="font-board text-xs font-semibold uppercase tracking-wide">
-              {(['A', null, 'B'] as const).map((id, i) =>
-                id === null ? (
-                  <th key={i} />
-                ) : (
-                  <th key={id} scope="col" data-team-column={id} className="pb-2 font-semibold">
-                    <span
-                      className={`flex items-center gap-1.5 ${id === 'A' ? 'flex-row-reverse' : ''}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 w-2.5 h-2.5 rounded-full"
-                        style={{
-                          backgroundColor: state.config.teams[id].color,
-                          ...teamOutline(state.config.teams[id].color),
-                        }}
-                      />
-                      <span className="truncate">{nameOf(id)}</span>
-                    </span>
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {statRows.map((row, i) =>
-              row.sub ? (
-                <tr key={`${i}-${row.label}`} data-stat-tier="sub" className="text-chalk/60">
-                  <td className="pb-1.5 text-right font-clock text-sm">{row.a}</td>
-                  <td className="pb-1.5 text-center font-board text-[10px] uppercase tracking-wide">
-                    {row.label}
-                  </td>
-                  <td className="pb-1.5 text-left font-clock text-sm">{row.b}</td>
-                </tr>
-              ) : (
-                <tr
-                  key={`${i}-${row.label}`}
-                  className="border-t border-line"
-                  data-stat-tier="main"
+          <div className="flex items-center justify-center gap-4">
+            {(['A', 'B'] as TeamId[]).map((id, i) => (
+              <Fragment key={id}>
+                {i === 1 && <span className="font-clock text-3xl text-chalk/40">—</span>}
+                <div className="flex w-28 justify-center sm:w-60">
+                  <div
+                    data-result={loser === null ? undefined : loser === id ? 'loss' : 'win'}
+                    className={`w-28 text-center font-clock text-6xl font-semibold rounded-md px-4 py-2 ${
+                      loser === id ? 'opacity-40' : ''
+                    }`}
+                    style={{
+                      backgroundColor: state.config.teams[id].color,
+                      ...teamOutline(state.config.teams[id].color),
+                      color: contrastText(state.config.teams[id].color),
+                    }}
+                  >
+                    {state.scores[id]}
+                  </div>
+                </div>
+              </Fragment>
+            ))}
+          </div>
+          <div className="flex items-start justify-center gap-4 mt-1">
+            {(['A', 'B'] as TeamId[]).map((id, i) => (
+              <Fragment key={id}>
+                {i === 1 && <span className="font-clock text-3xl invisible">—</span>}
+                <div
+                  className={`w-28 sm:w-60 text-center font-board break-words ${
+                    loser === id ? 'text-chalk/50' : loser !== null ? 'font-semibold' : ''
+                  }`}
                 >
-                  <td className="pt-1.5 pb-1 text-right whitespace-nowrap">
-                    {row.aPct && (
-                      <span className="font-clock text-xs text-chalk/50 mr-1.5" data-pct>
-                        {row.aPct}
-                      </span>
-                    )}
-                    <span className="font-clock text-xl font-semibold" data-value>
-                      {row.a}
-                    </span>
-                  </td>
-                  <td className="pt-1.5 pb-1 text-center font-board text-xs uppercase tracking-wide">
-                    {row.label}
-                  </td>
-                  <td className="pt-1.5 pb-1 text-left whitespace-nowrap">
-                    <span className="font-clock text-xl font-semibold" data-value>
-                      {row.b}
-                    </span>
-                    {row.bPct && (
-                      <span className="font-clock text-xs text-chalk/50 ml-1.5" data-pct>
-                        {row.bPct}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-      </SectionCard>
-
-      {playerLines.length > 0 && (
-        <SectionCard
-          title={t('playerStatsTitle')}
-          icon={<PlayersIcon size="w-4 h-4" />}
-          className="overflow-x-auto"
-        >
-          {showTeamFilter && (
-            <Segmented
-              labelHidden
-              label={t('playerStatsTeamLabel')}
-              value={teamFilter}
-              onChange={setTeamFilter}
-              options={(['all', 'A', 'B'] as const).map((f) => ({
-                value: f,
-                label: f === 'all' ? t('filterAllTeams') : nameOf(f),
-              }))}
-            />
-          )}
-          {/* Three views over one roster, rather than one table too wide for a phone.
-              Offered only for the views that have real data: Playing needs line
-              tracking, Possession needs "Ask who turned it over" — the two are
-              independent, so a game can offer either, both or neither. With only
-              Scoring available the switch would be one choice onto the columns
-              already on screen, so it stays hidden. */}
-          {availableViews.length > 1 && (
-            <Segmented
-              labelHidden
-              label={t('playerStatsViewLabel')}
-              value={view}
-              onChange={setView}
-              options={availableViews.map((v) => ({ value: v, label: t(VIEW_KEY[v]) }))}
-            />
-          )}
-          <PlayerStatsTable
-            lines={visiblePlayerLines}
-            columns={playerStatColumns(view)}
-            teamColor={showTeamFilter ? (p) => state.config.teams[p.team].color : undefined}
-            t={t}
-          />
+                  {nameOf(id)}
+                </div>
+              </Fragment>
+            ))}
+          </div>
         </SectionCard>
-      )}
 
-      {/* Point by point — the game told one point at a time, folded here and painted
-          opened up on the image. The log itself, entry for entry, is behind the
-          button, which is what keeps the corrections out of the story. */}
-      <SectionCard
-        data-points-section
-        title={points.title}
-        icon={<LogIcon size="w-4 h-4" />}
-        action={
-          <>
-            {/* Opens every point at once, or folds them all back — reading a whole
-                game is otherwise a tap per point. An icon with a name rather than
-                words: the heading has the room for one short label, and Full log
-                is it. */}
-            {pointNumbers.length > 0 && (
-              <button
-                type="button"
-                data-points-fold={allPointsOpen ? 'open' : 'folded'}
-                className={smallControl}
-                aria-label={t(allPointsOpen ? 'pointsFoldAll' : 'pointsOpenAll')}
-                title={t(allPointsOpen ? 'pointsFoldAll' : 'pointsOpenAll')}
-                onClick={() => setOpenPoints(allPointsOpen ? new Set() : new Set(pointNumbers))}
-              >
-                {allPointsOpen ? <FoldIcon size="w-4 h-4" /> : <UnfoldIcon size="w-4 h-4" />}
-              </button>
-            )}
-            <button type="button" className={smallControl} onClick={() => setShowFullLog(true)}>
-              {t('btnFullLog')}
-            </button>
-          </>
-        }
-      >
-        <PointByPoint
-          model={points}
-          teams={state.config.teams}
-          open={openPoints}
-          onOpenChange={setOpenPoints}
-        />
-      </SectionCard>
+        {/* One column on a phone. On a computer the figures sit beside the points, which are
+          the long part, so neither is a scroll away from the other. */}
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4 lg:space-y-0">
+          <div className="space-y-4">
+            <TeamStatsCard state={state} />
+            <PlayerStatsCard state={state} view={view} onViewChange={setView} />
+          </div>
+          <PointsCard points={points} open={openPoints} onOpenChange={setOpenPoints} />
+        </div>
 
-      {showFullLog && <FullLogDialog onClose={() => setShowFullLog(false)} />}
-
-      {/* Starting a new game is what actually discards this one, the game screen
+        {/* Starting a new game is what actually discards this one, the game screen
           having been left behind — so it is offered here and not in live mode.
           Setup guards nothing, so the trapped entry is spent rather than passed on. */}
-      {!layered && (
-        <button
-          className={`${secondaryButtonOnPitch} w-full`}
-          onClick={() => {
-            dispatch({ type: 'BACK_TO_CONFIG' });
-          }}
-        >
-          {t('newGame')}
-        </button>
-      )}
+        {!layered && (
+          <button
+            className={`${secondaryButtonOnPitch} block w-full lg:mx-auto lg:max-w-sm`}
+            onClick={() => {
+              dispatch({ type: 'BACK_TO_CONFIG' });
+            }}
+          >
+            {t('newGame')}
+          </button>
+        )}
+      </div>
       {/* Always within reach once the game has ended: sending the report on is what
           this screen is mostly for, and with a whole game of points above them the
           buttons would be a long scroll away. The setup screen's Start bar, the same
@@ -463,11 +266,8 @@ export default function ReportScreen({
             link where there is none (a computer, `yarn dev` over http).
           - Copy: the whole report as plain text. */}
       {sharing.available && (
-        <div
-          data-report-actions
-          className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-pitch/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur"
-        >
-          <div className="grid grid-cols-2 gap-3">
+        <div data-report-actions className={`${bottomBar} ${bottomBarLook}`}>
+          <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3">
             {sharing.canShareSheet ? (
               <button
                 className={primaryButton}

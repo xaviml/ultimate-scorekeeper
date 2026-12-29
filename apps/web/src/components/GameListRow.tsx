@@ -1,12 +1,11 @@
 import type { GameListing } from '@scorekeeper/contracts';
-import { clockSeconds, type GameSummary } from '@scorekeeper/core';
+import { clockSeconds, type GameSummary, type TeamId } from '@scorekeeper/core';
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/useT';
 import { formatDateTime, formatInGameZone, formatTime } from '../state/dateFormat';
 import { formatClock } from '../state/durationFormat';
-import { gameProgress } from '../state/gameList';
-import { GameScoreline } from './GameScoreline';
-import { StreamIcon } from './icons';
+import { gameProgress, type GameProgress } from '../state/gameList';
+import { WatchLink } from './WatchLink';
 
 const PROGRESS = {
   waiting: { label: 'gameNotStarted', look: 'border-line text-chalk/60' },
@@ -38,8 +37,49 @@ export function GameProgressTag({ summary, atMs }: { summary: GameSummary | null
 }
 
 /**
+ * The score in ink alone, one team under the other. A tournament's list has too many teams
+ * for their colours to tell them apart, and together they shout louder than the scores: here
+ * weight says who won, and the accent that the score may still move. Each number is beside
+ * its name, so neither a long name nor a wide screen comes between them.
+ */
+function Score({
+  summary: { teams, scores },
+  progress,
+}: {
+  summary: GameSummary;
+  progress: GameProgress;
+}) {
+  const over = progress === 'finished' && scores.A !== scores.B;
+  return (
+    <span className="mt-1.5 block space-y-0.5">
+      {(['A', 'B'] as TeamId[]).map((id) => {
+        const lost = over && scores[id] < scores[id === 'A' ? 'B' : 'A'];
+        return (
+          <span
+            key={id}
+            data-result={over ? (lost ? 'loss' : 'win') : undefined}
+            className={`flex items-baseline gap-3 ${lost ? 'text-chalk/55' : over ? 'font-semibold' : ''}`}
+          >
+            <span
+              className={`w-7 shrink-0 text-right font-clock text-2xl leading-7 ${
+                lost ? '' : 'font-semibold'
+              } ${progress === 'playing' ? 'text-accent' : progress === 'waiting' ? 'text-chalk/40' : ''}`}
+            >
+              {scores[id]}
+            </span>
+            <span className="min-w-0 break-words font-board leading-tight">{teams[id].name}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
  * A tournament's game in a list: how it stands at `atMs`, on the server's clock, and a tap
  * to open it. It says only what anyone may know; whoever shows more puts it in `children`.
+ * A streamed one has a camera in the corner, beside the button rather than in it, since it
+ * leads somewhere else: to the video.
  */
 export function GameListRow({
   game: { id, division, summary, readable, streamUrl },
@@ -66,38 +106,44 @@ export function GameListRow({
       formatInGameZone(formatStart, summary.startedAtMs, summary.timeZone, t),
   ].filter(Boolean);
   return (
-    <button
-      type="button"
-      data-game={id}
-      className="min-w-0 flex-1 py-3 text-left active:scale-[0.99]"
-      onClick={onOpen}
-    >
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-chalk/60">
-        <GameProgressTag summary={summary} atMs={atMs} />
-        {details.length > 0 && <span className="min-w-0 break-words">{details.join(' · ')}</span>}
-        {streamUrl && (
-          <span
-            data-stream
-            role="img"
-            aria-label={t('gameStreamed')}
-            title={t('gameStreamed')}
-            className="ml-auto shrink-0 text-accent"
-          >
-            <StreamIcon size="w-4 h-4" />
+    <div className="relative min-w-0 flex-1">
+      <button
+        type="button"
+        data-game={id}
+        className="w-full py-3 text-left active:scale-[0.99]"
+        onClick={onOpen}
+      >
+        <span
+          className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-chalk/60 ${
+            streamUrl ? 'pr-10' : ''
+          }`}
+        >
+          <GameProgressTag summary={summary} atMs={atMs} />
+          {details.length > 0 && <span className="min-w-0 break-words">{details.join(' · ')}</span>}
+        </span>
+        {summary ? (
+          <Score summary={summary} progress={gameProgress(summary, atMs)} />
+        ) : (
+          readable && <span className="block pt-1.5 text-sm text-chalk/60">{t('gameNoTeams')}</span>
+        )}
+        {!readable && (
+          <span data-unreadable className="block pt-1.5 text-xs leading-snug text-chalk/60">
+            {t('gameUnreadable')}
           </span>
         )}
-      </span>
-      {summary ? (
-        <GameScoreline teams={summary.teams} scores={summary.scores} />
-      ) : (
-        readable && <span className="block pt-1.5 text-sm text-chalk/60">{t('gameNoTeams')}</span>
+        {children}
+      </button>
+      {streamUrl && (
+        <WatchLink
+          url={streamUrl}
+          label={
+            summary
+              ? t('gameWatchStream', { match: `${summary.teams.A.name} — ${summary.teams.B.name}` })
+              : undefined
+          }
+          className="absolute right-0 top-0"
+        />
       )}
-      {!readable && (
-        <span data-unreadable className="block pt-1.5 text-xs leading-snug text-chalk/60">
-          {t('gameUnreadable')}
-        </span>
-      )}
-      {children}
-    </button>
+    </div>
   );
 }

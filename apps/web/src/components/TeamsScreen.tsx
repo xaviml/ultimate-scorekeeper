@@ -20,12 +20,18 @@ import {
 } from '../state/teamsDraft';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { ChevronRightIcon, CopyIcon, CrossIcon, PlusIcon, ShirtIcon } from './icons';
+import { ListGrid } from './ListGrid';
 import { Modal } from './Modal';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { Segmented } from './Segmented';
 import { TeamEditDialog } from './TeamEditDialog';
 import {
+  barPageClass,
+  bottomBar,
+  bottomBarLook,
+  listGridItem,
+  pageBody,
   cardAction,
   dangerButton,
   errorText,
@@ -218,160 +224,159 @@ export default function TeamsScreen({ onBack }: { onBack: () => void }) {
   const error = parse && !parse.ok ? parse.error : null;
 
   return (
-    <div className="min-h-dvh bg-pitch text-chalk px-4 pt-4 max-w-2xl mx-auto space-y-4">
+    <div className={barPageClass}>
       <PageHeader
         title={t('teamsTitle')}
         backLabel={t('btnBack')}
         onBack={() => (dirty ? setConfirmLeave(true) : leave())}
       />
 
-      <Segmented
-        label={t('teamsViewLabel')}
-        labelHidden
-        value={draft.view}
-        options={[
-          { value: 'visual', label: t('teamsViewVisual') },
-          { value: 'yaml', label: t('teamsViewYaml') },
-        ]}
-        onChange={(v) => void switchView(v)}
-      />
-      {loadFailed && <p className={errorText}>{t('teamsYamlLoadFailed')}</p>}
-
-      {draft.view === 'visual' ? (
-        <SectionCard
-          title={t('teamsSavedTitle')}
-          icon={<ShirtIcon size="w-4 h-4" />}
-          className="!space-y-0"
-          action={
-            <button type="button" className={cardAction} onClick={() => setCreating(true)}>
-              <PlusIcon size="w-3.5 h-3.5" />
-              {t('teamsNewTeam')}
-            </button>
-          }
-        >
-          {draft.teams.length === 0 ? (
-            <p className="mt-2 text-sm text-chalk/60">{t('teamsEmpty')}</p>
-          ) : (
-            <ul className="mt-1">
-              {draft.teams.map((team) => {
-                const lines = team.lines?.length ?? 0;
-                return (
-                  <li key={team.key} className="border-t border-line first:border-t-0">
-                    <button
-                      type="button"
-                      data-team-row={team.name}
-                      className="w-full flex items-center gap-3 py-3 text-left active:scale-[0.99]"
-                      onClick={() => setEditingKey(team.key)}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 w-5 h-5 rounded-sm"
-                        style={{ backgroundColor: team.color, ...teamOutline(team.color) }}
-                      />
-                      <span className="flex-1 min-w-0">
-                        <span className="block font-board leading-tight break-words">
-                          {team.name}
-                        </span>
-                        <span className="block text-xs text-chalk/50">
-                          {[
-                            team.players.length === 1
-                              ? t('teamsPlayerCountOne')
-                              : t('teamsPlayerCount', { n: team.players.length }),
-                            lines === 0
-                              ? null
-                              : lines === 1
-                                ? t('teamsLineCountOne')
-                                : t('teamsLineCount', { n: lines }),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                      <ChevronRightIcon size="w-4 h-4 text-chalk/40" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SectionCard>
-      ) : (
-        <section className="space-y-2">
-          <textarea
-            ref={textarea}
-            data-teams-yaml
-            aria-label={t('teamsYamlLabel')}
-            aria-invalid={error !== null}
-            placeholder={t('teamsYamlPlaceholder')}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            wrap="off"
-            disabled={!yamlMod}
-            className="w-full min-h-[55dvh] rounded-md bg-panel border border-line px-3 py-2 font-mono text-[13px] leading-relaxed text-chalk focus:outline-none focus:border-accent aria-[invalid=true]:border-signal"
-            value={draft.text}
-            onChange={(e) => {
-              const text = e.target.value;
-              setDraft((d) => ({ ...d, text }));
-            }}
+      <div className={`${pageBody} pb-4`}>
+        <div className="lg:max-w-sm">
+          <Segmented
+            label={t('teamsViewLabel')}
+            labelHidden
+            value={draft.view}
+            options={[
+              { value: 'visual', label: t('teamsViewVisual') },
+              { value: 'yaml', label: t('teamsViewYaml') },
+            ]}
+            onChange={(v) => void switchView(v)}
           />
-          {/* Under the box, on the right: the text starts as high on the screen as it can. */}
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              className="flex items-center gap-1.5 h-8 rounded-md px-2.5 text-xs border border-line bg-panel font-board font-semibold active:scale-[0.99]"
-              onClick={clear}
-            >
-              <CrossIcon size="w-3.5 h-3.5" />
-              {t('teamsYamlClear')}
-            </button>
-            <button
-              type="button"
-              className="flex items-center gap-1.5 h-8 rounded-md px-2.5 text-xs border border-line bg-panel font-board font-semibold active:scale-[0.99]"
-              onClick={copy}
-            >
-              <CopyIcon size="w-3.5 h-3.5" />
-              {copyState === 'copied'
-                ? t('copied')
-                : copyState === 'failed'
-                  ? t('copyFailed')
-                  : t('copyReport')}
-            </button>
-          </div>
-          {error && (
-            <div role="alert" data-yaml-error={error.key} className="space-y-1">
-              <p className={errorText}>
-                {error.line !== null && (
-                  <span className="font-semibold">{t('teamsYamlLine', { n: error.line })} </span>
-                )}
-                {t(error.key, error.vars)}
-              </p>
-              {error.excerpt !== undefined && error.excerpt.trim() !== '' && (
-                <pre className="overflow-x-auto rounded bg-panel border border-line px-2 py-1 font-mono text-[12px] text-chalk/80">
-                  {error.excerpt}
-                </pre>
-              )}
-              {switchRefused && <p className={hintText}>{t('teamsYamlFixToSwitch')}</p>}
-            </div>
-          )}
-          <p className={hintText}>{t('teamsYamlHelp')}</p>
-        </section>
-      )}
+        </div>
+        {loadFailed && <p className={errorText}>{t('teamsYamlLoadFailed')}</p>}
 
-      {saveFailed && <p className={errorText}>{t('teamsSaveFailed')}</p>}
+        {draft.view === 'visual' ? (
+          <SectionCard
+            title={t('teamsSavedTitle')}
+            icon={<ShirtIcon size="w-4 h-4" />}
+            className="!space-y-0"
+            action={
+              <button type="button" className={cardAction} onClick={() => setCreating(true)}>
+                <PlusIcon size="w-3.5 h-3.5" />
+                {t('teamsNewTeam')}
+              </button>
+            }
+          >
+            {draft.teams.length === 0 ? (
+              <p className="mt-2 text-sm text-chalk/60">{t('teamsEmpty')}</p>
+            ) : (
+              <ListGrid>
+                {draft.teams.map((team) => {
+                  const lines = team.lines?.length ?? 0;
+                  return (
+                    <li key={team.key} className={listGridItem}>
+                      <button
+                        type="button"
+                        data-team-row={team.name}
+                        className="w-full flex items-center gap-3 py-3 text-left active:scale-[0.99]"
+                        onClick={() => setEditingKey(team.key)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 w-5 h-5 rounded-sm"
+                          style={{ backgroundColor: team.color, ...teamOutline(team.color) }}
+                        />
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-board leading-tight break-words">
+                            {team.name}
+                          </span>
+                          <span className="block text-xs text-chalk/50">
+                            {[
+                              team.players.length === 1
+                                ? t('teamsPlayerCountOne')
+                                : t('teamsPlayerCount', { n: team.players.length }),
+                              lines === 0
+                                ? null
+                                : lines === 1
+                                  ? t('teamsLineCountOne')
+                                  : t('teamsLineCount', { n: lines }),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <ChevronRightIcon size="w-4 h-4 text-chalk/40" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ListGrid>
+            )}
+          </SectionCard>
+        ) : (
+          <section className="space-y-2">
+            <textarea
+              ref={textarea}
+              data-teams-yaml
+              aria-label={t('teamsYamlLabel')}
+              aria-invalid={error !== null}
+              placeholder={t('teamsYamlPlaceholder')}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              wrap="off"
+              disabled={!yamlMod}
+              className="w-full min-h-[55dvh] rounded-md bg-panel border border-line px-3 py-2 font-mono text-[13px] leading-relaxed text-chalk focus:outline-none focus:border-accent aria-[invalid=true]:border-signal"
+              value={draft.text}
+              onChange={(e) => {
+                const text = e.target.value;
+                setDraft((d) => ({ ...d, text }));
+              }}
+            />
+            {/* Under the box, on the right: the text starts as high on the screen as it can. */}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                className="flex items-center gap-1.5 h-8 rounded-md px-2.5 text-xs border border-line bg-panel font-board font-semibold active:scale-[0.99]"
+                onClick={clear}
+              >
+                <CrossIcon size="w-3.5 h-3.5" />
+                {t('teamsYamlClear')}
+              </button>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 h-8 rounded-md px-2.5 text-xs border border-line bg-panel font-board font-semibold active:scale-[0.99]"
+                onClick={copy}
+              >
+                <CopyIcon size="w-3.5 h-3.5" />
+                {copyState === 'copied'
+                  ? t('copied')
+                  : copyState === 'failed'
+                    ? t('copyFailed')
+                    : t('copyReport')}
+              </button>
+            </div>
+            {error && (
+              <div role="alert" data-yaml-error={error.key} className="space-y-1">
+                <p className={errorText}>
+                  {error.line !== null && (
+                    <span className="font-semibold">{t('teamsYamlLine', { n: error.line })} </span>
+                  )}
+                  {t(error.key, error.vars)}
+                </p>
+                {error.excerpt !== undefined && error.excerpt.trim() !== '' && (
+                  <pre className="overflow-x-auto rounded bg-panel border border-line px-2 py-1 font-mono text-[12px] text-chalk/80">
+                    {error.excerpt}
+                  </pre>
+                )}
+                {switchRefused && <p className={hintText}>{t('teamsYamlFixToSwitch')}</p>}
+              </div>
+            )}
+            <p className={hintText}>{t('teamsYamlHelp')}</p>
+          </section>
+        )}
+
+        {saveFailed && <p className={errorText}>{t('teamsSaveFailed')}</p>}
+      </div>
 
       {/* Save and Discard, only while there is something to save — the report's and
           the setup screen's sticky bar. Discard is the way out of YAML that can't be
           read, which is why it is here rather than only in the leave question. */}
-      <div
-        data-teams-actions
-        className={`sticky bottom-0 z-20 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
-          dirty ? 'border-t border-line bg-pitch/95 backdrop-blur' : ''
-        }`}
-      >
+      <div data-teams-actions className={`${bottomBar} ${dirty ? bottomBarLook : ''}`}>
         {dirty && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3">
             <button className={secondaryButtonOnPitch} onClick={() => reset(stored)}>
               {t('teamsDiscard')}
             </button>
