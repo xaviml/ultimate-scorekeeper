@@ -9,15 +9,10 @@ import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { signedIn, UUID, type OrganizerEnv, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import {
-  rateLimits,
-  tournamentInvitations,
-  tournamentOrganizers,
-  tournaments,
-  users,
-} from './db/schema';
+import { tournamentInvitations, tournamentOrganizers, tournaments, users } from './db/schema';
 import type { SendInvitation } from './invitationEmail';
 import { jsonBody } from './jsonBody';
+import { withinLimit } from './rateLimit';
 import type { SignIn } from './signIn';
 
 /** How many invitations an organizer may send in an hour, so nobody is flooded with them. */
@@ -61,7 +56,8 @@ export function organizerRoutes(db: Database, sendInvitation: SendInvitation) {
     const team = await staffOf(tournamentId, c.var.organizer.id);
     if (team.organizers.some((each) => each.email.toLowerCase() === email))
       return c.body(null, 409);
-    if (!(await mayInvite(db, c.var.organizer.id))) return c.body(null, 429);
+    const key = `invitations:${c.var.organizer.id}`;
+    if (!(await withinLimit(db, key, INVITATIONS_PER_HOUR, 3_600_000))) return c.body(null, 429);
 
     await db.insert(tournamentInvitations).values({ tournamentId, email }).onConflictDoNothing();
     const emailSent = await sendInvitation({
@@ -122,28 +118,6 @@ function removeOrganizer(db: Database, tournamentId: string, asking: string, use
     const removed = await tx.delete(tournamentOrganizers).where(organizer(userId)).returning();
     return removed.length > 0;
   });
-}
-
-/**
- * Counts an invitation against the organizer's hour, and says whether it fits. The count
- * is kept with sign-in's, under a key of its own.
- */
-async function mayInvite(db: Database, userId: string) {
-  const now = Date.now();
-  const expired = sql`${rateLimits.lastRequest} <= ${now - 3_600_000}`;
-  const [{ count } = { count: 0 }] = await db
-    .insert(rateLimits)
-    .values({ key: `invitations:${userId}`, count: 1, lastRequest: now })
-    .onConflictDoUpdate({
-      target: rateLimits.key,
-      // `lastRequest` is when the hour being counted started.
-      set: {
-        count: sql`case when ${expired} then 1 else ${rateLimits.count} + 1 end`,
-        lastRequest: sql`case when ${expired} then ${now} else ${rateLimits.lastRequest} end`,
-      },
-    })
-    .returning({ count: rateLimits.count });
-  return count <= INVITATIONS_PER_HOUR;
 }
 
 /**

@@ -7,6 +7,7 @@ import OrganizerScreen from './components/OrganizerScreen';
 import PastGamesScreen from './components/PastGamesScreen';
 import PublicTournamentScreen from './components/PublicTournamentScreen';
 import ReportScreen from './components/ReportScreen';
+import ScorekeeperLinkScreen from './components/ScorekeeperLinkScreen';
 import SharedGameScreen from './components/SharedGameScreen';
 import StatsGuideScreen from './components/StatsGuideScreen';
 import TeamsScreen from './components/TeamsScreen';
@@ -156,7 +157,10 @@ export default function App() {
       case 'tournament':
       case 'tournamentGames':
       case 'tournamentGame':
+      case 'tournamentShare':
         return <OrganizerScreen route={route} onBack={() => back(phaseRoute(phase))} />;
+      case 'scorekeeper':
+        return <ScorekeeperLinkScreen key={route.token} token={route.token} />;
       case 'publicTournament':
       case 'publicGame':
         return (
@@ -172,7 +176,10 @@ export default function App() {
   })();
   /** Opened from a link by someone who is mostly reading a result, not looking for an app to install. */
   const readingALink =
-    route.name === 'shared' || route.name === 'publicTournament' || route.name === 'publicGame';
+    route.name === 'shared' ||
+    route.name === 'scorekeeper' ||
+    route.name === 'publicTournament' ||
+    route.name === 'publicGame';
   usePreservedScroll(overlay !== null);
 
   // The game stays on screen for the moment between the back gesture from the report

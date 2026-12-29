@@ -46,13 +46,13 @@ export const narrowBody = 'mx-auto w-full max-w-2xl space-y-4';
 
 /**
  * In a `pageBody`, the page's list with the small cards beside it on a computer. They are
- * written in the order a phone shows them: one `mainColumn`, and up to three `sideColumn`s
+ * written in the order a phone shows them: one `mainColumn`, and up to four `sideColumn`s
  * before or after it. The last row takes what the list has over, so the small ones stay
  * together at the top.
  */
 export const pageColumns =
-  'space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0';
-export const mainColumn = 'lg:col-start-1 lg:row-span-3 lg:row-start-1';
+  'space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0';
+export const mainColumn = 'lg:col-start-1 lg:row-span-4 lg:row-start-1';
 export const sideColumn = 'lg:col-start-2';
 
 /** The bar with a long page's main action. What is in it lines up with the page's body. */

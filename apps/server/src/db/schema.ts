@@ -1,5 +1,6 @@
 import type { DivisionRules } from '@scorekeeper/contracts';
 import type { GameEventAction } from '@scorekeeper/core';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -84,6 +86,33 @@ export const players = pgTable(
   (table) => [
     index('players_team_id_idx').on(table.teamId),
     index('players_tournament_id_idx').on(table.tournamentId),
+  ],
+);
+
+/**
+ * The links scorekeepers get in with (src/scorekeeperLinks.ts). The token itself is never
+ * stored: its hash is what finds the link, and with the server's secret `seed` gives it
+ * again. A revoked link is kept, to tell whoever opens it.
+ */
+export const scorekeeperLinks = pgTable(
+  'scorekeeper_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournaments.id, { onDelete: 'cascade' }),
+    divisionId: uuid('division_id')
+      .notNull()
+      .references(() => divisions.id, { onDelete: 'cascade' }),
+    seed: text('seed').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('scorekeeper_links_working_unique')
+      .on(table.divisionId)
+      .where(sql`${table.revokedAt} is null`),
+    index('scorekeeper_links_tournament_id_idx').on(table.tournamentId),
   ],
 );
 
@@ -179,7 +208,7 @@ export const verifications = pgTable(
   (table) => [index('verifications_identifier_idx').on(table.identifier)],
 );
 
-/** How many requests to sign in each address has made lately. */
+/** How often something has been asked lately: signing in, invitations, scorekeeper links. */
 export const rateLimits = pgTable('rate_limits', {
   id: uuid('id').primaryKey().defaultRandom(),
   key: text('key').notNull().unique(),

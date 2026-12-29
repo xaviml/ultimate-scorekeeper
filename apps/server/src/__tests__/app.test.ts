@@ -10,7 +10,13 @@ const signIn = {
   organizerOf: async () => null,
 };
 // None of these routes reads the database.
-const app = createApp({} as Database, signIn, async () => false, {} as LiveEvents);
+const app = createApp(
+  {} as Database,
+  signIn,
+  async () => false,
+  {} as LiveEvents,
+  'a secret for tests',
+);
 
 describe('GET /health', () => {
   it('answers what the contract says', async () => {

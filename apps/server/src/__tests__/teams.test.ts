@@ -32,6 +32,7 @@ const server = createApp(
   },
   async () => false,
   {} as LiveEvents,
+  'a secret for tests',
 );
 
 const ask = (who: string | null, method: string, path: string, body?: unknown) =>

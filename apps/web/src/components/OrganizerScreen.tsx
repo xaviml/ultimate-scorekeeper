@@ -9,6 +9,7 @@ import { SectionCard } from './SectionCard';
 import { TournamentGames } from './TournamentGames';
 import { TournamentList } from './TournamentList';
 import { TournamentPage } from './TournamentPage';
+import { TournamentShare } from './TournamentShare';
 import {
   bodyText,
   errorText,
@@ -25,8 +26,9 @@ import {
 
 /**
  * The organizers' pages: signing in and their tournaments (/organize), one of those
- * tournaments (/organize/<id>) and its games (/organize/<id>/games). They are the only ones
- * that need our server or know about accounts: the rest of the app never asks for one.
+ * tournaments (/organize/<id>), its games (/organize/<id>/games) and its links
+ * (/organize/<id>/share). They are the only ones that know about accounts: the rest of the
+ * app never asks for one.
  *
  * Each page stays mounted under the one opened from it, so backing out comes back to it
  * where it was.
@@ -80,6 +82,9 @@ export default function OrganizerScreen({
                 openGame={route.name === 'tournamentGame' ? route.gameId : null}
                 onExpired={onExpired}
               />
+            )}
+            {route.name === 'tournamentShare' && (
+              <TournamentShare tournamentId={openId} onExpired={onExpired} />
             )}
           </Fragment>
         )}

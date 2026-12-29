@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though no game sends its events to the server yet, so the panel has no games to show. The phone's half of sending them is ready ([the outbox](#sending-them-from-the-phone)), waiting for an endpoint. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, with a scorekeeper link for each division, behind the `VITE_TOURNAMENTS` flag. It can also store a game's events, and the organizers follow a tournament's games live from its panel, though no game sends its events to the server yet, so the panel has no games to show. The phone's half of sending them is ready ([the outbox](#sending-them-from-the-phone)), waiting for an endpoint. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -210,7 +210,7 @@ The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `u
 
 The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
 
-Still missing: the endpoint, which depends on the scorekeeper links; a tournament game on the phone that uses the outbox; its indicator and list of unsent actions; and taking control. Until the last one, nothing stops two tabs of one phone from scoring the same game, and they would overwrite each other's stored events.
+Still missing: the endpoint, which takes the events of whoever holds a scorekeeper link; a tournament game on the phone that uses the outbox; its indicator and list of unsent actions; and taking control. Until the last one, nothing stops two tabs of one phone from scoring the same game, and they would overwrite each other's stored events.
 
 [tournament-mode.md](tournament-mode.md#connection-and-game-control) describes the same rules as the user sees them.
 
@@ -222,6 +222,10 @@ The server delivers the app at the same address as the API: its files, and `inde
 - **Links already shared keep opening.** The app moves an old hash address to its path when it opens. The GitHub Pages address redirects to the new domain, and has to for at least two years, which is how long a shared report lives after its last update. Pages cannot redirect from the server, so a small page does it (`deploy/pages/index.html`), keeping the path and the hash: an old link arrives as `/#/s/<id>` and opens the same report.
 - **Today's share server stays as it is.** Moving it into our server is a separate, later step.
 - **Match history and saved teams do not move to the new domain.** Browsers store them per address, and we accept losing them: there is no export tool.
+
+## Scorekeeper links
+
+Each division has at most one link that works, `/join/<token>`, which its organizers make, replace and revoke ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `rate_limits`.
 
 ## Data model
 

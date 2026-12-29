@@ -41,7 +41,7 @@ Optional, and of little use until [tournament mode](tournament-mode.md) is finis
 3. Optionally, for signing in with Google, create an OAuth client of type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients), with `<PUBLIC_URL>/api/auth/callback/google` as its authorized redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them, only the email link is offered.
 4. Set `VITE_TOURNAMENTS=true` to show "Organize a tournament" in the app's menu, and run `docker compose up -d --build`.
 
-`docker compose logs server` says which ways to sign in are on. If the reverse proxy is not the Caddy above, it has to replace the `X-Forwarded-For` header with the visitor's address: attempts to sign in are limited by address.
+`docker compose logs server` says which ways to sign in are on. If the reverse proxy is not the Caddy above, it has to replace the `X-Forwarded-For` header with the visitor's address: attempts to sign in, and to open scorekeeper links, are limited by address.
 
 ## Use another Postgres
 

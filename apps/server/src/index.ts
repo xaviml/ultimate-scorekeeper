@@ -17,7 +17,9 @@ await db.execute(sql`select 1`);
 const signIn = createSignIn(db, process.env);
 // `connect` has checked that there is an address.
 const live = createLiveEvents(db, pgListener(process.env.DATABASE_URL!));
-const app = createApp(db, signIn, invitationSender(process.env), live);
+// Without `AUTH_SECRET` nobody can sign in, so no link is ever made with an empty one.
+const linkSecret = process.env.AUTH_SECRET ?? '';
+const app = createApp(db, signIn, invitationSender(process.env), live, linkSecret);
 
 // Set in the Docker image. In development, Vite serves the app instead.
 if (process.env.WEB_DIR) app.route('/', web(process.env.WEB_DIR));
