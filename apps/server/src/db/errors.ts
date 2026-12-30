@@ -4,8 +4,15 @@ export const databaseError = (error: unknown) =>
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
-/** Whether something was being added to a tournament, or a division, that has just been removed. */
-export function parentRemoved(error: unknown): boolean {
+/** Whether a query needed a row of one of these tables that has just been removed. */
+function referenceRemoved(error: unknown, tables: RegExp): boolean {
   const { code, constraint = '' } = databaseError(error);
-  return code === FOREIGN_KEY_VIOLATION && /_(tournaments|divisions)_id_fk$/.test(constraint);
+  return code === FOREIGN_KEY_VIOLATION && tables.test(constraint);
 }
+
+/** Whether something was being added to a tournament, or a division, that has just been removed. */
+export const parentRemoved = (error: unknown) =>
+  referenceRemoved(error, /_(tournaments|divisions)_id_fk$/);
+
+/** Whether something was being given to an organizer whose account has just been deleted. */
+export const accountRemoved = (error: unknown) => referenceRemoved(error, /_users_id_fk$/);

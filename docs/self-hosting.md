@@ -54,7 +54,7 @@ Optional: only [tournament mode](tournament-mode.md) needs them. Scoring games n
 
 Local games never reach your database, and shared reports go to the [share server](#shared-reports). Tournament mode does store personal data there, and so in the backups:
 
-- Organizers' names and email addresses, and the addresses invited to organize that have not accepted yet.
+- Organizers' names and email addresses, and the addresses invited to organize that have not accepted yet. Organizers can delete their own account from the app; the backups made before still have it.
 - Team rosters: players' names, numbers and gender.
 - The names scorekeepers enter, which only organizers see.
 - The events of tournament games. They carry the players' names when the division records who scored or who turned the disc over, and the public page shows them. Changing a roster does not take a name out of games already started; deleting the game does.

@@ -335,6 +335,6 @@ describe('the slug', () => {
 });
 
 it('a tournament whose organizer cannot be stored is not stored either', async () => {
-  expect((await ask(NOBODY, 'POST', '', SPRING)).status).toBe(500);
+  expect((await ask(NOBODY, 'POST', '', SPRING)).status).toBe(401);
   expect(await db.select().from(schema.tournaments)).toEqual([]);
 });
