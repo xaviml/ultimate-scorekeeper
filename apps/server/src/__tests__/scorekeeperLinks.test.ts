@@ -98,7 +98,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(schema.tournaments);
-  await db.delete(schema.rateLimits);
+  await db.delete(schema.requestCounts);
   cup = await addTournament(ADA, 'spring-cup');
   mixed = await addDivision(cup, 'Mixed');
   open = await addDivision(cup, 'Open');
