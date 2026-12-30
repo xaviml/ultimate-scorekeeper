@@ -1439,6 +1439,7 @@ export const es: typeof en = {
   gamesLoading: 'Cargando los partidos…',
   gamesEmpty:
     'Todavía no hay partidos. Aparecerán aquí cuando los anotadores los empiecen, o cuando los prepares.',
+  publicGamesEmpty: 'Todavía no hay partidos. Aparecerán aquí cuando empiecen.',
   gameNotStarted: 'Sin empezar',
   gameInProgress: 'En curso',
   gameFinished: 'Terminado',

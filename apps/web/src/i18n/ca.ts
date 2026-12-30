@@ -1439,6 +1439,7 @@ export const ca: typeof en = {
   gamesLoading: 'Carregant els partits…',
   gamesEmpty:
     'Encara no hi ha partits. Apareixeran aquí quan els anotadors els comencin, o quan els preparis.',
+  publicGamesEmpty: 'Encara no hi ha partits. Apareixeran aquí quan comencin.',
   gameNotStarted: 'Sense començar',
   gameInProgress: 'En curs',
   gameFinished: 'Acabat',

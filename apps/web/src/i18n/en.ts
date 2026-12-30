@@ -1497,6 +1497,7 @@ export const en = {
   gamesIntro: 'Live scores and results of every game.',
   gamesLoading: 'Loading the games…',
   gamesEmpty: 'No games yet. They appear here as scorekeepers start them, or as you prepare them.',
+  publicGamesEmpty: 'No games yet. They will appear here once they start.',
   gameNotStarted: 'Not started',
   gameInProgress: 'In progress',
   gameFinished: 'Finished',
