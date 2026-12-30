@@ -214,7 +214,7 @@ It needs a scorekeeper link that reaches the game: the division's, or the game's
 - **Offline is worked out, since servers keep nothing.** The phone with control says it is there every 10 seconds, and it is offline after 30 without it, on the database's clock. A phone with its screen off can count as offline: the warning only says that it may have unsent actions.
 - **The previous phone** asks the outbox first, if it has events pending, what the server has of them, so that only what it lacks is listed. Then it lets go of the game and shows it live, with the way to take it back. Taking it back replaces its stored game with the server's, and keeps the unsent list.
 - **One tab of a phone scores a game.** Tabs share the link and the stored game, and would share the control number too, so the one with the game in hand holds a Web Lock named after it. Going on with the game in another tab takes the lock, and the first one lets go. A tab that only finds the game, after a reload or as a duplicate, does not take it from another.
-- **A finished game stays with whoever had it.** Only an organizer is to correct it.
+- **A finished game stays with whoever had it.** Its phone keeps control, and the server takes its events with no time limit, so it can still correct the result. Nobody else can: taking control is refused, and there is no route for organizers to add events. Undoing the final goal makes it a game in progress again, which can be taken over.
 
 ### Sending them from the phone
 
@@ -299,7 +299,7 @@ Moving the share server into ours is a separate step too (see [Web app addresses
 
 - One deployment hosts many tournaments. There is no server per tournament.
 - To grow: first a larger Hetzner plan (CX33), then more instances behind a load balancer.
-- Finished games only change when an organizer corrects them, so the public page reads them from Cloudflare's cache (see [The public page](#the-public-page)).
+- A finished game rarely changes, and a correction has another address, so the public page reads them from Cloudflare's cache (see [The public page](#the-public-page)).
 - When an event arrives, the server serializes it once and sends that same text to every viewer.
 - A load test before the first large tournament decides the server size.
 

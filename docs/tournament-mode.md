@@ -1,6 +1,6 @@
 # Tournament mode
 
-Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games. Corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
+Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games. Organizer corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
 
 ## Vision
 
@@ -26,7 +26,7 @@ An organizer prepares the tournament, scorekeepers join with a link, and anyone 
 2. They share one scorekeeper link per division (copied or as a QR code) and the public tournament link.
 3. The scorekeeper opens the division link, enters their name, chooses the two teams and completes the short setup. The game starts on today's game screen.
 4. Every action reaches the organizer's live panel and the public page as it happens.
-5. When the game ends, its report stays published in the tournament. Only an organizer can correct or delete it.
+5. When the game ends, its report stays published in the tournament. The phone that scored it can still correct it, and only an organizer can delete it.
 
 ### What the scorekeeper decides
 
@@ -53,8 +53,17 @@ Only one device scores a game at a time. Losing the connection loses nothing as 
 | A phone loses control                   | It switches to watching the game live, without scoring. It can take control back the same way                                                                               |
 | Two tabs of one phone                   | Only one scores. Going on with the game in another takes it from the first                                                                                                  |
 | The connection returns, without control | Pending actions are not uploaded. The phone lists what was not sent, to pass on to whoever has control                                                                      |
-| The game ends                           | Nobody can take control of it any more: its link only shows it. Only an organizer can edit or delete it                                                                     |
+| The game ends                           | Nobody can take control of it any more: its link only shows it. The phone that scored it can still correct it, with no time limit (see below)                               |
 | An organizer corrects a finished game   | The correction is a new event. The phone receives it the next time it opens that game with a connection                                                                     |
+
+### Correcting a finished game
+
+The most likely mistake at the end of a game is the last goal, and the scorekeeper is the one who notices it.
+
+- **The scorekeeper has no time limit.** While the phone still has the game open, they go back to it from the report and undo the goal as at any other moment. Without a connection, the correction is sent when it returns.
+- **Undoing the final goal puts the game back in progress**, on the live panel and the public page too, and another phone can take it over again.
+- **The way back is only that open game.** After starting another one, or closing the app's tab, the link does not offer the finished game again: it is not listed to go on with.
+- **Organizers cannot correct a finished game yet.**
 
 The mechanism behind these rules is in [architecture.md](architecture.md#game-control).
 
