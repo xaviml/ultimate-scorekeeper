@@ -1,7 +1,8 @@
 import { createContext, useContext, type Dispatch } from 'react';
 import type { Occurrence } from './assistOccurrence';
-import type { Action, GameReplay, GameState } from '@scorekeeper/core';
-import type { TournamentEntry } from './tournamentEntries';
+import type { Action, GameEvent, GameReplay, GameState } from '@scorekeeper/core';
+import type { OutboxStatus } from './eventOutbox';
+import type { EntryNames, TournamentEntry } from './tournamentEntries';
 
 export const StateCtx = createContext<GameState | null>(null);
 export const DispatchCtx = createContext<Dispatch<Action> | null>(null);
@@ -52,8 +53,11 @@ export const TournamentCtx = createContext<{
   inTournament: boolean;
   /** Takes a tournament game in hand, one just registered or one to go on with. */
   open: (game: GameReplay, entry: TournamentEntry) => void;
-  /** A link that replaced another sends what the games of its division have left. */
-  adopt: (divisionId: string, token: string) => void;
+  /**
+   * A link that replaced another sends what the games of its division have left, and
+   * says what the tournament and the division are called now.
+   */
+  adopt: (divisionId: string, token: string, names: EntryNames) => void;
 } | null>(null);
 
 export function useTournament() {
@@ -61,3 +65,13 @@ export function useTournament() {
   if (!c) throw new Error('useTournament outside GameProvider');
   return c;
 }
+
+/** The game in hand when it is a tournament's, and how sending it is going. */
+export const TournamentGameCtx = createContext<{
+  entry: TournamentEntry;
+  events: readonly GameEvent[];
+  /** Null until its outbox has said. */
+  sending: OutboxStatus | null;
+} | null>(null);
+
+export const useTournamentGame = () => useContext(TournamentGameCtx);

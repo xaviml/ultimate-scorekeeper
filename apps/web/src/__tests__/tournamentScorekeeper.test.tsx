@@ -476,3 +476,77 @@ describe('a local game', () => {
     expect(server.requests).toEqual([]);
   });
 });
+
+describe('without a connection', () => {
+  const bar = () => document.querySelector('[data-sync]');
+  const connection = (online: boolean) =>
+    act(async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+      window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+    });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says whose game it is', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    expect(bar()).toHaveTextContent('Live ·Spring Cup· Mixed');
+  });
+
+  it('counts what is pending, and sends it in order when the connection returns', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await connection(false);
+    await score();
+    // Start, pull and goal: what the app records by itself does not count.
+    await waitFor(() => expect(bar()).toHaveTextContent('Offline · 3 pending'));
+
+    server.down = false;
+    await connection(true);
+    await waitFor(() => expect(bar()).toHaveAttribute('data-sync', 'live'));
+    expect(onServer().scores).toEqual({ A: 1, B: 0 });
+    const orders = stored()[1].events.map((event) => event.order);
+    expect(orders).toEqual(orders.map((_, i) => i + 1));
+  });
+
+  it('lists what was not sent once someone else has control', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    stored()[1].control = 2;
+    await score();
+    await press('3 not sent · Show');
+
+    expect(screen.getByText(/Someone else has taken control/)).toBeInTheDocument();
+    const lines = [...document.querySelectorAll('[data-unsent] li')].map((li) => li.textContent);
+    expect(lines).toEqual([
+      expect.stringContaining('Game start'),
+      expect.stringContaining('Pull thrown'),
+      expect.stringContaining('Goal — RAVENS (1-0)'),
+    ]);
+    expect(stored()[1].events).toHaveLength(1);
+  });
+
+  it('keeps that list at the link after a new game is started', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    stored()[1].control = 2;
+    await score();
+    await button('3 not sent · Show');
+    await press('Menu');
+    await press('Start new game');
+    await press('Leave');
+
+    await waitFor(() => expect(location.pathname).toBe('/join/abc'));
+    await press('3 not sent · Show');
+    expect(document.querySelectorAll('[data-unsent] li')).toHaveLength(3);
+  });
+
+  it('has no such line in a local game', async () => {
+    await openApp('/');
+    fireEvent.change(screen.getByLabelText('Team 1'), { target: { value: 'RAVENS' } });
+    fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'FOXES' } });
+    await press('Start game');
+    expect(bar()).toBeNull();
+  });
+});

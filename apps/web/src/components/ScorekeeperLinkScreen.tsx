@@ -8,10 +8,12 @@ import { newGameAsksFirst } from '../state/newGame';
 import type { TournamentEntry } from '../state/tournamentEntries';
 import { loadTournamentGame } from '../state/tournamentGameStorage';
 import { fetchScorekeeperEntry } from '../state/tournamentsApi';
+import { isTapped } from '../state/unsentActions';
 import { ConfirmLeaveGameDialog } from './ConfirmLeaveGameDialog';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentGameSetup } from './TournamentGameSetup';
+import { UnsentDialog } from './UnsentDialog';
 import {
   barPageClass,
   bodyText,
@@ -55,6 +57,41 @@ function useUnfinishedGame(token: string, divisionId: string | undefined) {
 }
 
 /**
+ * The games of this link that lost control with actions still to send: they stay listed
+ * here, where a new game leads, so that those can still be passed on.
+ */
+function useLostGames(token: string, divisionId: string | undefined) {
+  const { entries } = useTournament();
+  return useMemo(
+    () =>
+      entries
+        .filter((e) => e.token === token || e.divisionId === divisionId)
+        .flatMap((e) => {
+          const stored = loadTournamentGame(e.gameId);
+          const replay = storedReplay(e.gameId);
+          if (!stored || !replay || stored.lostControlTo === null) return [];
+          const count = stored.events.slice(stored.confirmed).filter(isTapped).length;
+          if (count === 0) return [];
+          const { teams } = replay.state.config;
+          const { scores } = replay.state;
+          return [
+            {
+              gameId: e.gameId,
+              title: `${teams.A.name} ${scores.A} — ${scores.B} ${teams.B.name}`,
+              count,
+              events: stored.events,
+              confirmed: stored.confirmed,
+              stop: { reason: 'wrongControl', control: stored.lostControlTo } as const,
+            },
+          ];
+        }),
+    [entries, token, divisionId],
+  );
+}
+
+type LostGame = ReturnType<typeof useLostGames>[number];
+
+/**
  * What a scorekeeper link opens (/join/<token>): the short setup of a game of its division,
  * and the way back into one already started here, which needs no connection. Like the
  * public page it is not opened from anywhere in the app, so it has no way back, only the
@@ -79,12 +116,17 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
 
   const entry = answer?.ok ? answer.data : null;
   const divisionId = entry?.setup?.divisionId;
+  const tournamentName = entry?.tournament ?? '';
+  const divisionName = entry?.division ?? '';
   const { adopt } = tournament;
   useEffect(() => {
-    if (divisionId) adopt(divisionId, token);
-  }, [adopt, divisionId, token]);
+    if (divisionId)
+      adopt(divisionId, token, { tournament: tournamentName, division: divisionName });
+  }, [adopt, divisionId, token, tournamentName, divisionName]);
 
   const unfinished = useUnfinishedGame(token, divisionId);
+  const unsent = useLostGames(token, divisionId);
+  const [showUnsent, setShowUnsent] = useState<LostGame | null>(null);
   // A link that was revoked, or is not one, gets nobody back into a game.
   const closed = entry?.revoked === true || (answer?.ok === false && answer.status === 404);
 
@@ -163,6 +205,18 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
             </button>
           </SectionCard>
         )}
+        {unsent.map((game) => (
+          <SectionCard key={game.gameId}>
+            <p className="break-words font-board text-lg font-bold leading-tight">{game.title}</p>
+            <button
+              type="button"
+              className={`${secondaryButton} w-full`}
+              onClick={() => setShowUnsent(game)}
+            >
+              {t('syncStopped', { n: game.count })}
+            </button>
+          </SectionCard>
+        ))}
         {enoughTeams && !showSetup && (
           <button
             type="button"
@@ -178,8 +232,18 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
           token={token}
           slug={entry!.slug}
           setup={setup!}
+          names={{ tournament: tournamentName, division: divisionName }}
           // Asked without clearing the answer, so that what was chosen stays.
           onOutdated={() => void load().then((next) => next.ok && setAnswer(next))}
+        />
+      )}
+      {showUnsent && (
+        <UnsentDialog
+          gameId={showUnsent.gameId}
+          events={showUnsent.events}
+          confirmed={showUnsent.confirmed}
+          stop={showUnsent.stop}
+          onClose={() => setShowUnsent(null)}
         />
       )}
       {confirmResume && unfinished && (
