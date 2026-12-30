@@ -204,7 +204,7 @@ describe('a tournament’s games', () => {
     expect(rows()).toEqual(['early', 'late', 'empty', 'over', 'open']);
     expect(row('early')).toHaveTextContent(/50:\d\dIn progress/);
     expect(row('early')).toHaveTextContent('Field 3');
-    expect(row('early')).toHaveTextContent('Scorekeeper: Grace');
+    expect(row('early')).toHaveTextContent('Started by Grace');
     expect(row('late')).not.toHaveTextContent('Scorekeeper');
     expect(row('empty')).toHaveTextContent('Not startedNothing recorded yet');
     expect(row('over')!.querySelector('[data-progress]')).toHaveAttribute(

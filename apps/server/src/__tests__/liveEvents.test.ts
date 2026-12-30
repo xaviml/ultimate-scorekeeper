@@ -575,6 +575,47 @@ describe('following the games of a tournament', () => {
   });
 });
 
+describe('a tournament that is deleted', () => {
+  it('ends every stream about it, and connecting again finds nothing', async () => {
+    const [cup] = await db
+      .insert(schema.tournaments)
+      .values({ name: 'Trial', slug: 'trial', startsOn: '2027-04-10', endsOn: '2027-04-11' })
+      .returning();
+    const { id } = cup!;
+    const at = instance();
+    await db.insert(schema.tournamentOrganizers).values({ tournamentId: id, userId: ADA });
+    const paths = [`/api/tournaments/${id}/games/live`, '/api/public/tournaments/trial/games/live'];
+    const lists = await Promise.all(paths.map((path) => open(at, path)));
+    // An empty list is one too, and does not end by itself.
+    for (const list of lists) await list.untilText(/event: games\ndata: \[\]/);
+    const [division] = await db
+      .insert(schema.divisions)
+      .values({ tournamentId: id, name: 'Mixed', rules: defaultConfig })
+      .returning();
+    const [prepared] = await db
+      .insert(schema.games)
+      .values({ tournamentId: id, divisionId: division!.id })
+      .returning();
+    const path = pathOf({ tournamentId: id, gameId: prepared!.id });
+    const viewer = await open(at, path);
+
+    const response = await at.app.request(`/api/tournaments/${id}`, {
+      method: 'DELETE',
+      headers: { 'X-Test-Organizer': ADA },
+    });
+    expect(response.status).toBe(204);
+
+    for (const list of lists) await list.untilEnd();
+    await viewer.untilEnd();
+    expect(viewer.text().endsWith(`event: gone\ndata: ${prepared!.id}\n\n`)).toBe(true);
+    for (const each of [...paths, path]) {
+      const again = await at.app.request(each, { headers: { 'X-Test-Organizer': ADA } });
+      expect(again.status).toBe(404);
+    }
+    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+  });
+});
+
 describe('losing the listener', () => {
   it('sends what was stored while it was down', async () => {
     const at = instance();

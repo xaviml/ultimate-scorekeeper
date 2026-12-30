@@ -1,6 +1,6 @@
 # Tournament mode
 
-Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and edit their tournaments' basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games, and says why one is not being sent. Organizer corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
+Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and delete tournaments, edit their basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games, and says why one is not being sent. Organizer corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
 
 ## Vision
 
@@ -45,7 +45,7 @@ Only one device scores a game at a time. Losing the connection loses nothing as 
 
 | Situation                               | What happens                                                                                                                                                                |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Starting a tournament game              | Needs a connection: the game is registered on the server and gets its own link                                                                                              |
+| Starting a tournament game              | Needs a connection: the game is registered on the server. It gets a link of its own when prepared or first shared                                                           |
 | Scoring with a connection               | Each action is sent at once; the organizer and the public see it live                                                                                                       |
 | The connection drops                    | The scorekeeper keeps scoring as usual. Actions are kept on the phone and the indicator reads "Offline · N pending"                                                         |
 | The connection returns, with control    | Pending actions are sent in order and the live view catches up                                                                                                              |
@@ -79,9 +79,18 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Same teams in two games at once | Allowed without a warning; the organizer deletes the extra one                                                            |
 | Statistics                      | The organizer's choice for each division: goals and assists, turnovers, who turned it over and passes. Not lines, for now |
 | Changing a division's rules     | Only affects new games                                                                                                    |
-| Scorekeeper's name              | Only that of whoever starts the game, visible only to organizers                                                          |
+| Scorekeeper's name              | Only that of whoever starts the game, shown as such, visible only to organizers                                           |
 | Organizers                      | Several per tournament with the same permissions, invited by email                                                        |
-| Public link                     | Always available, also after the tournament ends                                                                          |
+| Deleting a tournament           | Any organizer can, while none of its games has started; see below                                                         |
+| Public link                     | Always available, also after the tournament ends, unless the tournament is deleted                                        |
+
+### Deleting a tournament
+
+It is for one created by mistake or as a trial, so published results never disappear in one tap.
+
+- **It is refused while any of its games has started**, finished ones included. Those have to be deleted first, one by one, from the live panel.
+- **Everything else goes with it:** divisions, teams, links, invitations and prepared games that have not started. It cannot be undone.
+- **Whoever has it open is told:** the live panel, the public page and the scorekeeper links say that there is no such tournament or that the link does not work.
 
 ## Screens
 

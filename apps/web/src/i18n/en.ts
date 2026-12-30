@@ -472,6 +472,17 @@ export const en = {
   confirmLeaveGame: 'You will go back to game setup. The current score and clock will be lost.',
   confirmLeaveGameTitle: 'Leave the game?',
   btnLeaveGameConfirm: 'Leave',
+  crashTitle: 'Something went wrong',
+  crashMessage: "The app ran into a problem and this page can't be shown. Reload to try again.",
+  crashGameKept:
+    'Your game is saved. Reloading takes you back to it: check that the last thing you recorded is there.',
+  crashAgain: 'If this page keeps coming back, open the app without this game.',
+  btnReload: 'Reload',
+  btnOpenWithoutGame: 'Open without this game',
+  btnGoToSetup: 'Go to game setup',
+  crashLeaveTournament:
+    'You will go back to game setup. The game stays on this phone, with whatever is still to be sent. If it has not finished, open its scorekeeper link to go on with it.',
+  crashLeaveFiled: 'You will go back to game setup. The game stays in match history.',
   btnCancel: 'Cancel',
   btnConfirm: 'End game',
   btnDone: 'Done',
@@ -1167,7 +1178,7 @@ export const en = {
   statsGuideTour1:
     'The possession bar: a thin track between the panels and the buttons, filled on the side of whoever has the disc. Drawn only when turnovers are being recorded, and lit only while the disc is live.',
   statsGuideTour2:
-    'The live statistics, in the slot the amber button uses when there is one. Three pages, cycled with the chevrons either side — see below.',
+    'The live statistics, in the slot the amber button uses when there is one. Three pages, cycled with the chevrons either side — see below. On a small phone, a waiting “Scorer” or line button takes their place until it is answered.',
   statsGuideTour3:
     'The roster and the line dialog both live in the menu, top right, alongside the game setup.',
   statsGuideTour4:
@@ -1423,6 +1434,12 @@ export const en = {
   tournamentDetails: 'Details',
   tournamentEdit: 'Edit',
   tournamentEditTitle: 'Edit details',
+  tournamentDelete: 'Delete tournament',
+  tournamentDeleteTitle: 'Delete this tournament?',
+  tournamentDeleteConfirm:
+    'Delete "{name}", with its divisions, teams and links? This cannot be undone.',
+  tournamentHasGames:
+    '"{name}" has games that have been started, so it cannot be deleted. Delete them first, in Games.',
   tournamentCreate: 'Create',
   tournamentName: 'Name',
   tournamentStartsOn: 'First day',
@@ -1497,12 +1514,13 @@ export const en = {
   gamesIntro: 'Live scores and results of every game.',
   gamesLoading: 'Loading the games…',
   gamesEmpty: 'No games yet. They appear here as scorekeepers start them, or as you prepare them.',
+  publicGamesEmpty: 'No games yet. They will appear here once they start.',
   gameNotStarted: 'Not started',
   gameInProgress: 'In progress',
   gameFinished: 'Finished',
   gameNoTeams: 'Nothing recorded yet',
   gameUnreadable: "Part of this game can't be read, so it may be further on than shown here.",
-  gameScorekeeper: 'Scorekeeper: {name}',
+  gameScorekeeper: 'Started by {name}',
   gameDelete: 'Delete {match}',
   gameDeleteConfirm: 'Delete {match}, with its report? This cannot be undone.',
   gameDeleteConfirmNoTeams: 'Delete this game? It has nothing to show yet. This cannot be undone.',

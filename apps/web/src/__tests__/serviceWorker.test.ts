@@ -160,7 +160,13 @@ describe('the whistles', () => {
     listeners.install({ waitUntil: (p: Promise<unknown>) => (installed = p) });
     await installed;
     expect(add).toHaveBeenCalledWith({ url: './', cache: 'reload' });
-    expect(addAll).toHaveBeenCalledWith(files);
+    // The page has fetched the whistles by byte ranges by now: the browser's partial
+    // copy of one (206) cannot be stored, and would fail the whole install.
+    expect(addAll).toHaveBeenCalledWith([
+      'assets/index-abc.js',
+      'signals/goal.png',
+      { url: 'whistle1.mp3', cache: 'reload' },
+    ]);
   });
 
   it.each([

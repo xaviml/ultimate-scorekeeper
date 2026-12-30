@@ -131,7 +131,7 @@ Every page is made for both, with one DOM tree in the order a phone shows it:
 
 ### Destructive actions
 
-- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template, an archived game or a tournament's game, and leave a game in progress.
+- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template, an archived game, a tournament or one of its games, and leave a game in progress.
 - **Reversible is not destructive.** "End game" pauses (it can be resumed) and pausing stops a clock; both keep the primary button.
 - **Never fill the danger button.** Filled, it reads as the obvious tap, which is the one thing it must not be.
 
@@ -144,6 +144,7 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
   - the message bar is a fixed `82px` (`lscape:h-11`), and long messages step their font down to fit (no smaller than 11 px);
   - the five-button block is a fixed `160px`;
   - a tournament game's connection line is `h-6` (`lscape:h-5`) whatever it says.
+- **The score is never cut to make room.** Upright, `--score-digit` is capped by what the chips and the name leave of the board, and on a short screen (`useShortScreen`) the prompts go in the action slot instead of adding a row (in the live statistics' place, or beside the slot's button, which stays wider) and the five-button block is a little shorter, its left column still at 44 px. Checked down to 360 × 616, a 640 px phone with a tournament game's connection line. The hand-signal card can still cover a number for its few seconds on boards that short.
 - **Refusal hints and toasts float** over the board with `pointer-events-none`. They never insert a row.
 - **The chip stack over the seam (ratio, caps, pull) reserves its own room.** The panels pad their top by its measured height (`--chip-room`) so the names and numbers centre beneath it; a new chip in the stack gets that for free.
 - **Overlays on the score panels must not hide the score.** The hand-signal card sizes itself to the room under the numbers (`.signal-art`). Anything decorative over a tappable area is `pointer-events-none`.

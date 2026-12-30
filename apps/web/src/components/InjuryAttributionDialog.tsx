@@ -109,6 +109,7 @@ export function InjuryAttributionDialog({
             <PlayerRosterEditor
               label={t('addPlayer')}
               players={[]}
+              noneYet={state.config.players[tracked].length === 0}
               onAdd={(number, name) =>
                 dispatch({ type: 'ADD_PLAYER', team: tracked, id: uid(), number, name })
               }

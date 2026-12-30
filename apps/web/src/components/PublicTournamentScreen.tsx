@@ -138,7 +138,7 @@ export default function PublicTournamentScreen({
                 <Games slug={slug} games={games} clockOffsetMs={clockOffsetMs} active={!covered} />
               ) : (
                 <SectionCard>
-                  <p className={bodyText}>{t(games ? 'gamesEmpty' : 'gamesLoading')}</p>
+                  <p className={bodyText}>{t(games ? 'publicGamesEmpty' : 'gamesLoading')}</p>
                 </SectionCard>
               )}
             </>

@@ -46,9 +46,9 @@ export type OrganizerRoute = Extract<
 >;
 
 /**
- * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and the
- * app has no global error boundary — an uncaught throw here leaves a white
- * screen that survives reloads. A bad address lands on the setup page instead.
+ * decodeURIComponent throws URIError on a malformed escape (`/s/%`), and an uncaught
+ * throw here is a crash that survives reloads. A bad address lands on the setup page
+ * instead.
  */
 function safeDecode(value: string): string | null {
   try {

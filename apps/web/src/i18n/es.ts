@@ -444,6 +444,18 @@ export const es: typeof en = {
     'Volverás a la configuración del partido. Se perderán el marcador y el tiempo actuales.',
   confirmLeaveGameTitle: '¿Salir del partido?',
   btnLeaveGameConfirm: 'Salir',
+  crashTitle: 'Algo ha salido mal',
+  crashMessage:
+    'La app ha tenido un problema y no puede mostrar esta página. Recárgala para volver a intentarlo.',
+  crashGameKept:
+    'El partido está guardado. Al recargar volverás a él: comprueba que esté lo último que anotaste.',
+  crashAgain: 'Si esta página vuelve a salir, abre la app sin este partido.',
+  btnReload: 'Recargar',
+  btnOpenWithoutGame: 'Abrir sin este partido',
+  btnGoToSetup: 'Ir a la configuración',
+  crashLeaveTournament:
+    'Volverás a la configuración del partido. El partido se queda en este teléfono, con lo que falte por enviar. Si no ha terminado, abre su enlace de anotador para seguir con él.',
+  crashLeaveFiled: 'Volverás a la configuración del partido. El partido se queda en el historial.',
   btnCancel: 'Cancelar',
   btnConfirm: 'Terminar partido',
   btnDone: 'Listo',
@@ -1098,7 +1110,7 @@ export const es: typeof en = {
   statsGuideTour1:
     'La barra de posesión: una franja fina entre los paneles y los botones, rellena del lado de quien tiene el disco. Solo se dibuja si se registran pérdidas, y solo se enciende con el disco en juego.',
   statsGuideTour2:
-    'Las estadísticas en vivo, en el hueco que usa el botón ámbar cuando lo hay. Tres páginas, que se pasan con las flechas de los lados — ver más abajo.',
+    'Las estadísticas en vivo, en el hueco que usa el botón ámbar cuando lo hay. Tres páginas, que se pasan con las flechas de los lados — ver más abajo. En un móvil pequeño, un botón de goleador o de línea pendiente ocupa su sitio hasta que respondas.',
   statsGuideTour3:
     'El roster y el diálogo de línea están en el menú, arriba a la derecha, junto a la configuración del partido.',
   statsGuideTour4:
@@ -1365,6 +1377,12 @@ export const es: typeof en = {
   tournamentDetails: 'Datos',
   tournamentEdit: 'Editar',
   tournamentEditTitle: 'Editar datos',
+  tournamentDelete: 'Eliminar torneo',
+  tournamentDeleteTitle: '¿Eliminar este torneo?',
+  tournamentDeleteConfirm:
+    '¿Eliminar "{name}", con sus divisiones, equipos y enlaces? No se puede deshacer.',
+  tournamentHasGames:
+    '"{name}" tiene partidos ya empezados, así que no se puede eliminar. Elimínalos antes, en Partidos.',
   tournamentCreate: 'Crear',
   tournamentName: 'Nombre',
   tournamentStartsOn: 'Primer día',
@@ -1439,13 +1457,14 @@ export const es: typeof en = {
   gamesLoading: 'Cargando los partidos…',
   gamesEmpty:
     'Todavía no hay partidos. Aparecerán aquí cuando los anotadores los empiecen, o cuando los prepares.',
+  publicGamesEmpty: 'Todavía no hay partidos. Aparecerán aquí cuando empiecen.',
   gameNotStarted: 'Sin empezar',
   gameInProgress: 'En curso',
   gameFinished: 'Terminado',
   gameNoTeams: 'Nada registrado todavía',
   gameUnreadable:
     'Una parte de este partido no se puede leer, así que puede ir más avanzado de lo que se ve aquí.',
-  gameScorekeeper: 'Lleva el partido: {name}',
+  gameScorekeeper: 'Lo empezó: {name}',
   gameDelete: 'Eliminar {match}',
   gameDeleteConfirm: '¿Eliminar {match}, con su informe? No se puede deshacer.',
   gameDeleteConfirmNoTeams:

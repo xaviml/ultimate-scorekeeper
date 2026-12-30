@@ -55,6 +55,7 @@ export function PlayerRosterEditor({
   onSetGender,
   onImport,
   label,
+  noneYet = players.length === 0,
 }: {
   players: PlayerInfo[];
   onAdd: (number: string, name: string) => void;
@@ -80,6 +81,11 @@ export function PlayerRosterEditor({
    */
   onImport?: () => void;
   label: string;
+  /**
+   * Whether to say there is nobody yet. The add-only variant lists no players of its
+   * own, so it has to be told: the picker above it may well be full of them.
+   */
+  noneYet?: boolean;
 }) {
   const { t } = useT();
   const [number, setNumber] = useState('');
@@ -140,7 +146,7 @@ export function PlayerRosterEditor({
           ))}
         </ul>
       )}
-      {players.length === 0 && <p className="text-sm text-chalk/40">{t('noPlayersYet')}</p>}
+      {noneYet && <p className="text-sm text-chalk/40">{t('noPlayersYet')}</p>}
       <div className="grid grid-cols-[5rem_1fr_auto] gap-2">
         <input
           className={inputClass}

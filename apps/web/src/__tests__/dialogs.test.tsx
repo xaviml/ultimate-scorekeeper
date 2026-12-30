@@ -393,6 +393,18 @@ describe('dialogs render through the shared Modal', () => {
     expect(findLabel(/TEAM B — who forced it/)).toBeInTheDocument();
   });
 
+  it('says there are no players only of a team that has none', () => {
+    const state = createInitialState();
+    state.config.statsMode = 'players';
+    state.config.trackTurnovers = true;
+    state.config.players.A = [{ id: 'a1', number: '1', name: 'Ada' }];
+    storeGame(state);
+
+    renderWithProviders(<TurnoverDialog attacking="A" onClose={noop} />);
+    // Team B's section only: team A's players are listed right above its add form.
+    expect(screen.getAllByText('No players added yet.')).toHaveLength(1);
+  });
+
   /** A game whose last point was a goal by team A, with a roster to name it from. */
   function goalScored(
     players = [

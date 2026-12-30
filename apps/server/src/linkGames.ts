@@ -85,14 +85,15 @@ const reaches = (link: LinkScope, gameId: string) =>
  * Registers a game with its first event, both or neither. From a division's link it creates
  * the game, whose id is the phone's, so asking again after an answer that was lost finds it
  * already there. From a prepared game's link it starts that game, which has to be set up as
- * prepared. `invalid` is a request that no phone of ours makes.
+ * prepared. `invalid` is a request that no phone of ours makes, and `removed` one for a
+ * prepared game that was deleted after the link was found.
  */
 export async function registerGame(
   db: Database,
   link: LinkScope,
   gameId: string,
   { scorekeeper, teams: chosen, start }: GameRegistration,
-): Promise<GameRegistrationAnswer | 'invalid'> {
+): Promise<GameRegistrationAnswer | 'invalid' | 'removed'> {
   const parsed = parseGameEvent(start);
   if (!parsed.ok) return 'invalid';
   const { event } = parsed;
@@ -144,7 +145,8 @@ export async function registerGame(
       .from(games)
       .where(isOfDivision(link, gameId))
       .for('update');
-    if (!game?.prepared) return 'invalid';
+    if (!game) return 'removed';
+    if (!game.prepared) return 'invalid';
     const { rules, stats, field } = game.prepared;
     if (
       chosen.A.toLowerCase() !== game.teamAId ||
