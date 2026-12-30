@@ -244,10 +244,17 @@ describe('preparing a game', () => {
     expect((await entry(token)).revoked).toBe(false);
   });
 
-  it('has no link for a game started from a division’s', async () => {
+  it('gives a game started from a division’s a link of its own too', async () => {
     const game = played();
     await register(game);
-    expect((await call('POST', `/games/${game.state.id}/link`)).status).toBe(404);
+    expect((await call('POST', `/games/${game.state.id}/link`)).status).toBe(204);
+    const { link } = gameLinkSchema.parse(
+      await (await call('GET', `/games/${game.state.id}/link`)).json(),
+    );
+    expect(await entry(link!.token!)).toMatchObject({
+      game: { id: game.state.id, started: true },
+      setup: null,
+    });
   });
 });
 

@@ -37,28 +37,42 @@ import { loadPersistedGame, persistGame } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
 import { saveTeam } from './rosterStorage';
 import {
+  ENTRIES_KEY,
   loadEntries,
+  readEntries,
   saveEntry,
   withEntry,
   type EntryNames,
   type TournamentEntry,
 } from './tournamentEntries';
-import { loadTournamentGame, saveTournamentGame } from './tournamentGameStorage';
+import {
+  loadTournamentGame,
+  markControlLost,
+  saveTournamentGame,
+  takeTournamentGame,
+} from './tournamentGameStorage';
+import { ScorerConnection } from './ScorerConnection';
+import { useOneTab } from '../hooks/useOneTab';
 import { TournamentSender } from './TournamentSender';
 import { tournamentsEnabled } from './tournaments';
 
-/** A game on one phone never changes hands, so its control number is always the first. */
-const CONTROL = 1;
+/** A local game never changes hands, so its control number is always the first. */
+const FIRST_CONTROL = 1;
 
 /** An action and what the reducer may not make up: when it was tapped, and an id for its event. */
 interface Tap {
   action: Action;
   atMs: number;
   id: string;
+  control: number;
 }
 
 /** What a game that is not the one in hand has to send beyond what is stored. */
 const NO_EVENTS: readonly GameEvent[] = [];
+
+/** Tells apart each turn this phone has had at scoring a game. */
+const senderKey = (entry: TournamentEntry | undefined) =>
+  entry ? `${entry.gameId}:${entry.control ?? FIRST_CONTROL}` : '';
 
 /**
  * The game in hand is its list of events, and `state` is what they add up to (see
@@ -66,14 +80,14 @@ const NO_EVENTS: readonly GameEvent[] = [];
  */
 function tapReducer(game: GameReplay, tap: Tap | { load: GameReplay }): GameReplay {
   if ('load' in tap) return tap.load;
-  const { action, atMs, id } = tap;
+  const { action, atMs, id, control } = tap;
   switch (action.type) {
     case 'TICK':
       return advanceClock(game, action.now ?? atMs);
     case 'BACK_TO_CONFIG':
       return replayFrom(gameReducer(game.state, action));
     default:
-      return recordAction(game, action, { atMs, id, control: CONTROL });
+      return recordAction(game, action, { atMs, id, control });
   }
 }
 
@@ -107,7 +121,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         keepEntry({ ...own, left: true });
         // A clean setup, not one filled in with the tournament's rules and teams.
         tap({ load: replayFrom(createInitialState()) });
-      } else tap({ action, atMs: Date.now(), id: uid() });
+      } else tap({ action, atMs: Date.now(), id: uid(), control: own?.control ?? FIRST_CONTROL });
     },
     [keepEntry],
   );
@@ -251,12 +265,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const current = useMemo(() => ({ state, dispatch }), [state, dispatch]);
 
+  /** The game being opened on purpose here, which takes it from any other tab. */
+  const claim = useRef<string | null>(null);
+  const [released, setReleased] = useState<string | null>(null);
+  /** Stops scoring the game in hand, which goes on somewhere else. */
+  const release = useCallback((gameId: string) => {
+    setReleased(gameId);
+    tap({ load: replayFrom(createInitialState()) });
+  }, []);
+
   const open = useCallback(
     (next: GameReplay, own: TournamentEntry) => {
       const { id } = next.state;
       // A game just registered has its first event on the server already.
       if (!loadTournamentGame(id))
         saveTournamentGame(id, { events: next.events, confirmed: 1, lostControlTo: null });
+      claim.current = id;
+      setReleased(null);
       keepEntry(own);
       // Going back to a game is not the moment to blow its last whistle again.
       lastWhistleKey.current = currentWhistle(next.state)?.key ?? null;
@@ -264,13 +289,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     },
     [keepEntry],
   );
+  const take = useCallback(
+    (next: GameReplay, own: TournamentEntry) => {
+      takeTournamentGame(next.state.id, next.events, own.control ?? FIRST_CONTROL);
+      open(next, own);
+    },
+    [open],
+  );
   const adopt = useCallback(
     (divisionId: string, token: string, names: EntryNames, gameId?: string) =>
       setEntries((all) => {
         const next = { token, ...names };
         // A prepared game's link is for that game alone, and only it replaces its own.
         const reached = (e: TournamentEntry) =>
-          gameId === undefined ? !e.ownLink && e.divisionId === divisionId : e.gameId === gameId;
+          gameId === undefined
+            ? !e.ownLink && e.divisionId === divisionId
+            : e.ownLink && e.gameId === gameId;
         const old = all.filter(
           (e) =>
             reached(e) &&
@@ -284,19 +318,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const [sent, setSent] = useState<{ gameId: string; status: OutboxStatus } | null>(null);
-  const onStatus = useCallback(
-    (gameId: string, status: OutboxStatus) => setSent({ gameId, status }),
-    [],
-  );
-  const sending = sent?.gameId === state.id ? sent.status : null;
+  const [sent, setSent] = useState<{ key: string; status: OutboxStatus } | null>(null);
+  const onStatus = useCallback((key: string, status: OutboxStatus) => setSent({ key, status }), []);
+  const sending = sent?.key === senderKey(entry) ? sent.status : null;
   const tournamentGame = useMemo(
     () => (entry ? { entry, events, sending } : null),
     [entry, events, sending],
   );
+  // The control number the server says the game in hand has.
+  const [heard, setHeard] = useState<{ key: string; control: number } | null>(null);
+  const onControl = useCallback((key: string, control: number) => setHeard({ key, control }), []);
+  const handedTo = heard?.key === senderKey(entry) ? heard.control : null;
+  const scoring = entry && !entry.lost && state.phase !== 'config' ? entry : undefined;
+
+  // Another phone has control. With something still to send, the outbox finds out what
+  // the server has of it first, so that only what it has not is listed.
+  useEffect(() => {
+    if (!entry || state.phase === 'config') return;
+    const own = entry.control ?? FIRST_CONTROL;
+    const stopped = sending?.stopped;
+    const settled = stopped || (loadTournamentGame(entry.gameId)?.confirmed ?? 0) >= events.length;
+    const lostTo =
+      stopped?.reason === 'wrongControl'
+        ? stopped.control
+        : handedTo !== null && handedTo > own && settled
+          ? handedTo
+          : null;
+    if (lostTo === null && !entry.lost) return;
+    if (lostTo !== null) {
+      markControlLost(entry.gameId, lostTo);
+      keepEntry({ ...entry, lost: true });
+    }
+    release(entry.gameId);
+  }, [entry, state.phase, events, sending, handedTo, keepEntry, release]);
+
+  useOneTab(scoring?.gameId ?? null, claim, release);
+
+  // What another tab does with the games, as taking one over, holds here too.
+  useEffect(() => {
+    if (!tournamentsEnabled()) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ENTRIES_KEY) setEntries(readEntries());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const tournament = useMemo(
-    () => ({ entries, inTournament, open, adopt }),
-    [entries, inTournament, open, adopt],
+    () => ({ entries, inTournament, open, adopt, take, released }),
+    [entries, inTournament, open, adopt, take, released],
   );
 
   return (
@@ -308,9 +378,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
               <AssistCtx.Provider value={assist}>{children}</AssistCtx.Provider>
             </TournamentGameCtx.Provider>
           </TournamentCtx.Provider>
+          {scoring && (
+            <ScorerConnection key={senderKey(scoring)} entry={scoring} onControl={onControl} />
+          )}
           {entries.map((e) => (
+            // Another one after taking a game over, which starts from what is stored.
             <TournamentSender
-              key={e.gameId}
+              key={senderKey(e)}
               entry={e}
               events={e.gameId === state.id ? events : NO_EVENTS}
               onStatus={e.gameId === state.id ? onStatus : undefined}

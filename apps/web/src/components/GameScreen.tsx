@@ -38,6 +38,7 @@ import type { CallKind, CallResolution, GameState, TeamId } from '@scorekeeper/c
 import { formatClock } from '../state/durationFormat';
 import { navigate } from '../hooks/useRoute';
 import { newGameAsksFirst } from '../state/newGame';
+import { loadTournamentGame, unsentLists } from '../state/tournamentGameStorage';
 import { useLongPress } from '../hooks/useLongPress';
 import { haptic } from '../audio/haptics';
 import { AssistanceBar } from './AssistanceBar';
@@ -51,6 +52,7 @@ import { ConfirmPauseGameDialog } from './ConfirmPauseGameDialog';
 import { GameLog } from './GameLog';
 import { GameMenuDialog, type LeaveKind } from './GameMenuDialog';
 import { SettingsDialog } from './SettingsDialog';
+import { ShareGameDialog } from './ShareGameDialog';
 import { GameSetupDialog } from './GameSetupDialog';
 import {
   CallIcon,
@@ -989,7 +991,15 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
   const [showSetup, setShowSetup] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showUnsent, setShowUnsent] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [showTakenUnsent, setShowTakenUnsent] = useState(false);
   const tournamentGame = useTournamentGame();
+  // The latest of what this phone could not send before it took the game back.
+  const taken =
+    tournamentGame && (showMenu || showTakenUnsent)
+      ? unsentLists(loadTournamentGame(state.id))
+      : [];
+  const takenUnsent = taken[taken.length - 1];
   const stopped = tournamentGame?.sending?.stopped;
   const [showStoppage, setShowStoppage] = useState(false);
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
@@ -1048,6 +1058,8 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
     { open: showSetup, close: setShowSetup },
     { open: showSettings, close: setShowSettings },
     { open: showUnsent, close: setShowUnsent },
+    { open: showShare, close: setShowShare },
+    { open: showTakenUnsent, close: setShowTakenUnsent },
     { open: showMenu, close: setShowMenu },
   ];
   // Only presses made while this game is on screen count: the counter lives in App
@@ -1931,6 +1943,22 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
                 }
               : undefined
           }
+          onShare={
+            tournamentGame && state.status !== 'finished'
+              ? () => {
+                  setShowMenu(false);
+                  setShowShare(true);
+                }
+              : undefined
+          }
+          onUnsent={
+            takenUnsent
+              ? () => {
+                  setShowMenu(false);
+                  setShowTakenUnsent(true);
+                }
+              : undefined
+          }
           // Hidden once the game is finished: the leave row below is already
           // "Open report", and this would be a second door to the same place.
           onReport={
@@ -1952,6 +1980,22 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           confirmed={tournamentGame.sending!.pending[0].order - 1}
           stop={stopped}
           onClose={() => setShowUnsent(false)}
+        />
+      )}
+      {showShare && tournamentGame && (
+        <ShareGameDialog
+          token={tournamentGame.entry.token}
+          gameId={state.id}
+          onClose={() => setShowShare(false)}
+        />
+      )}
+      {showTakenUnsent && takenUnsent && (
+        <UnsentDialog
+          gameId={state.id}
+          events={takenUnsent.events}
+          confirmed={takenUnsent.confirmed}
+          stop={{ reason: 'wrongControl', control: 1 }}
+          onClose={() => setShowTakenUnsent(false)}
         />
       )}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}

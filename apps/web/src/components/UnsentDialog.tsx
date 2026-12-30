@@ -3,10 +3,11 @@ import type { GameEvent } from '@scorekeeper/core';
 import { useT } from '../i18n/useT';
 import { copyText } from '../state/clipboard';
 import type { OutboxStop } from '../state/eventOutbox';
-import { unsentActions } from '../state/unsentActions';
+import type { UnsentList } from '../state/tournamentGameStorage';
+import { isTapped, unsentActions } from '../state/unsentActions';
 import { CopyIcon } from './icons';
 import { Modal } from './Modal';
-import { bodyText, primaryButton } from './ui';
+import { bodyText, primaryButton, secondaryButton } from './ui';
 
 /** Why they will not be sent, and what to do about it. */
 function reasonKey(stop: OutboxStop) {
@@ -83,5 +84,37 @@ export function UnsentDialog({
         )}
       </button>
     </Modal>
+  );
+}
+
+/** Why the lists a phone is left with after losing control were not sent. */
+const TAKEN_OVER = { reason: 'wrongControl', control: 1 } as const;
+
+/** A button for each list of a game that another phone took over, which opens it. */
+export function UnsentLists({ gameId, lists }: { gameId: string; lists: readonly UnsentList[] }) {
+  const { t } = useT();
+  const [shown, setShown] = useState<UnsentList | null>(null);
+  return (
+    <>
+      {lists.map((list, i) => (
+        <button
+          key={i}
+          type="button"
+          className={`${secondaryButton} w-full`}
+          onClick={() => setShown(list)}
+        >
+          {t('syncStopped', { n: list.events.slice(list.confirmed).filter(isTapped).length })}
+        </button>
+      ))}
+      {shown && (
+        <UnsentDialog
+          gameId={gameId}
+          events={shown.events}
+          confirmed={shown.confirmed}
+          stop={TAKEN_OVER}
+          onClose={() => setShown(null)}
+        />
+      )}
+    </>
   );
 }

@@ -3,6 +3,8 @@ import {
   PlusIcon,
   CrossIcon,
   LineIcon,
+  LinkIcon,
+  LogIcon,
   PlayersIcon,
   ReportIcon,
   SettingsIcon,
@@ -38,6 +40,8 @@ export function GameMenuDialog({
   onClose,
   onSetup,
   onSettings,
+  onShare,
+  onUnsent,
   onReport,
   onRoster,
   onLine,
@@ -50,6 +54,10 @@ export function GameMenuDialog({
   onSetup: () => void;
   /** Sound and vibration — about the phone, so it is here and not in the setup. */
   onSettings: () => void;
+  /** The link to a tournament's game, for someone else to watch it or take it over. */
+  onShare?: () => void;
+  /** What this phone could not send before it took the game back. */
+  onUnsent?: () => void;
   /**
    * The report on the game so far, readable mid-game (half-time is exactly when
    * a captain asks). Absent once the game is finished — the leave row is
@@ -90,6 +98,20 @@ export function GameMenuDialog({
           label={t('menuGameSetup')}
           onClick={onSetup}
         />
+        {onShare && (
+          <MenuRow
+            icon={<LinkIcon size={MENU_ICON} />}
+            label={t('menuShareGame')}
+            onClick={onShare}
+          />
+        )}
+        {onUnsent && (
+          <MenuRow
+            icon={<LogIcon size={MENU_ICON} />}
+            label={t('unsentTitle')}
+            onClick={onUnsent}
+          />
+        )}
         {onReport && (
           <MenuRow
             icon={<ReportIcon size={MENU_ICON} />}

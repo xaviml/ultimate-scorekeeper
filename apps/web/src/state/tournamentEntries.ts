@@ -5,7 +5,7 @@ import { loadTournamentGame } from './tournamentGameStorage';
  * sent with. A game with no entry is a local one, and never reaches our server. Their
  * events are in tournamentGameStorage.ts. In localStorage, the latest last.
  */
-const STORAGE_KEY = 'ultimate-scorekeeper:tournament-entries';
+export const ENTRIES_KEY = 'ultimate-scorekeeper:tournament-entries';
 
 /** What the game screen calls the tournament and the division. */
 export interface EntryNames {
@@ -22,11 +22,16 @@ export interface TournamentEntry extends Partial<EntryNames> {
   ownLink?: boolean;
   /** The scorekeeper moved on to a new game: this one is no longer offered to continue. */
   left?: boolean;
+  /** The control number this phone scores it with. 1 unless it has taken it over. */
+  control?: number;
+  /** Another phone has taken it over. */
+  lost?: boolean;
 }
 
-function read(): TournamentEntry[] {
+/** Every entry stored, whether or not its game still is. */
+export function readEntries(): TournamentEntry[] {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    const stored: unknown = JSON.parse(localStorage.getItem(ENTRIES_KEY) ?? '[]');
     return Array.isArray(stored) ? (stored as TournamentEntry[]) : [];
   } catch {
     return [];
@@ -41,18 +46,18 @@ export const withEntry = (all: readonly TournamentEntry[], entry: TournamentEntr
 
 function write(entries: readonly TournamentEntry[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
   } catch {
     /* storage unavailable: the game is known to be a tournament's while the app is open */
   }
 }
 
 /** Read and written one entry at a time, so that another tab's are kept. */
-export const saveEntry = (entry: TournamentEntry) => write(withEntry(read(), entry));
+export const saveEntry = (entry: TournamentEntry) => write(withEntry(readEntries(), entry));
 
 /** The entries, without those of games that are no longer stored, except the one in hand. */
 export function loadEntries(currentGameId: string): TournamentEntry[] {
-  const all = read();
+  const all = readEntries();
   const kept = all.filter((e) => e.gameId === currentGameId || loadTournamentGame(e.gameId));
   if (kept.length < all.length) write(kept);
   return kept;

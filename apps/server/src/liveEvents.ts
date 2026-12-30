@@ -94,7 +94,8 @@ interface Feed {
 const NO_NAMES = JSON.stringify({ A: null, B: null } satisfies TeamNames);
 
 /**
- * A game: its events from the order `from` on, and `stream`, its streaming link, which is
+ * A game: its events from the order `from` on, `control`, its control number once it has
+ * changed hands, which is how the phone that was scoring it finds out, and `stream`, its streaming link, which is
  * first sent to every viewer and again when it changes. So is `names`, what its teams are
  * called now, unless a viewer who has been told nothing yet can take both from the events.
  * Neither has an id, so they do not move the order a viewer asks from when it connects again.
@@ -105,6 +106,7 @@ function gameSource(db: Database, ref: GameRef): Source {
   let link: { url: string | null; frame: Uint8Array } | undefined;
   /** As it is sent. */
   let names = NO_NAMES;
+  let control = 1;
   let version = 0;
   return {
     version: () => version,
@@ -113,9 +115,16 @@ function gameSource(db: Database, ref: GameRef): Source {
       let sent: typeof link;
       // One that connects again may have been told names that are gone since.
       let named = from > 1 ? null : NO_NAMES;
+      /** Every game starts with the first, which nobody has to be told. */
+      let told = 1;
       return () => {
         const messages = frames.slice(seen);
         seen += messages.length;
+        // After the events, so that whoever loses control has had them all.
+        if (control !== told) {
+          told = control;
+          messages.push(frame('control', String(control)));
+        }
         if (names !== named) {
           named = names;
           messages.push(frame('names', names));
@@ -128,7 +137,7 @@ function gameSource(db: Database, ref: GameRef): Source {
       const events = await readEvents(db, ref, frames.length + 1);
       // After the events, so that a game deleted meanwhile is told as gone.
       const [game] = await db
-        .select({ streamUrl: games.streamUrl, ...nameColumns })
+        .select({ streamUrl: games.streamUrl, control: games.control, ...nameColumns })
         .from(games)
         .leftJoin(teamA, isTeamA)
         .leftJoin(teamB, isTeamB)
@@ -141,7 +150,9 @@ function gameSource(db: Database, ref: GameRef): Source {
       const called = JSON.stringify(teamNames(game));
       const renamed = called !== names;
       names = called;
-      if (changed || renamed || events.length > 0) version++;
+      const handedOver = game.control !== control;
+      control = game.control;
+      if (changed || renamed || handedOver || events.length > 0) version++;
       return true;
     },
   };
@@ -369,9 +380,11 @@ export function createLiveEvents(
       // Called when the viewer is ready for more. It has to send something.
       async pull(controller) {
         let messages: Uint8Array[] = [];
+        // Since the last thing sent: being woken for nothing must not put it off.
+        const due = Date.now() + heartbeatMs;
         while (!ended && (messages = next()).length === 0) {
           const quiet = await new Promise<boolean>((resolve) => {
-            const heartbeat = setTimeout(() => resolve(true), heartbeatMs);
+            const heartbeat = setTimeout(() => resolve(true), due - Date.now());
             wake = () => {
               clearTimeout(heartbeat);
               resolve(false);

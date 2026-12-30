@@ -1532,7 +1532,6 @@ export const es: typeof en = {
     'Los organizadores acaban de cambiar la división. Revisa lo elegido y empieza otra vez.',
   joinFailed: 'No se ha podido empezar el partido. Recarga la página y vuelve a probar.',
   joinInProgress: 'Partido en curso',
-  joinStarted: 'Este partido ya ha empezado. Solo puede seguirlo el teléfono que lo empezó.',
   joinTeamRemoved:
     'Se ha eliminado uno de los equipos de este partido. Pide a la organización un partido nuevo.',
   joinGameChanged:
@@ -1557,6 +1556,20 @@ export const es: typeof en = {
   gameLinkRenewConfirm:
     'El enlace actual de "{name}" deja de funcionar, y quien lo anote necesitará el nuevo.',
   gameDeletePrepared: '¿Eliminar {match}? Su enlace deja de funcionar. No se puede deshacer.',
+  menuShareGame: 'Compartir enlace del partido',
+  shareGameHint: 'Quien lo abra puede ver este partido en directo y tomar el control.',
+  takeControl: 'Tomar el control',
+  takeControlTitle: '¿Tomar el control?',
+  takeControlConfirm: 'Este móvil anotará el partido, y el que lo anota ahora dejará de hacerlo.',
+  takeControlOffline:
+    'El móvil que anotaba está sin conexión. Puede tener acciones sin enviar: pregunta a quien lo tenga.',
+  takeControlLeaves: 'Se abandonará el partido que se juega en este móvil.',
+  takeControlFailed: 'No se ha podido tomar el control. Hace falta conexión.',
+  takeControlFinished: 'El partido ha terminado: ya no se puede tomar el control.',
+  watchingOther: 'Ahora otro móvil anota este partido.',
+  watchGame: 'Ver en directo',
+  joinOtherTab:
+    'Este partido estaba abierto también en otra pestaña. Continúa aquí para anotarlo en esta.',
   joinContinue: 'Continuar partido',
   joinAnother: 'Empezar otro partido',
   joinWaterHint: 'Desactívalo para jugar este partido sin ellas.',

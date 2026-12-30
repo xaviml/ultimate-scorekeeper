@@ -267,6 +267,8 @@ export const games = pgTable(
     teamBId: uuid('team_b_id').references(() => teams.id, { onDelete: 'set null' }),
     /** Goes up at every handover. Only events carrying it are accepted. */
     control: integer('control').notNull().default(1),
+    /** When the phone with control was last heard from, to say whether it is offline. */
+    seenAt: timestamp('seen_at', { withTimezone: true }),
     /**
      * The name of whoever started it, when they gave one. Only for the tournament's
      * organizers: never in an event, nor in anything the public can read.

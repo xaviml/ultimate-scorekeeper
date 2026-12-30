@@ -1,6 +1,6 @@
 # Architecture
 
-This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, with a scorekeeper link for each division and for each game prepared in advance, behind the `VITE_TOURNAMENTS` flag. A scorekeeper starts a game from a division's link, the phone sends its events as they happen ([the outbox](#sending-them-from-the-phone)), and the organizers follow the tournament's games live from its panel. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
+This is the **target** architecture for tournament mode. So far the workspace has `apps/web`, `packages/core`, and the first piece of `apps/server` and `packages/contracts`: a server that connects to Postgres, signs organizers in and keeps their tournaments, divisions, teams and rosters, with a scorekeeper link for each division and for each game prepared in advance, behind the `VITE_TOURNAMENTS` flag. A scorekeeper starts a game from a division's link, another phone can take it over, the phone sends its events as they happen ([the outbox](#sending-them-from-the-phone)), and the organizers follow the tournament's games live from its panel. Anyone with a tournament's public link can follow the same games, read-only. It runs, with the app, on <https://ulti-scorekeeper.app>; [hosting.md](hosting.md) explains how it is set up. A Docker image packages it with the app, so anyone can already [run their own](self-hosting.md). Today the app is a static PWA, plus a small Cloudflare Worker (`worker/`) that stores shared reports.
 
 - What tournament mode does, for whom and in which phases: [tournament-mode.md](tournament-mode.md).
 - How the current app works: [CLAUDE.md](../CLAUDE.md). If this document and the code disagree about the current app, the code is right.
@@ -187,16 +187,34 @@ Match history and `/s/<id>` links keep the full state of a game instead, because
 
 ## Game control
 
-Only one device scores a game at a time. For each game, the server stores which device has control and a **control number** that goes up at every handover.
+Only one device scores a game at a time. For each game, the server stores a **control number** (`games.control`) that goes up at every handover, and when the device holding it was last heard from (`games.seen_at`). The number is all that tells devices apart: each one is given a number nobody else has.
 
 1. Every event carries the control number its device had when the event was created.
 2. The server rejects events carrying an old number.
-3. The previous device learns about the handover through the same live connection the public uses.
+3. The previous device learns about the handover through the same live stream the game is followed by, which says the number once it has changed (`control` message).
 
 A device that loses its connection keeps scoring and queues its events:
 
 - **It still has control when it reconnects:** the queue is sent in order and the live view catches up.
 - **Someone else took control meanwhile:** the queue is not uploaded. The phone lists what was not sent, so it can be passed on to whoever has control.
+
+### Taking control
+
+It needs a scorekeeper link that reaches the game: the division's, or the game's own. Any started game can have one of its own, made the first time it is shared, from the scorekeeper's menu or from the organizers' live panel, where it is also replaced and revoked.
+
+| Under `/api/public/links/:token/games/:gameId` | What it does                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `POST /link`                                   | The game's own link, made if it has none                                                                  |
+| `GET /events`                                  | The game's events, live, as the other streams, with who has control                                       |
+| `GET /control`                                 | Whether the phone with control is online                                                                  |
+| `POST /control`                                | Takes control: raises the number, and answers with it and all the events. Not for a finished game         |
+| `POST /alive`                                  | With the number held, says that the phone is there. From a phone that has lost control it changes nothing |
+
+- **A handover takes its turn with the appends**, on the same lock of the game's row, so the events it answers with are all the previous phone will ever have stored.
+- **Offline is worked out, since servers keep nothing.** The phone with control says it is there every 10 seconds, and it is offline after 30 without it, on the database's clock. A phone with its screen off can count as offline: the warning only says that it may have unsent actions.
+- **The previous phone** asks the outbox first, if it has events pending, what the server has of them, so that only what it lacks is listed. Then it lets go of the game and shows it live, with the way to take it back. Taking it back replaces its stored game with the server's, and keeps the unsent list.
+- **One tab of a phone scores a game.** Tabs share the link and the stored game, and would share the control number too, so the one with the game in hand holds a Web Lock named after it. Going on with the game in another tab takes the lock, and the first one lets go. A tab that only finds the game, after a reload or as a duplicate, does not take it from another.
+- **A finished game stays with whoever had it.** Only an organizer is to correct it.
 
 ### Sending them from the phone
 
@@ -211,8 +229,6 @@ The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `u
 The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
 
 **What the scorekeeper sees.** Under the game screen's header, a tournament game has one line of a fixed height ([`TournamentBar.tsx`](../apps/web/src/components/TournamentBar.tsx)): "Live · tournament · division", "Offline · N pending", or "N not sent" once the outbox has stopped, which opens the list of them with why ([`UnsentDialog.tsx`](../apps/web/src/components/UnsentDialog.tsx)). The list is worded from the events themselves ([`unsentActions.ts`](../apps/web/src/state/unsentActions.ts)) and can be copied. What the app records by itself is neither counted nor listed. A game that lost control keeps its list on its link's page too, which is where starting a new game leads.
-
-Still missing: taking control. Until then, nothing stops two tabs of one phone from scoring the same game, and a phone that has lost control goes on scoring what it will not send.
 
 **On the phone**, a game is a tournament's when `tournamentEntries.ts` has an entry for it, with the link it is sent with; any other game is local and never reaches the server. Every game with an entry has an outbox for as long as the app is open, so what a game left behind is still sent. The entry is also what lets the link's page offer to go on with a game after the tab is closed, without a connection too, and a link that replaced another takes over the games of its division.
 
@@ -229,7 +245,7 @@ The server delivers the app at the same address as the API: its files, and `inde
 
 ## Scorekeeper links
 
-Each division has at most one link that works, `/join/<token>`, and so does each prepared game. Its organizers make, replace and revoke them ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `rate_limits`: reading it, starting a game and sending events each on a count of its own.
+Each division has at most one link that works, `/join/<token>`, and so does each game that has been given one (see [Taking control](#taking-control)). Its organizers make, replace and revoke them ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `rate_limits`: reading it, starting a game and sending events each on a count of its own.
 
 Two requests do something with a link ([`linkGames.ts`](../apps/server/src/linkGames.ts)), and a revoked one is answered 410:
 
@@ -238,7 +254,7 @@ Two requests do something with a link ([`linkGames.ts`](../apps/server/src/linkG
 | `PUT /games/:gameId`             | With a division's link, registers a game of the division, with its two teams, the scorekeeper's name and its first event, or nothing. The id is the phone's, so it can be asked again. A game that does not follow the division's rules (only the water break can be dropped), statistics or team names is answered `changed`. With a prepared game's link, starts that game (below) |
 | `POST /games/:gameId/events`     | Adds events to a game the link reaches, once registered, through `appendEvents`                                                                                                                                                                                                                                                                                                      |
 
-Any holder of a division's link can send events to any of its games: what tells one phone from another is the control number, which only taking control will move. A prepared game's link reaches that game alone.
+Any holder of a division's link can send events to any of its games: what tells one phone from another is the control number, which only [taking control](#taking-control) moves. A prepared game's link reaches that game alone.
 
 ### Prepared games
 
@@ -252,18 +268,18 @@ An organizer can create a game before it is played (`POST /api/tournaments/:tour
 
 ## Data model
 
-| Entity               | Main fields                                                                                                         | Notes                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Organizer (`users`)  | id, email, name                                                                                                     | Better Auth account                                                                    |
-| Tournament           | id, name, dates, venue, public slug                                                                                 | Can have several organizers                                                            |
-| Tournament organizer | tournament, organizer                                                                                               | Many to many; invitations by email                                                     |
-| Division             | id, tournament, name, rules, statistics                                                                             | The rules of today's game setup, water break included. A change only affects new games |
-| Team                 | id, division, name, color                                                                                           | Belongs to a single division, and no other team of it has its name                     |
-| Player               | id, team, name, number, gender                                                                                      | The roster is optional, and kept in the order it was written                           |
-| Scorekeeper link     | token (stored as a hash), division, game if it is one's, revoked                                                    | One per division and one per prepared game; one per started game is still to come      |
-| Game                 | id, tournament, division, teams, game colors, field, start time, type, streaming link, status, starting scorekeeper | Preconfigured by an organizer or created by a scorekeeper                              |
-| Control              | game, device, control number                                                                                        | Who is scoring now                                                                     |
-| Event                | id, game, order, timestamp, control number, format and rules versions, action                                       | Append-only, organizer corrections included                                            |
+| Entity               | Main fields                                                                                                         | Notes                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Organizer (`users`)  | id, email, name                                                                                                     | Better Auth account                                                                                |
+| Tournament           | id, name, dates, venue, public slug                                                                                 | Can have several organizers                                                                        |
+| Tournament organizer | tournament, organizer                                                                                               | Many to many; invitations by email                                                                 |
+| Division             | id, tournament, name, rules, statistics                                                                             | The rules of today's game setup, water break included. A change only affects new games             |
+| Team                 | id, division, name, color                                                                                           | Belongs to a single division, and no other team of it has its name                                 |
+| Player               | id, team, name, number, gender                                                                                      | The roster is optional, and kept in the order it was written                                       |
+| Scorekeeper link     | token (stored as a hash), division, game if it is one's, revoked                                                    | One per division and one per prepared game; one per game, made when it is prepared or first shared |
+| Game                 | id, tournament, division, teams, game colors, field, start time, type, streaming link, status, starting scorekeeper | Preconfigured by an organizer or created by a scorekeeper                                          |
+| Control              | game, control number, last heard                                                                                    | Columns of the game. Who is scoring now                                                            |
+| Event                | id, game, order, timestamp, control number, format and rules versions, action                                       | Append-only, organizer corrections included                                                        |
 
 One server hosts many tournaments at once, so every table with tournament data carries `tournamentId`, and queries and permissions filter by it. The server checks both the session and that the organizer belongs to the tournament in one place (`apps/server/src/access.ts`), and a tournament of someone else answers like one that does not exist.
 

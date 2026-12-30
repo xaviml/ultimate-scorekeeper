@@ -5,16 +5,17 @@ import {
   type DivisionRules,
   type DivisionStats,
   type EventBatchAnswer,
+  type TakeControlAnswer,
   type GameRegistration,
   type GameRegistrationAnswer,
 } from '@scorekeeper/contracts';
-import { teamNameCase, type GameConfig } from '@scorekeeper/core';
-import { and, eq, inArray } from 'drizzle-orm';
+import { replayGame, teamNameCase, type GameConfig } from '@scorekeeper/core';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import { UUID } from './access';
 import type { Database } from './db/connect';
 import { games, teams } from './db/schema';
-import { appendEvents, hasEvents } from './gameEvents';
+import { announce, appendEvents, hasEvents, readEvents } from './gameEvents';
 
 /*
  * The games of whoever holds a scorekeeper link: registering one and adding its events.
@@ -120,6 +121,7 @@ export async function registerGame(
           teamAId: chosen.A,
           teamBId: chosen.B,
           scorekeeper,
+          seenAt: sql`now()`,
         })
         .onConflictDoNothing();
       // The id may be taken by a game this link says nothing about: one of another
@@ -156,9 +158,23 @@ export async function registerGame(
     const appended = await appendEvents(tx, ref, [event]);
     if (!appended.ok)
       return appended.reason === 'orderTaken' ? { ok: false, reason: 'started' } : 'invalid';
-    await tx.update(games).set({ scorekeeper }).where(isOfDivision(link, gameId));
+    await tx
+      .update(games)
+      .set({ scorekeeper, seenAt: sql`now()` })
+      .where(isOfDivision(link, gameId));
     return { ok: true };
   });
+}
+
+/** Whether the link reaches this game and it has started, which is when it can be followed. */
+export async function hasStarted(db: Database, link: LinkScope, gameId: string) {
+  const [own] = reaches(link, gameId)
+    ? await db
+        .select({ id: games.id })
+        .from(games)
+        .where(and(isOfDivision(link, gameId), hasEvents(db)))
+    : [];
+  return own !== undefined;
 }
 
 /**
@@ -171,12 +187,78 @@ export async function addEventsFromLink(
   gameId: string,
   events: readonly unknown[],
 ): Promise<EventBatchAnswer> {
-  const [own] = reaches(link, gameId)
-    ? await db
-        .select({ id: games.id })
-        .from(games)
-        .where(and(isOfDivision(link, gameId), hasEvents(db)))
-    : [];
-  if (!own) return { ok: false, reason: 'noSuchGame' };
+  if (!(await hasStarted(db, link, gameId))) return { ok: false, reason: 'noSuchGame' };
   return appendEvents(db, { tournamentId: link.tournamentId, gameId }, events);
+}
+
+/*
+ * Only one phone scores a game at a time: the one that holds its control number. Whether it
+ * is still there is told by `games.seen_at`, which it renews every few seconds, since no
+ * server keeps anything about who is connected.
+ */
+
+/** How long after it was last heard from a phone is taken to be offline. */
+export const OFFLINE_AFTER_SECONDS = 30;
+
+/** Notes that the phone holding `control` is there. From one that has lost it, says nothing. */
+export async function heardFrom(db: Database, link: LinkScope, gameId: string, control: number) {
+  if (!reaches(link, gameId)) return;
+  await db
+    .update(games)
+    .set({ seenAt: sql`now()` })
+    .where(and(isOfDivision(link, gameId), eq(games.control, control)));
+}
+
+/** Whether the phone with control has been heard from lately. Null without such a game. */
+export async function scorerOnline(db: Database, link: LinkScope, gameId: string) {
+  if (!reaches(link, gameId)) return null;
+  // On the database's clock, which every server shares.
+  const [game] = await db
+    .select({
+      online: sql<boolean>`coalesce(
+        ${games.seenAt} > now() - make_interval(secs => ${OFFLINE_AFTER_SECONDS}), false
+      )`,
+    })
+    .from(games)
+    .where(and(isOfDivision(link, gameId), hasEvents(db)));
+  return game?.online ?? null;
+}
+
+/**
+ * Hands a game over to whoever asks: its control number goes up, so nothing more is taken
+ * from the phone that had it, and they are given the events to go on from. Null without
+ * such a game. One that has finished, or that cannot be read, stays as it was.
+ */
+export async function takeControl(
+  db: Database,
+  link: LinkScope,
+  gameId: string,
+): Promise<TakeControlAnswer | null> {
+  if (!reaches(link, gameId)) return null;
+  const { tournamentId } = link;
+  return db.transaction(async (tx) => {
+    // The lock `appendEvents` takes: what is read here is all there is from the old phone.
+    const [game] = await tx
+      .select({ control: games.control, divisionId: games.divisionId })
+      .from(games)
+      .where(isOfDivision(link, gameId))
+      .for('update');
+    if (!game) return null;
+    const events = await readEvents(tx, { tournamentId, gameId });
+    if (events.length === 0) return null;
+    let finished: boolean;
+    try {
+      finished = replayGame(gameId, events).state.status === 'finished';
+    } catch {
+      return { ok: false, reason: 'unreadable' };
+    }
+    if (finished) return { ok: false, reason: 'finished' };
+    const control = game.control + 1;
+    await tx
+      .update(games)
+      .set({ control, seenAt: sql`now()` })
+      .where(isOfDivision(link, gameId));
+    await announce(tx, { tournamentId, gameId });
+    return { ok: true, control, divisionId: game.divisionId, events };
+  });
 }

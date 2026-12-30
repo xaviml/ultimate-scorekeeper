@@ -9,6 +9,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { divisionRulesFrom, GRASS_TEMPLATE } from '../state/templates';
 import { FakeEventServer } from './fakeEventServer';
+import { FakeEventSource } from './fakeEventSource';
+import { FakeLocks } from './fakeLocks';
 
 const RULES: DivisionRules = {
   ...divisionRulesFrom(GRASS_TEMPLATE),
@@ -41,6 +43,8 @@ const server = {
   games: new Map<string, FakeEventServer>(),
   registrations: [] as GameRegistration[],
   requests: [] as string[],
+  /** Whether it has heard lately from the phone that is scoring. */
+  online: true,
 };
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
@@ -49,8 +53,8 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const path = new URL(String(input), location.origin).pathname;
   server.requests.push(path);
   if (server.down) throw new TypeError('Failed to fetch');
-  const [, token, gameId, events] =
-    /^\/api\/public\/links\/([^/]+)(?:\/games\/([^/]+)(\/events)?)?$/.exec(path) ?? [];
+  const [, token, gameId, part] =
+    /^\/api\/public\/links\/([^/]+)(?:\/games\/([^/]+)(?:\/([a-z]+))?)?$/.exec(path) ?? [];
   if (!token) return new Response(null, { status: 404 });
   if (!gameId) {
     const entry: ScorekeeperEntry = {
@@ -65,8 +69,16 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     return json(entry);
   }
   if (server.revoked || token === server.dead) return new Response(null, { status: 410 });
+  const scored = server.games.get(gameId);
+  if (part === 'control') {
+    if (init?.method !== 'POST') return json({ online: server.online });
+    const control = ++scored!.control;
+    return json({ ok: true, control, divisionId: 'd1', events: scored!.events });
+  }
+  if (part === 'alive') return new Response(null, { status: 204 });
+  if (part === 'link') return json({ link: { token: 'own' } });
   const body = JSON.parse(String(init!.body)) as GameRegistration & { events: GameEvent[] };
-  if (events) return json(server.games.get(gameId)!.append(body.events));
+  if (part === 'events') return json(scored!.append(body.events));
   if (server.changed) return json({ ok: false, reason: 'changed' });
   server.registrations.push(body);
   const game = new FakeEventServer();
@@ -101,6 +113,33 @@ async function fillIn() {
   fireEvent.change(nameBox(), { target: { value: 'Robin' } });
   fireEvent.change(select('Team 1'), { target: { value: 'r' } });
   fireEvent.change(select('Team 2'), { target: { value: 'f' } });
+}
+
+/** Sends a watched game's events down its stream, as our server does. */
+async function stream(gameId: string) {
+  await waitFor(() => expect(watching(gameId)).toBeDefined());
+  await act(async () => {
+    for (const event of server.games.get(gameId)!.events)
+      watching(gameId)!.send('message', JSON.stringify(event));
+  });
+}
+const streams = () => FakeEventSource.all.filter((source) => source.readyState !== 2);
+const watching = (gameId: string) =>
+  streams().find((source) => source.url.includes(`/games/${gameId}/events?from=1`));
+/** What the server says down the stream of the phone that is scoring. */
+const handOver = (control: number) =>
+  act(async () => {
+    for (const source of streams())
+      if (source.url.includes('from=2147483647')) source.send('control', String(control));
+  });
+
+/** Another phone takes the game over while this one, offline, scores a point. */
+async function scoreWhileTakenOver() {
+  server.down = true;
+  await score();
+  stored()[1].control = 2;
+  server.down = false;
+  await act(async () => void window.dispatchEvent(new Event('online')));
 }
 
 /** The start of the setup, which the hidden local one has too. */
@@ -141,7 +180,10 @@ beforeEach(() => {
     games: new Map(),
     registrations: [],
     requests: [],
+    online: true,
   });
+  FakeEventSource.all = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubGlobal('fetch', vi.fn(answer));
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.stubEnv('VITE_TOURNAMENTS', 'true');
@@ -428,21 +470,33 @@ describe('a prepared game’s link', () => {
     fireEvent.click(startButton());
     await waitFor(() => expect(location.pathname).toBe('/game'));
     expect(document.querySelector('[data-sync]')).toHaveTextContent('Spring Cup· Mixed');
-    stored()[1].control = 2;
-    await score();
-    await button('3 not sent · Show');
+    await scoreWhileTakenOver();
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${ID}`));
 
     server.game!.started = true;
     await openApp('/join/abc');
+    await stream(ID);
     await press('3 not sent · Show');
     expect(document.querySelectorAll('[data-unsent] li')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Start another game' })).toBeNull();
   });
 
-  it('starts nothing once another phone has started the game', async () => {
-    prepare({ started: true });
+  it('shows the game live once another phone has started it', async () => {
+    prepare();
     await openApp('/join/abc');
-    await screen.findByText(/already been started/);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    cleanup();
+    localStorage.clear();
+    sessionStorage.clear();
+
+    server.game!.started = true;
+    await openApp('/join/abc');
+    await stream(ID);
+    await button('Take control');
     expect(screen.queryByRole('textbox', { name: 'Your name' })).toBeNull();
   });
 
@@ -487,13 +541,17 @@ describe('without a connection', () => {
     expect(orders).toEqual(orders.map((_, i) => i + 1));
   });
 
-  it('lists what was not sent once someone else has control', async () => {
+  it('switches to watching once someone else has control, and lists what was not sent', async () => {
     await openApp('/join/abc');
     await startGame();
-    stored()[1].control = 2;
-    await score();
-    await press('3 not sent · Show');
+    const [gameId, game] = stored();
+    await scoreWhileTakenOver();
 
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
+    await stream(gameId);
+    expect(await screen.findByText(/Another phone is scoring/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'RAVENS: 0' })).toBeNull();
+    await press('3 not sent · Show');
     expect(screen.getByText(/Someone else has taken control/)).toBeInTheDocument();
     const lines = [...document.querySelectorAll('[data-unsent] li')].map((li) => li.textContent);
     expect(lines).toEqual([
@@ -501,22 +559,22 @@ describe('without a connection', () => {
       expect.stringContaining('Pull thrown'),
       expect.stringContaining('Goal — RAVENS (1-0)'),
     ]);
-    expect(stored()[1].events).toHaveLength(1);
+    expect(game.events).toHaveLength(1);
   });
 
-  it('keeps that list at the link after a new game is started', async () => {
+  it('keeps that list at the link of the division', async () => {
     await openApp('/join/abc');
     await startGame();
-    stored()[1].control = 2;
-    await score();
-    await button('3 not sent · Show');
-    await press('Menu');
-    await press('Start new game');
-    await press('Leave');
+    const [gameId] = stored();
+    await scoreWhileTakenOver();
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
 
-    await waitFor(() => expect(location.pathname).toBe('/join/abc'));
+    await openApp('/join/abc');
     await press('3 not sent · Show');
     expect(document.querySelectorAll('[data-unsent] li')).toHaveLength(3);
+    await press('Close');
+    await press('Watch live');
+    expect(location.pathname).toBe(`/join/abc/${gameId}`);
   });
 
   it('has no such line in a local game', async () => {
@@ -525,5 +583,128 @@ describe('without a connection', () => {
     fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'FOXES' } });
     await press('Start game');
     expect(bar()).toBeNull();
+  });
+});
+
+describe('taking control', () => {
+  /** A game another phone started and is scoring. */
+  async function elsewhere() {
+    await openApp('/join/abc');
+    await startGame();
+    await score();
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+    cleanup();
+    localStorage.clear();
+    sessionStorage.clear();
+    return stored();
+  }
+
+  /** The button, and then the same one in the question it asks. */
+  const confirm = async () => {
+    await press('Take control');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Take control' }).slice(-1)[0]!);
+  };
+
+  it('shows the game live, asks for no name, and goes on from where it was', async () => {
+    const [gameId, game] = await elsewhere();
+    await openApp(`/join/abc/${gameId}`);
+    await stream(gameId);
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).toBeNull();
+    expect(screen.queryByText(/is offline/)).toBeNull();
+
+    await confirm();
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    expect(await button('RAVENS: 1')).toBeInTheDocument();
+    await press(/pull thrown/i);
+    await press('FOXES: 0');
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 1 }));
+    expect(game.control).toBe(2);
+    expect(game.events.slice(-1)[0]!.control).toBe(2);
+  });
+
+  it('warns that an offline phone may have actions it has not sent', async () => {
+    const [gameId] = await elsewhere();
+    server.online = false;
+    await openApp(`/join/abc/${gameId}`);
+    await stream(gameId);
+    expect(await screen.findByText(/is offline/)).toBeInTheDocument();
+    await press('Take control');
+    expect(screen.getAllByText(/is offline/)).toHaveLength(2);
+  });
+
+  it('switches the previous phone over without waiting for it to score', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    const [gameId, game] = stored();
+    game.control = 2;
+    await handOver(2);
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
+    expect(screen.queryByRole('button', { name: /not sent/ })).toBeNull();
+  });
+
+  it('can be taken back, and what was not sent stays listed', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    const [gameId, game] = stored();
+    await scoreWhileTakenOver();
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
+    await stream(gameId);
+
+    await confirm();
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    expect(await button('RAVENS: 0')).toBeInTheDocument();
+    await score();
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+    expect(game.control).toBe(3);
+
+    await press('Menu');
+    await press('Not sent');
+    expect(document.querySelectorAll('[data-unsent] li')).toHaveLength(3);
+  });
+
+  it('gives the game’s own link to share', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    await press('Menu');
+    await press('Share game link');
+    await waitFor(() =>
+      expect(document.querySelector('[data-link]')).toHaveTextContent('/join/own'),
+    );
+  });
+});
+
+describe('two tabs of one phone', () => {
+  const locks = new FakeLocks();
+  beforeEach(() => {
+    locks.reset();
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  it('lets go of the game when another tab goes on with it', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    const [gameId] = stored();
+    await act(async () => locks.otherTabTakes(gameId));
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
+    expect(screen.getByText(/open in another tab/)).toBeInTheDocument();
+
+    await press('Continue game');
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    await press('Start game');
+    expect(locks.takenFromOtherTab).toBe(true);
+  });
+
+  it('does not score in a copy of a tab whose game another one has', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    const [gameId] = stored();
+    locks.reset();
+    await locks.otherTabTakes(gameId);
+    await openApp('/game');
+    await waitFor(() => expect(location.pathname).toBe(`/join/abc/${gameId}`));
+    expect(screen.queryByRole('button', { name: 'RAVENS: 0' })).toBeNull();
   });
 });

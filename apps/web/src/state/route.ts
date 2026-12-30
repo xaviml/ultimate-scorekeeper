@@ -30,8 +30,8 @@ export type Route =
   | { name: 'tournamentGame'; id: string; gameId: string }
   /** The links to it that its organizers give out. */
   | { name: 'tournamentShare'; id: string }
-  /** What a scorekeeper link opens. */
-  | { name: 'scorekeeper'; token: string }
+  /** What a scorekeeper link opens, or one of the games it reaches. */
+  | { name: 'scorekeeper'; token: string; gameId?: string }
   /** A tournament's public page, for anyone with the link, which never changes. */
   | { name: 'publicTournament'; slug: string }
   /** One of its games. */
@@ -83,8 +83,9 @@ export function parseRoute(pathname: string): Route {
         return { name: 'publicGame', slug, gameId };
     }
     if (path.startsWith('join/')) {
-      const token = safeDecode(path.slice('join/'.length));
-      if (token) return { name: 'scorekeeper', token };
+      const [token, gameId, ...rest] = path.split('/').slice(1).map(safeDecode);
+      if (token && gameId === undefined) return { name: 'scorekeeper', token };
+      if (token && gameId && rest.length === 0) return { name: 'scorekeeper', token, gameId };
     }
     if (path === 'organize') return { name: 'organize', failed: false };
     if (path === 'organize/failed') return { name: 'organize', failed: true };
@@ -141,7 +142,9 @@ function relativePath(route: Route): string {
     case 'tournamentShare':
       return `organize/${encodeURIComponent(route.id)}/share`;
     case 'scorekeeper':
-      return `join/${encodeURIComponent(route.token)}`;
+      return route.gameId === undefined
+        ? `join/${encodeURIComponent(route.token)}`
+        : `join/${encodeURIComponent(route.token)}/${encodeURIComponent(route.gameId)}`;
     case 'publicTournament':
       return `t/${encodeURIComponent(route.slug)}`;
     case 'publicGame':
