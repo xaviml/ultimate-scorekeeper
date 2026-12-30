@@ -118,6 +118,7 @@ export function PlayerSelectDialog({
                 <PlayerRosterEditor
                   label={t('addPlayer')}
                   players={[]}
+                  noneYet={roster.length === 0}
                   onAdd={(number, name) =>
                     dispatch({ type: 'ADD_PLAYER', team: section.team, id: uid(), number, name })
                   }

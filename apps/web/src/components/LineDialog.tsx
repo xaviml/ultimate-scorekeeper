@@ -268,6 +268,7 @@ export function LineDialog({ team, onClose }: { team: TeamId; onClose: () => voi
       <PlayerRosterEditor
         label={t('addPlayer')}
         players={[]}
+        noneYet={roster.length === 0}
         onAdd={(number, name) => dispatch({ type: 'ADD_PLAYER', team, id: uid(), number, name })}
       />
 

@@ -149,6 +149,7 @@ export function GoalPlayersDialog({
         <PlayerRosterEditor
           label={t('addPlayer')}
           players={[]}
+          noneYet={state.config.players[team].length === 0}
           onAdd={(number, name) => dispatch({ type: 'ADD_PLAYER', team, id: uid(), number, name })}
         />
       )}
