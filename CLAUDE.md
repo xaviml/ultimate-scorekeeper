@@ -64,6 +64,14 @@ A single-page PWA with **no server and no router library**. Every page has an ad
 - **Pages opened over another stay mounted underneath, hidden.** History, the Teams page and the guides over setup, the guide and the report so far over the game: `App` renders the base screen in a `hidden` wrapper, so a half-filled setup form or an open dialog survives the round trip, and nothing about the game pauses. `usePreservedScroll` puts the window back where the page underneath was scrolled, and `PastGamesScreen` does the same for its list under an open game. Tests that move between pages mount `App`, and read visible things by role (a hidden screen's text is still in the DOM).
 - `pushState`/`replaceState` fire no event, so `useRoute`'s writers notify its subscribers themselves; the browser's own moves arrive as `popstate`. `main.tsx` sets `scrollRestoration = 'manual'` because the browser would restore positions belonging to a different page than the one shown.
 
+### A crash leaves a page, not a blank screen
+
+`main.tsx` puts an `ErrorBoundary` around `GameProvider` and everything in it, with `CrashScreen` as its fallback. The same class, with other fallbacks, is around shared and followed reports.
+
+- **`CrashScreen` is outside every provider but the language's**, so it uses no game context, no dispatch and no `PageHeader` (whose menu needs both). What it knows of the game is what `loadPersistedGame` reads back, and it says the game is saved only if that finds one and the last write worked (`lastPersistWorked`).
+- **Reload goes to the game's own page when there is a game**, since what broke may be a page opened over it. The tap that broke a render was never stored, because the effects of that render never ran, which is why the page asks to check the last thing recorded.
+- **"Open without this game" is for a stored game that breaks every reload.** It asks, then takes the game off sessionStorage only (`forgetPersistedGame`). Nothing in localStorage is touched, so a tournament game goes on being sent and can be opened again from its link.
+
 ### The reducer is the whole domain model
 
 `packages/core/src/gameReducer.ts` holds every Ultimate rule: score validation, gender ratio, caps, half-time, timeouts, undo. It is pure and synchronously testable — `packages/core/src/__tests__/gameReducer.test.ts` drives it by folding action arrays over `createInitialState()`. **New game rules go in the reducer with tests, never in components.** Components only read state and dispatch.

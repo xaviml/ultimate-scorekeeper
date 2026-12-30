@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { CrashScreen } from './components/CrashScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { GameProvider } from './state/GameContext';
 import { I18nProvider } from './i18n';
 import './index.css';
@@ -26,9 +28,11 @@ prefetchTeamsYaml();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <I18nProvider>
-      <GameProvider>
-        <App />
-      </GameProvider>
+      <ErrorBoundary fallback={<CrashScreen />}>
+        <GameProvider>
+          <App />
+        </GameProvider>
+      </ErrorBoundary>
     </I18nProvider>
   </React.StrictMode>,
 );

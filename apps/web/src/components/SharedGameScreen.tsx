@@ -5,7 +5,7 @@ import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx } from '../state/gameHooks';
 import { fetchSharedGame, type FetchedGame } from '../state/shareApi';
 import { PageHeader } from './PageHeader';
-import { ReportErrorBoundary } from './ReportErrorBoundary';
+import { ErrorBoundary } from './ErrorBoundary';
 import ReportScreen from './ReportScreen';
 import { SectionCard } from './SectionCard';
 import { narrowBody, pageClass, primaryButton, secondaryButtonOnPitch } from './ui';
@@ -55,13 +55,13 @@ export default function SharedGameScreen({ linkId }: { linkId: string }) {
       // page. The likeliest cause is an older copy of the app (a stale install)
       // reading a game saved by a newer one, so it says to update — not that the
       // game does not exist, which would send the reader away from a working link.
-      <ReportErrorBoundary fallback={<CannotShow />}>
+      <ErrorBoundary fallback={<CannotShow />}>
         <StateCtx.Provider value={result.game}>
           <DispatchCtx.Provider value={noopDispatch}>
             <ReportScreen mode="shared" linkId={linkId} />
           </DispatchCtx.Provider>
         </StateCtx.Provider>
-      </ReportErrorBoundary>
+      </ErrorBoundary>
     );
   }
   if (result?.kind === 'notFound') return <NotFound />;

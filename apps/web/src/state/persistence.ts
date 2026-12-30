@@ -17,12 +17,29 @@ interface StoredGame {
   events: readonly GameEvent[];
 }
 
+/** Whether the last game that had to be stored was. If not, what is stored is an older one. */
+let persisted = true;
+
 export function persistGame(id: string, events: readonly GameEvent[]): void {
   try {
     const game: StoredGame = { id, events };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(game));
+    persisted = true;
   } catch {
     /* storage unavailable (private mode, quota, ...) — game still works in-memory */
+    persisted = false;
+  }
+}
+
+export const lastPersistWorked = () => persisted;
+
+/** Takes the game off this tab, so that the app opens on setup. */
+export function forgetPersistedGame(): void {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* storage unavailable: there is nothing to forget */
   }
 }
 

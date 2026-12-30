@@ -472,6 +472,17 @@ export const en = {
   confirmLeaveGame: 'You will go back to game setup. The current score and clock will be lost.',
   confirmLeaveGameTitle: 'Leave the game?',
   btnLeaveGameConfirm: 'Leave',
+  crashTitle: 'Something went wrong',
+  crashMessage: "The app ran into a problem and this page can't be shown. Reload to try again.",
+  crashGameKept:
+    'Your game is saved. Reloading takes you back to it: check that the last thing you recorded is there.',
+  crashAgain: 'If this page keeps coming back, open the app without this game.',
+  btnReload: 'Reload',
+  btnOpenWithoutGame: 'Open without this game',
+  btnGoToSetup: 'Go to game setup',
+  crashLeaveTournament:
+    'You will go back to game setup. The game stays on this phone, with whatever is still to be sent. If it has not finished, open its scorekeeper link to go on with it.',
+  crashLeaveFiled: 'You will go back to game setup. The game stays in match history.',
   btnCancel: 'Cancel',
   btnConfirm: 'End game',
   btnDone: 'Done',

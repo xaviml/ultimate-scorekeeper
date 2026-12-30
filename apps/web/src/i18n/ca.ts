@@ -444,6 +444,18 @@ export const ca: typeof en = {
     'Tornaràs a la configuració del partit. Es perdran el marcador i el temps actuals.',
   confirmLeaveGameTitle: 'Sortir del partit?',
   btnLeaveGameConfirm: 'Sortir',
+  crashTitle: 'Alguna cosa ha anat malament',
+  crashMessage:
+    'L’app ha tingut un problema i no pot mostrar aquesta pàgina. Recarrega-la per tornar-ho a provar.',
+  crashGameKept:
+    'El partit està desat. En recarregar hi tornaràs: comprova que hi hagi l’últim que vas anotar.',
+  crashAgain: 'Si aquesta pàgina torna a sortir, obre l’app sense aquest partit.',
+  btnReload: 'Recarrega',
+  btnOpenWithoutGame: 'Obre sense aquest partit',
+  btnGoToSetup: 'Ves a la configuració',
+  crashLeaveTournament:
+    'Tornaràs a la configuració del partit. El partit es queda en aquest telèfon, amb el que falti per enviar. Si no ha acabat, obre el seu enllaç d’anotador per continuar-lo.',
+  crashLeaveFiled: 'Tornaràs a la configuració del partit. El partit es queda a l’historial.',
   btnCancel: 'Cancel·lar',
   btnConfirm: 'Acabar partit',
   btnDone: 'Fet',
