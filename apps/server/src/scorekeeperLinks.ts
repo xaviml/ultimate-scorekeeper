@@ -53,6 +53,7 @@ export async function findLink(db: Database, token: string) {
       divisionId: scorekeeperLinks.divisionId,
       gameId: scorekeeperLinks.gameId,
       tournament: tournaments.name,
+      slug: tournaments.slug,
       division: divisions.name,
       rules: divisions.rules,
       stats: divisions.stats,
@@ -283,9 +284,9 @@ export function publicLinkRoutes(db: Database) {
     if (!(await allowed(db, c, 'links', LINK_REQUESTS_PER_MINUTE))) return c.body(null, 429);
     const link = await findLink(db, c.req.param('token'));
     if (!link) return c.body(null, 404);
-    const { tournament, division, revoked } = link;
+    const { tournament, slug, division, revoked } = link;
     const { game, setup } = revoked ? { game: null, setup: null } : await opens(db, link);
-    return c.json<ScorekeeperEntry>({ tournament, division, revoked, game, setup });
+    return c.json<ScorekeeperEntry>({ tournament, slug, division, revoked, game, setup });
   });
 
   routes.put('/:token/games/:gameId', limitedBody, jsonBody(gameRegistrationSchema), async (c) => {

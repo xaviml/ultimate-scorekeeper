@@ -50,12 +50,14 @@ type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinGameChanged'
  */
 export function TournamentGameSetup({
   token,
+  slug,
   setup: { divisionId, rules, stats, teams },
   prepared,
   names,
   onOutdated,
 }: {
   token: string;
+  slug: string;
   names: EntryNames;
   setup: GameSetup;
   /** The game the link was made for. Its teams are the two of `setup`, team A first. */
@@ -161,6 +163,7 @@ export function TournamentGameSetup({
         gameId: game.state.id,
         token,
         divisionId,
+        slug,
         ...names,
         ...(prepared && { ownLink: true }),
       });

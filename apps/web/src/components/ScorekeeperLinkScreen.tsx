@@ -254,6 +254,7 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
       {showSetup && (
         <TournamentGameSetup
           token={token}
+          slug={entry!.slug}
           setup={setup!}
           prepared={prepared}
           names={{ tournament: tournamentName, division: divisionName }}

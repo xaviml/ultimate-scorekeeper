@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { back, navigate } from '../hooks/useRoute';
+import { useCopy } from '../hooks/useCopy';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { PageHeader } from './PageHeader';
 import { useT } from '../i18n/useT';
-import { DispatchCtx, StateCtx } from '../state/gameHooks';
+import { DispatchCtx, StateCtx, useTournament } from '../state/gameHooks';
 import { gameHasEnded } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 import {
@@ -12,11 +13,14 @@ import {
   groupGamesByDate,
   loadGameHistory,
 } from '../state/gameHistory';
+import { addressOf } from '../state/route';
+import type { TournamentEntry } from '../state/tournamentEntries';
+import { isSentWhole, subscribeTournamentGames } from '../state/tournamentGameStorage';
 import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { GameScoreline } from './GameScoreline';
-import { CrossIcon, HistoryIcon } from './icons';
+import { CrossIcon, HistoryIcon, LinkIcon } from './icons';
 import { SectionCard } from './SectionCard';
-import { pageBody, pageClass } from './ui';
+import { cardAction, pageBody, pageClass } from './ui';
 import ReportScreen from './ReportScreen';
 import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFormat';
 
@@ -35,11 +39,17 @@ import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFor
  * writes to the archive while this screen is open (the only writer is the game in
  * progress, and there isn't one), so re-reading storage on every render would be
  * work with no answer to give. Deleting updates both at once.
+ *
+ * A tournament's game says so, and whether the server has all of it. Deleting it takes
+ * it off this list alone: what is stored to be sent is not the archive's.
  */
 export default function PastGamesScreen({ openId }: { openId: string | null }) {
   const { t, lang } = useT();
   const [games, setGames] = useState<GameState[]>(() => loadGameHistory());
   const [pendingDelete, setPendingDelete] = useState<GameState | null>(null);
+
+  const { entries } = useTournament();
+  const entryOf = (game: GameState) => entries.find((e) => e.gameId === game.id);
 
   const groups = useMemo(() => groupGamesByDate(games), [games]);
   const open = games.find((g) => g.id === openId) ?? null;
@@ -58,6 +68,12 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
     deleteGameFromHistory(g.id);
     setGames((all) => all.filter((x) => x.id !== g.id));
     setPendingDelete(null);
+  };
+
+  const deleteNote = (game: GameState) => {
+    if (!entryOf(game)) return undefined;
+    const note = t('confirmDeleteGameTournament');
+    return isSentWhole(game.id) ? note : `${note} ${t('confirmDeleteGameWaiting')}`;
   };
 
   // A game from the archive is read, never played: the report is handed the stored
@@ -108,49 +124,55 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
                     // for anyone to act on. A game with no win conditions only ever ends
                     // from the menu, so it is never tagged (gameHasEnded).
                     const unfinished = !gameHasEnded(game);
+                    const entry = entryOf(game);
                     return (
-                      <li
-                        key={game.id}
-                        className="flex items-stretch gap-2 border-t border-line first:border-t-0"
-                      >
-                        {/* The row and its cross are siblings rather than nested buttons:
-                      a button inside a button is invalid, and the cross must not be
-                      a way of opening the game it deletes. */}
-                        <button
-                          type="button"
-                          data-past-game={game.id}
-                          className="flex-1 min-w-0 text-left py-3 active:scale-[0.99]"
-                          onClick={() => navigate({ name: 'historyGame', id: game.id })}
-                        >
-                          <div className="flex items-center gap-2 text-xs text-chalk/50">
-                            <span className="font-clock text-sm">
-                              {/* The day is the card's heading, so a row only needs the time it started. */}
-                              {formatInGameZone(
-                                formatTime,
-                                gameStartedAtMs(game),
-                                game.timeZone,
-                                t,
-                              )}
-                            </span>
-                            {unfinished && (
-                              <span
-                                data-unfinished
-                                className="font-board uppercase tracking-wide text-[10px] text-chalk/60 border border-dashed border-chalk/40 rounded-sm px-1.5 py-px"
-                              >
-                                {t('pastGameUnfinished')}
+                      <li key={game.id} className="border-t border-line first:border-t-0">
+                        <div className="flex items-stretch gap-2">
+                          {/* The row and its cross are siblings rather than nested buttons:
+                        a button inside a button is invalid, and the cross must not be
+                        a way of opening the game it deletes. */}
+                          <button
+                            type="button"
+                            data-past-game={game.id}
+                            className="flex-1 min-w-0 text-left py-3 active:scale-[0.99]"
+                            onClick={() => navigate({ name: 'historyGame', id: game.id })}
+                          >
+                            <div className="flex items-center gap-2 text-xs text-chalk/50">
+                              <span className="font-clock text-sm">
+                                {/* The day is the card's heading, so a row only needs the time it started. */}
+                                {formatInGameZone(
+                                  formatTime,
+                                  gameStartedAtMs(game),
+                                  game.timeZone,
+                                  t,
+                                )}
                               </span>
-                            )}
-                          </div>
-                          <GameScoreline teams={game.config.teams} scores={game.scores} />
-                        </button>
-                        <button
-                          type="button"
-                          className="-mr-3.5 flex w-11 shrink-0 items-center justify-center text-chalk/40 active:scale-95"
-                          aria-label={t('deleteGameAria', { match: matchLabel(game) })}
-                          onClick={() => setPendingDelete(game)}
-                        >
-                          <CrossIcon size="w-4 h-4" />
-                        </button>
+                              {entry && (
+                                <span className="font-board uppercase tracking-wide text-[10px] text-chalk/60 border border-chalk/40 rounded-sm px-1.5 py-px">
+                                  {t('pastGameTournament')}
+                                </span>
+                              )}
+                              {unfinished && (
+                                <span
+                                  data-unfinished
+                                  className="font-board uppercase tracking-wide text-[10px] text-chalk/60 border border-dashed border-chalk/40 rounded-sm px-1.5 py-px"
+                                >
+                                  {t('pastGameUnfinished')}
+                                </span>
+                              )}
+                            </div>
+                            <GameScoreline teams={game.config.teams} scores={game.scores} />
+                          </button>
+                          <button
+                            type="button"
+                            className="-mr-3.5 flex w-11 shrink-0 items-center justify-center text-chalk/40 active:scale-95"
+                            aria-label={t('deleteGameAria', { match: matchLabel(game) })}
+                            onClick={() => setPendingDelete(game)}
+                          >
+                            <CrossIcon size="w-4 h-4" />
+                          </button>
+                        </div>
+                        {entry && <TournamentStatusRow entry={entry} />}
                       </li>
                     );
                   })}
@@ -163,12 +185,38 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
         {pendingDelete && (
           <ConfirmDeleteGameDialog
             match={matchLabel(pendingDelete)}
+            note={deleteNote(pendingDelete)}
             onConfirm={() => remove(pendingDelete)}
             onCancel={() => setPendingDelete(null)}
           />
         )}
       </div>
     </>
+  );
+}
+
+/** How much of a tournament game the server has, and its public address to pass on. */
+function TournamentStatusRow({ entry: { gameId, slug } }: { entry: TournamentEntry }) {
+  const { t } = useT();
+  const sent = useSyncExternalStore(subscribeTournamentGames, () => isSentWhole(gameId));
+  return (
+    <div data-tournament-game className="flex min-h-8 items-center justify-between gap-3 pb-3">
+      <p className="text-xs text-chalk/60">{t(sent ? 'pastGameShared' : 'pastGameWaiting')}</p>
+      {slug && <CopyGameLink url={addressOf({ name: 'publicGame', slug, gameId })} />}
+    </div>
+  );
+}
+
+function CopyGameLink({ url }: { url: string }) {
+  const { t } = useT();
+  const { copied, copy } = useCopy(url);
+  return (
+    <button type="button" className={cardAction} onClick={() => void copy()}>
+      <LinkIcon size="w-4 h-4" />
+      <span aria-live="polite">
+        {t(copied === null ? 'shareCopyLink' : copied ? 'copied' : 'copyFailed')}
+      </span>
+    </button>
   );
 }
 

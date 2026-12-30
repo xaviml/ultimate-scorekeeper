@@ -19,6 +19,8 @@ export type DivisionLink = z.infer<typeof divisionLinkSchema>;
 /** What a scorekeeper link says to whoever opens it. */
 export const scorekeeperEntrySchema = z.object({
   tournament: z.string(),
+  /** The tournament's, whose public page shows the games started here. */
+  slug: z.string(),
   division: z.string(),
   /** A revoked link gets nobody in. */
   revoked: z.boolean(),

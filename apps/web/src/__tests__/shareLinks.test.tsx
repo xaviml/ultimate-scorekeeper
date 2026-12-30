@@ -144,6 +144,7 @@ describe('the Share page', () => {
 describe('what a scorekeeper link opens', () => {
   const entry = {
     tournament: 'Spring Cup',
+    slug: 'spring-cup',
     division: 'Mixed',
     revoked: false,
     game: null,

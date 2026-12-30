@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useCopy } from '../hooks/useCopy';
 import { useT } from '../i18n/useT';
-import { copyText } from '../state/clipboard';
 import { CopyIcon, QrIcon } from './icons';
 import { Modal } from './Modal';
 import { QrCode } from './QrCode';
@@ -30,18 +30,8 @@ export function LinkChanges({ onChange }: { onChange: (change: LinkChange) => vo
 /** A link written out, to be copied or shown as a QR code for another phone to read. */
 export function SharedLink({ name, url }: { name: string; url: string }) {
   const { t } = useT();
-  const [copied, setCopied] = useState<boolean | null>(null);
+  const { copied, copy } = useCopy(url);
   const [showQr, setShowQr] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  // A new link has not been copied.
-  useEffect(() => setCopied(null), [url]);
-
-  const copy = async () => {
-    setCopied(await copyText(url));
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(null), 2000);
-  };
 
   return (
     <>
