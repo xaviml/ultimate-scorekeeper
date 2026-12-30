@@ -384,18 +384,18 @@ export function viewer(data: Data) {
   });
 }
 
-/** Deletes everything the API lets an organizer delete, which is all but the tournament. */
-export function teardown({ base, cookie, tournament, divisions }: Data) {
+/** The games go first, since a tournament with events stored cannot be deleted. */
+export function teardown({ base, cookie, tournament }: Data) {
   const api = `${base}/api/tournaments/${tournament.id}`;
   const params = { headers: { Cookie: cookie }, tags: { name: 'teardown' } };
   const stored = needed<{ id: string }[]>(http.get(`${api}/games`, params), 'list the games');
-  const left = [
-    ...stored.map(({ id }) => `/games/${id}`),
-    ...divisions.map((id) => `/divisions/${id}`),
-  ].filter((path) => http.del(api + path, null, params).status !== 204);
-  if (left.length > 0) console.error(`Could not delete ${left.length} games or divisions.`);
-  else console.log(`Deleted ${stored.length} games and ${divisions.length} divisions.`);
-  console.log(`To delete the rest: delete from tournaments where id = '${tournament.id}';`);
+  const left = stored.filter(
+    ({ id }) => http.del(`${api}/games/${id}`, null, params).status !== 204,
+  );
+  if (left.length > 0) console.error(`Could not delete ${left.length} games.`);
+  if (http.del(api, null, params).status === 204)
+    console.log(`Deleted the tournament and its ${stored.length} games.`);
+  else console.error(`Could not delete the tournament ${tournament.id}.`);
   http.post(`${base}/api/auth/sign-out`, '{}', {
     headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: base },
     tags: { name: 'teardown' },

@@ -9,7 +9,7 @@ It is a [k6](https://grafana.com/docs/k6/latest/) script, [`apps/server/src/load
 1. **Prepares.** It signs in with the link, creates a tournament called "Load test" with its divisions, teams and scorekeeper links, and stores 12 games already over.
 2. **Scorekeepers.** Each opens a division's link, registers a game and sends each tap in a request of its own when it happens, about seven a minute with goals, turnovers and passes. Every 10 seconds the phone says it is there, and it keeps open the stream that tells of a change of control. The first games all start within two minutes, as a round does. When one ends, the next starts five minutes later.
 3. **Viewers.** They arrive over the first five minutes. Each follows the list of games for up to 10 minutes, and then opens a game: three out of four times one being played, whose stream it follows for 1 to 15 minutes, and otherwise one that is over, which it reads whole. Then it starts again.
-4. **Cleans up.** It deletes the games and divisions, signs out and prints the SQL that deletes what is left.
+4. **Cleans up.** It deletes the games and the tournament, and signs out.
 
 The games are played through the app's own rules, and `loadTest.test.ts` checks on every pull request that the server still takes them.
 
@@ -70,13 +70,12 @@ It loads the real server and writes in the real database, so do it when nobody i
 
 5. Start with `MINUTES=5`. It says whether Cloudflare lets a thousand connections from one address through: if it does not, `streams_refused` and `streams_cut` go up, and what is being measured is Cloudflare, not the server.
 6. Run the whole hour, with a new sign-in link and no other setting.
-7. Delete what is left. The API cannot delete a tournament, so its row stays until the SQL printed at the end is run in the database:
+7. Check that it ends with "Deleted the tournament". If it could not, or k6 was killed and cleaned nothing, delete it in the database, and its games and events go with it:
 
    ```sql
-   delete from tournaments where id = '<the one it printed>';
+   select id, slug, starts_on from tournaments where name = 'Load test';
+   delete from tournaments where id = '<its id>';
    ```
-
-   If k6 was killed and cleaned nothing, that same line deletes everything: the games and events go with their tournament. Its id is in `select id, slug, starts_on from tournaments where name = 'Load test';`
 
 8. Turn the previews on again.
 
