@@ -1,6 +1,6 @@
 import { parseGameEvent } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
-import { and, asc, eq, gte, inArray, lte, max, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, lte, max, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
 import { gameEvents, games } from './db/schema';
 
@@ -12,6 +12,10 @@ import { gameEvents, games } from './db/schema';
 
 /** Where changes to games are announced (see liveEvents.ts). */
 export const EVENTS_CHANNEL = 'game_events';
+
+/** A condition on `games`: the game has an event stored, so it has started. */
+export const hasEvents = (db: Pick<Database, 'select'>) =>
+  exists(db.select().from(gameEvents).where(eq(gameEvents.gameId, games.id)));
 
 /**
  * Tells whoever is watching to read again: the tournament's games and, if it is named,

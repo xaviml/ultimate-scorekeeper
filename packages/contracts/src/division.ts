@@ -3,7 +3,7 @@ import { divisionRulesSchema } from './gameRules';
 import { DIVISION_NAME_MAX } from './tournamentLimits';
 
 /** A half that is played, in a game with a target, has to come before the game ends. */
-const halfBeforeTheEnd = divisionRulesSchema.refine(
+export const halfBeforeTheEnd = divisionRulesSchema.refine(
   (r) => !r.halfTimeEnabled || !r.winConditionsEnabled || r.halfScore < r.targetScore,
   { path: ['halfScore'] },
 );

@@ -1,11 +1,11 @@
 import type { PublicTournament } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { UUID } from './access';
 import type { Database } from './db/connect';
-import { tournaments } from './db/schema';
-import { readEvents } from './gameEvents';
+import { games, tournaments } from './db/schema';
+import { hasEvents, readEvents } from './gameEvents';
 import { eventStream, streamGame } from './gameStream';
 import type { LiveEvents } from './liveEvents';
 
@@ -20,6 +20,22 @@ const ORDER = /^[1-9]\d{0,8}$/;
 
 /** How long a copy of a game's stored events may outlive the game, if it is deleted. */
 const STORED_FOR_SECONDS = 60 * 60;
+
+/** Whether a game is one prepared in advance that has not started, which is not public yet. */
+async function isWaiting(db: Database, tournamentId: string, gameId: string) {
+  if (!UUID.test(gameId)) return false;
+  const [open] = await db
+    .select({ id: games.id })
+    .from(games)
+    .where(
+      and(
+        eq(games.tournamentId, tournamentId),
+        eq(games.id, gameId),
+        or(isNull(games.prepared), hasEvents(db)),
+      ),
+    );
+  return !open;
+}
 
 /**
  * What anyone with a tournament's public link may read. Nobody is asked who they are, so
@@ -54,14 +70,12 @@ export function publicRoutes(db: Database, live: LiveEvents) {
 
   routes.get('/:slug/games/live', (c) => eventStream(live.streamPublicGames(c.var.tournamentId)));
 
-  routes.get('/:slug/games/:gameId/events', (c) =>
-    streamGame(
-      db,
-      live,
-      { tournamentId: c.var.tournamentId, gameId: c.req.param('gameId') },
-      c.req.raw,
-    ),
-  );
+  routes.get('/:slug/games/:gameId/events', async (c) => {
+    const ref = { tournamentId: c.var.tournamentId, gameId: c.req.param('gameId') };
+    // One that does not exist answers the same.
+    if (await isWaiting(db, ref.tournamentId, ref.gameId)) return c.body(null, 404);
+    return streamGame(db, live, ref, c.req.raw);
+  });
 
   // A game's events up to the order `last`, for one that is over (`GameListing.lastEvent`).
   // Stored events never change and a correction is one more, with another address, so

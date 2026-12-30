@@ -10,6 +10,7 @@ import {
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEventSource } from './fakeEventSource';
+import { BEACH_TEMPLATE, divisionRulesFrom, GRASS_TEMPLATE } from '../state/templates';
 import { realGame } from './realGameEvents';
 
 const MINUTE = 60_000;
@@ -46,6 +47,7 @@ const listed = (game: GameReplay, more: Partial<OrganizerGame> = {}): OrganizerG
   lastEvent: null,
   streamUrl: null,
   scorekeeper: null,
+  prepared: null,
   ...more,
 });
 
@@ -59,7 +61,10 @@ const server = {
   /** What it answers to a change of a game, and what it has been sent. */
   put: 204,
   sent: [] as unknown[],
+  /** The working link of the prepared game, `new1`. */
+  token: null as string | null,
 };
+const SCORE_ONLY = { goals: false, turnovers: false, turnoverPlayers: false, passes: false };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -74,6 +79,10 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const games = /^\/api\/tournaments\/t1\/games(?:\/(\w+))?$/.exec(path);
   if (games) {
     if (server.status !== 200) return json(null, server.status);
+    if (method === 'POST') {
+      server.sent.push(JSON.parse(init!.body as string));
+      return json({ id: 'new1' }, 201);
+    }
     if (method === 'PUT') {
       server.sent.push(JSON.parse(init!.body as string));
       return new Response(null, { status: server.put });
@@ -81,6 +90,21 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     if (method !== 'DELETE') return json(server.games);
     server.games = server.games.filter((game) => game.id !== games[1]);
     return new Response(null, { status: 204 });
+  }
+  if (path === '/api/tournaments/t1/divisions')
+    return json([
+      { id: 'd1', name: 'Mixed', rules: divisionRulesFrom(GRASS_TEMPLATE), stats: SCORE_ONLY },
+    ]);
+  if (path === '/api/tournaments/t1/divisions/d1/teams')
+    return json([
+      { id: 'f', name: 'FOXES', color: '#00aa00', players: [] },
+      { id: 'r', name: 'RAVENS', color: '#111111', players: [] },
+    ]);
+  if (path === '/api/tournaments/t1/games/new1/link') {
+    if (method === 'DELETE') server.token = null;
+    if (method === 'POST') server.token = 'next';
+    if (method !== 'GET') return new Response(null, { status: 204 });
+    return json({ link: server.token ? { token: server.token } : null });
   }
   if (path === '/api/tournaments/t1')
     return json({
@@ -135,6 +159,7 @@ beforeEach(() => {
     requests: [],
     put: 204,
     sent: [],
+    token: 'first',
   });
   vi.stubGlobal('fetch', vi.fn(answer));
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -422,5 +447,81 @@ describe('a game’s streaming link', () => {
     save(dialog);
     expect(await dialog.findByRole('alert')).toBeVisible();
     expect(dialog.getByLabelText('Link')).toHaveValue('https://youtu.be/final');
+  });
+});
+
+describe('a prepared game', () => {
+  const prepared = () =>
+    listed(emptyReplay('new1'), {
+      summary: null,
+      prepared: { field: '4', teams: { A: 'RAVENS', B: 'FOXES' } },
+    });
+  const press = async (name: string | RegExp) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  const choose = (label: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value } });
+
+  it('is created with the division’s settings, and its link is given at once', async () => {
+    await openPanel();
+    await press('Prepare a game');
+    await screen.findByRole('combobox', { name: 'Team 1' });
+    expect(screen.getByRole('button', { name: 'Create game' })).toBeDisabled();
+    choose('Team 1', 'r');
+    choose('Team 2', 'f');
+    await press('Create game');
+
+    const link = await screen.findByText(`${location.origin}/join/first`);
+    expect(link).toBeVisible();
+    expect(server.sent).toEqual([
+      {
+        divisionId: 'd1',
+        teams: { A: 'r', B: 'f' },
+        field: '',
+        rules: divisionRulesFrom(GRASS_TEMPLATE),
+        stats: SCORE_ONLY,
+      },
+    ]);
+  });
+
+  it('can have settings of its own', async () => {
+    await openPanel();
+    await press('Prepare a game');
+    await screen.findByRole('combobox', { name: 'Team 1' });
+    choose('Team 1', 'r');
+    choose('Team 2', 'f');
+    await press('Expand Rules and statistics');
+    fireEvent.click(screen.getByRole('radio', { name: 'Beach' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Turnovers' }));
+    await press('Create game');
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    expect(server.sent[0]).toMatchObject({
+      rules: divisionRulesFrom(BEACH_TEMPLATE),
+      stats: { ...SCORE_ONLY, turnovers: true },
+    });
+  });
+
+  it('shows who plays before it starts, and a tap gives its link', async () => {
+    server.games = [prepared()];
+    await openPanel();
+    expect(row('new1')).toHaveTextContent('Not started');
+    expect(row('new1')).toHaveTextContent('Field 4');
+    expect(row('new1')).toHaveTextContent('RAVENSFOXESPrepared');
+
+    fireEvent.click(row('new1')!);
+    await screen.findByText(`${location.origin}/join/first`);
+    expect(location.pathname).toBe(PANEL);
+  });
+
+  it('has its link replaced or revoked after asking', async () => {
+    server.games = [prepared()];
+    await openPanel();
+    await press('Scorekeeper link of RAVENS — FOXES');
+    await press('New link');
+    await press('New link');
+    await screen.findByText(`${location.origin}/join/next`);
+    await press('Revoke');
+    await press('Revoke');
+    await screen.findByRole('button', { name: 'Create link' });
+    expect(server.token).toBeNull();
   });
 });

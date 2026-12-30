@@ -22,6 +22,12 @@ export const scorekeeperEntrySchema = z.object({
   division: z.string(),
   /** A revoked link gets nobody in. */
   revoked: z.boolean(),
+  /**
+   * The one game the link is for, prepared by the organizers. Null for a division's link,
+   * and for a revoked one. `setup` then has that game's rules and statistics, and its two
+   * teams, team A first, or fewer if one has been removed.
+   */
+  game: z.object({ id: z.uuid(), field: z.string(), started: z.boolean() }).nullable(),
   /** What a game is set up with. Null for a revoked link. */
   setup: z
     .object({
@@ -39,7 +45,7 @@ export const scorekeeperEntrySchema = z.object({
 
 export type ScorekeeperEntry = z.infer<typeof scorekeeperEntrySchema>;
 
-/** The body of registering a game, which a scorekeeper starts from a division's link. */
+/** The body of registering a game, which a scorekeeper starts from a link. */
 export const gameRegistrationSchema = z.object({
   /** Only for the tournament's organizers. */
   scorekeeper: z.string().trim().min(1).max(SCOREKEEPER_NAME_MAX),
@@ -51,7 +57,8 @@ export const gameRegistrationSchema = z.object({
 export type GameRegistration = z.input<typeof gameRegistrationSchema>;
 
 /**
- * What the server made of it. `changed` is a game that no longer matches the division: its
- * rules, its statistics or its teams are not the ones the link said, so they have to be asked for again.
+ * What the server made of it. `changed` is a game that no longer matches what the link
+ * said (rules, statistics, teams or, for a prepared game, field), so it has to be asked for
+ * again. `started` is a prepared game that another phone has started.
  */
-export type GameRegistrationAnswer = { ok: true } | { ok: false; reason: 'changed' };
+export type GameRegistrationAnswer = { ok: true } | { ok: false; reason: 'changed' | 'started' };
