@@ -143,6 +143,7 @@ data: {"v":1,"id":"…","order":1,…}
 - **The game's streaming link** comes in a `stream` message, the address or `null`, first to every viewer and again when it changes. It has no id, so it does not count as an event.
 - **What the game's teams are called now** comes in a `names` message, `{"A": …, "B": …}`, again when one is renamed. See "Team names are the tournament's" below.
 - **A deleted game** ends its streams with a `gone` message, so its followers say so instead of connecting again.
+- **A deleted tournament** just ends the streams of its list of games, and whoever connects again gets a 404.
 - **Each message's id is the event's order.** A browser that connects again sends the last one as `Last-Event-ID` and gets what follows. `?from=<order>` asks the same for a new connection.
 - **Between instances**, whatever adds, changes or removes a game or its events notifies a Postgres channel with the tournament's id and the game's (`announce`), in the same transaction. Every instance with viewers listens on a connection of its own and reads the new events from the table. The notification carries no events, and a viewer is always sent them in order, so a late or lost notification delays them and never skips one.
 - **A listener that is lost is opened again**, and every game watched is read again. One that dies in silence, or hears nothing because the address goes through a pooler in transaction mode, is found by a check every 30 seconds: the database is asked to notify it.

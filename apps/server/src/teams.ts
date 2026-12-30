@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { z } from 'zod';
 import { UUID, type DivisionEnv } from './access';
 import type { Database } from './db/connect';
+import { databaseError } from './db/errors';
 import { players, teams } from './db/schema';
 import { jsonBody } from './jsonBody';
 import { announceTeam } from './teamNames';
@@ -88,8 +89,7 @@ async function storeRoster(
 
 /** Whether the database refused a team because its division has another of that name. */
 const nameTaken = (error: unknown) =>
-  (error as { cause?: { constraint?: string } }).cause?.constraint ===
-  'teams_division_id_name_unique';
+  databaseError(error).constraint === 'teams_division_id_name_unique';
 
 /** Null instead of the error when the name is another team's. */
 const unlessNameTaken = <T>(work: Promise<T>) =>

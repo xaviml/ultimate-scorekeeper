@@ -1423,6 +1423,12 @@ export const en = {
   tournamentDetails: 'Details',
   tournamentEdit: 'Edit',
   tournamentEditTitle: 'Edit details',
+  tournamentDelete: 'Delete tournament',
+  tournamentDeleteTitle: 'Delete this tournament?',
+  tournamentDeleteConfirm:
+    'Delete "{name}", with its divisions, teams and links? This cannot be undone.',
+  tournamentHasGames:
+    '"{name}" has games that have been started, so it cannot be deleted. Delete them first, in Games.',
   tournamentCreate: 'Create',
   tournamentName: 'Name',
   tournamentStartsOn: 'First day',

@@ -3,12 +3,14 @@ import {
   type Tournament,
   type TournamentDetails,
 } from '@scorekeeper/contracts';
-import { asc, desc, eq, getTableColumns } from 'drizzle-orm';
+import { asc, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { organizesTournament, signedIn, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { tournamentOrganizers, tournaments } from './db/schema';
+import { databaseError } from './db/errors';
+import { gameEvents, games, tournamentOrganizers, tournaments } from './db/schema';
 import { divisionRoutes } from './divisions';
+import { announce } from './gameEvents';
 import { gameRoutes } from './games';
 import { jsonBody } from './jsonBody';
 import type { SendInvitation } from './invitationEmail';
@@ -58,7 +60,14 @@ export function tournamentRoutes(
       .set(c.req.valid('json'))
       .where(eq(tournaments.id, c.var.tournament.id))
       .returning();
-    return c.json<Tournament>(edited!);
+    // Another organizer may have deleted it since it was found.
+    return edited ? c.json<Tournament>(edited) : c.body(null, 404);
+  });
+
+  routes.delete('/:tournamentId', async (c) => {
+    const outcome = await removeTournament(db, c.var.tournament.id);
+    if (outcome === 'notFound') return c.body(null, 404);
+    return c.body(null, outcome === 'hasGames' ? 409 : 204);
   });
 
   routes.route('/:tournamentId/divisions', divisionRoutes(db));
@@ -88,3 +97,59 @@ function createTournament(db: Database, userId: string, details: TournamentDetai
     }
   });
 }
+
+/** How many times deleting a tournament is tried while others are writing in it. */
+const REMOVE_ATTEMPTS = 10;
+
+/**
+ * Deletes a tournament with everything in it, unless one of its games has an event stored:
+ * what has been played stays.
+ *
+ * Whoever writes in a tournament holds a row of it (a game, a division, a team) and then
+ * needs the tournament's, for the foreign key. This goes the other way, so it never waits
+ * for those rows while it holds the tournament's: it lets go of everything and starts again.
+ */
+async function removeTournament(db: Database, tournamentId: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await tryToRemove(db, tournamentId);
+    } catch (error) {
+      if (databaseError(error).code !== LOCK_NOT_AVAILABLE || attempt === REMOVE_ATTEMPTS)
+        throw error;
+    }
+  }
+}
+
+/** Postgres's code for a lock that was not given within `lock_timeout`. */
+const LOCK_NOT_AVAILABLE = '55P03';
+
+const tryToRemove = (db: Database, tournamentId: string) =>
+  db.transaction(async (tx) => {
+    const addressed = eq(tournaments.id, tournamentId);
+    // Until the end of the transaction nothing can be added to the tournament, neither a
+    // game nor an event, so what is read holds.
+    const [found] = await tx
+      .select({ id: tournaments.id })
+      .from(tournaments)
+      .where(addressed)
+      .for('update');
+    if (!found) return 'notFound';
+    const [played] = await tx
+      .select({ id: gameEvents.gameId })
+      .from(gameEvents)
+      .where(eq(gameEvents.tournamentId, tournamentId))
+      .limit(1);
+    if (played) return 'hasGames';
+
+    const going = await tx
+      .select({ id: games.id })
+      .from(games)
+      .where(eq(games.tournamentId, tournamentId));
+    // Well under the second after which Postgres looks for a deadlock and fails one of the two.
+    await tx.execute(sql`set local lock_timeout = '200ms'`);
+    await tx.delete(tournaments).where(addressed);
+    // Its lists of games, and then whoever has one of those open.
+    await announce(tx, { tournamentId });
+    for (const { id: gameId } of going) await announce(tx, { tournamentId, gameId });
+    return 'removed';
+  });

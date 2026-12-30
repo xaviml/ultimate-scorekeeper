@@ -1,6 +1,8 @@
 import type { Health, SignInMethods } from '@scorekeeper/contracts';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import type { Database } from './db/connect';
+import { parentRemoved } from './db/errors';
 import type { SendInvitation } from './invitationEmail';
 import { invitationRoutes } from './organizers';
 import type { LiveEvents } from './liveEvents';
@@ -22,6 +24,14 @@ export function createApp(
   linkSecret: string,
 ) {
   const app = new Hono();
+
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    // It was there when the request was let through, and somebody removed it meanwhile.
+    if (parentRemoved(error)) return c.body(null, 404);
+    console.error(error);
+    return c.text('Internal Server Error', 500);
+  });
 
   app.get('/health', (c) => c.json<Health>({ status: 'ok' }));
 

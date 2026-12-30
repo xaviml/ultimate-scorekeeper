@@ -1,9 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
-import { tournamentSchema, type Tournament } from '@scorekeeper/contracts';
+import {
+  tournamentSchema,
+  type DivisionRules,
+  type PreparedSettings,
+  type Tournament,
+} from '@scorekeeper/contracts';
+import { defaultConfig } from '@scorekeeper/core';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import * as schema from '../db/schema';
 import type { LiveEvents } from '../liveEvents';
@@ -123,6 +129,127 @@ describe('an organizer', () => {
   });
 });
 
+describe('deleting a tournament', () => {
+  /** What hangs from a tournament, each of its tables with a row. */
+  const parts = [
+    schema.divisions,
+    schema.teams,
+    schema.players,
+    schema.games,
+    schema.scorekeeperLinks,
+    schema.tournamentOrganizers,
+    schema.tournamentInvitations,
+  ];
+
+  /** Fills a tournament, with a game prepared in advance, and says that game's id. */
+  async function fill(tournamentId: string) {
+    const [division] = await db
+      .insert(schema.divisions)
+      .values({ tournamentId, name: 'Mixed', rules: {} as DivisionRules })
+      .returning();
+    const divisionId = division!.id;
+    const [ravens, foxes] = await db
+      .insert(schema.teams)
+      .values(['RAVENS', 'FOXES'].map((name) => ({ tournamentId, divisionId, name, color: '#0' })))
+      .returning();
+    await db
+      .insert(schema.players)
+      .values({ tournamentId, teamId: ravens!.id, position: 0, number: '7', name: 'Alex' });
+    const [game] = await db
+      .insert(schema.games)
+      .values({
+        tournamentId,
+        divisionId,
+        teamAId: ravens!.id,
+        teamBId: foxes!.id,
+        prepared: {} as PreparedSettings,
+      })
+      .returning();
+    await db.insert(schema.scorekeeperLinks).values([
+      { tournamentId, divisionId, seed: 'a', tokenHash: `a ${tournamentId}` },
+      { tournamentId, divisionId, gameId: game!.id, seed: 'b', tokenHash: `b ${tournamentId}` },
+    ]);
+    await db
+      .insert(schema.tournamentInvitations)
+      .values({ tournamentId, email: 'carol@example.com' });
+    return game!.id;
+  }
+  /** The tournaments with something in each table. */
+  const owners = async () =>
+    Promise.all(
+      parts.map(async (table) => {
+        const rows = await db.select({ id: table.tournamentId }).from(table);
+        return [...new Set(rows.map(({ id }) => id))].sort();
+      }),
+    );
+
+  it('takes everything it had, prepared games too, and nothing of another', async () => {
+    const going = await create(ADA);
+    const staying = await create(ADA, { name: 'Autumn Cup' });
+    await fill(going.id);
+    await fill(staying.id);
+
+    expect((await ask(ADA, 'DELETE', `/${going.id}`)).status).toBe(204);
+
+    expect(await list(ADA)).toEqual([staying]);
+    expect(await owners()).toEqual(parts.map(() => [staying.id]));
+    expect((await ask(ADA, 'DELETE', `/${going.id}`)).status).toBe(404);
+    const open = (slug: string) => server.request(`/api/public/tournaments/${slug}`);
+    expect((await open(going.slug)).status).toBe(404);
+    expect((await open(staying.slug)).status).toBe(200);
+  });
+
+  it('is refused once a game has started, until that game is deleted', async () => {
+    const created = await create(ADA);
+    const gameId = await fill(created.id);
+    await db.insert(schema.gameEvents).values({
+      tournamentId: created.id,
+      gameId,
+      order: 1,
+      id: '1',
+      format: 1,
+      rules: 1,
+      control: 1,
+      atMs: 0,
+      action: { type: 'BEGIN_PLAY' },
+    });
+
+    expect((await ask(ADA, 'DELETE', `/${created.id}`)).status).toBe(409);
+    expect(await list(ADA)).toEqual([created]);
+    expect(await owners()).toEqual(parts.map(() => [created.id]));
+    expect(await db.select().from(schema.gameEvents)).toHaveLength(1);
+
+    expect((await ask(ADA, 'DELETE', `/${created.id}/games/${gameId}`)).status).toBe(204);
+    expect((await ask(ADA, 'DELETE', `/${created.id}`)).status).toBe(204);
+  });
+
+  it('can be done by any of its organizers', async () => {
+    const { id } = await create(ADA);
+    await db.insert(schema.tournamentOrganizers).values({ tournamentId: id, userId: BOB });
+
+    expect((await ask(BOB, 'DELETE', `/${id}`)).status).toBe(204);
+    expect(await list(ADA)).toEqual([]);
+  });
+
+  it('answers whoever was adding something to it that it is not there', async () => {
+    const { id } = await create(ADA);
+    // It goes just after the request was let through.
+    const insert = db.insert.bind(db);
+    vi.spyOn(db, 'insert').mockImplementationOnce((table) => {
+      const adding = insert(table);
+      const values = adding.values.bind(adding);
+      adding.values = (row: never) => values({ ...(row as object), tournamentId: NOBODY } as never);
+      return adding;
+    });
+    const details = {
+      name: 'Mixed',
+      rules: defaultConfig,
+      stats: { goals: false, turnovers: false, turnoverPlayers: false, passes: false },
+    };
+    expect((await ask(ADA, 'POST', `/${id}/divisions`, details)).status).toBe(404);
+  });
+});
+
 describe('someone else’s tournament', () => {
   it('is not in the list', async () => {
     await create(ADA);
@@ -133,6 +260,7 @@ describe('someone else’s tournament', () => {
     ['GET', undefined],
     ['PUT', { ...SPRING, name: 'Stolen' }],
     ['PUT', { name: '' }],
+    ['DELETE', undefined],
   ])('answers %s like one that does not exist', async (method, body) => {
     const created = await create(ADA);
 
@@ -154,10 +282,11 @@ describe('without signing in', () => {
       await ask(null, 'POST', '', SPRING),
       await ask(null, 'GET', `/${id}`),
       await ask(null, 'PUT', `/${id}`, { ...SPRING, name: 'Stolen' }),
+      await ask(null, 'DELETE', `/${id}`),
       await ask(null, 'GET', `/${NOBODY}`),
     ].map((response) => response.status);
 
-    expect(statuses).toEqual([401, 401, 401, 401, 401]);
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 401]);
     expect(await list(ADA)).toMatchObject([{ name: SPRING.name }]);
   });
 });

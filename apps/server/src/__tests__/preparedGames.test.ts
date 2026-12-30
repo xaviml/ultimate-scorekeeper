@@ -193,6 +193,17 @@ const startOf = (gameId: string, patch: Partial<GameConfig> = {}): GameReplay =>
   );
 const body = async (response: Response) => (await response.json()) as unknown;
 
+it('the links of a tournament that is deleted open nothing', async () => {
+  const { id, using } = await prepared();
+  expect((await manage('DELETE', '')).status).toBe(204);
+
+  for (const link of [token, using]) {
+    expect((await server.request(`/api/public/links/${link}`)).status).toBe(404);
+    expect((await register(startOf(id), { using: link })).status).toBe(404);
+    expect((await sendEvents(startOf(id), 0, link)).status).toBe(404);
+  }
+});
+
 describe('preparing a game', () => {
   it('lists it for its organizers, with what was chosen, and not for the public', async () => {
     const { id } = await prepared();

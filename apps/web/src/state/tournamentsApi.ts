@@ -55,6 +55,7 @@ export const createTournament = (details: TournamentDetails) =>
   send<Tournament>('POST', '/tournaments', details);
 export const editTournament = (id: string, details: TournamentDetails) =>
   send<Tournament>('PUT', tournamentPath(id), details);
+export const removeTournament = (id: string) => ask<null>(tournamentPath(id), { method: 'DELETE' });
 
 export const fetchOrganizers = (id: string) =>
   ask<TournamentStaff>(`${tournamentPath(id)}/organizers`);

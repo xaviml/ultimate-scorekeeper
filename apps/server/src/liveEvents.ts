@@ -2,7 +2,7 @@ import type { GameListing } from '@scorekeeper/contracts';
 import type { GameEvent, TeamNames } from '@scorekeeper/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './db/connect';
-import { games } from './db/schema';
+import { games, tournaments } from './db/schema';
 import { EVENTS_CHANNEL, readEvents, type GameRef } from './gameEvents';
 import { isTeamA, isTeamB, nameColumns, teamA, teamB, teamNames } from './teamNames';
 import { forOrganizers, forPublic, gameList, type ListedGame } from './gameList';
@@ -75,6 +75,8 @@ interface Source {
   cursor(from: number): () => Uint8Array[];
   /** Reads whatever has been stored since the last time. False if it is no longer there. */
   read(): Promise<boolean>;
+  /** What its viewers are told last when it is no longer there, if it is anything. */
+  readonly gone?: Uint8Array;
 }
 
 interface Viewer {
@@ -109,6 +111,7 @@ function gameSource(db: Database, ref: GameRef): Source {
   let control = 1;
   let version = 0;
   return {
+    gone: frame('gone', ref.gameId),
     version: () => version,
     cursor(from) {
       let seen = from - 1;
@@ -161,7 +164,8 @@ function gameSource(db: Database, ref: GameRef): Source {
 /**
  * A tournament's games, each as `shown` to whoever this is for, which may be not at all: `games` is the whole list, which is
  * how every stream starts, `game` one that is new or has changed, and `gone` the id of
- * one that has been removed.
+ * one that has been removed. When the tournament itself is, the stream just ends, and
+ * whoever connects again is told that there is none.
  */
 function gamesSource(
   db: Database,
@@ -199,7 +203,15 @@ function gamesSource(
       const next = last + 1;
       let changed = last === 0;
       const ids = new Set<string>();
-      for (const game of await list.read()) {
+      const stored = await list.read();
+      if (stored.length === 0) {
+        const [tournament] = await db
+          .select({ id: tournaments.id })
+          .from(tournaments)
+          .where(eq(tournaments.id, tournamentId));
+        if (!tournament) return false;
+      }
+      for (const game of stored) {
         const { id } = game.listing;
         const seen = shown(game);
         if (!seen) continue;
@@ -326,7 +338,7 @@ export function createLiveEvents(
           const before = source.version();
           const there = await source.read();
           for (const viewer of [...feed.viewers]) {
-            if (!there) viewer.end(frame('gone', id));
+            if (!there) viewer.end(source.gone);
             // Not for nothing new, which would put off the heartbeat of a quiet stream.
             else if (source.version() > before) viewer.wake();
           }

@@ -18,6 +18,8 @@ const server = {
   signedIn: false,
   linkStatus: 200,
   tournaments: [] as Tournament[],
+  /** What deleting a tournament answers. */
+  deleteStatus: 204,
   staff: { organizers: [], invitations: [] } as TournamentStaff,
   received: [] as ReceivedInvitation[],
   /** What inviting answers, and whether its email leaves. */
@@ -128,6 +130,11 @@ function answerTournaments(id: string | undefined, init?: RequestInit): Response
   if (!id) return json(server.tournaments);
   const found = server.tournaments.find((tournament) => tournament.id === id);
   if (!found) return json(null, 404);
+  if (init?.method === 'DELETE') {
+    if (server.deleteStatus === 204)
+      server.tournaments = server.tournaments.filter((tournament) => tournament !== found);
+    return new Response(null, { status: server.deleteStatus });
+  }
   return json(Object.assign(found, body));
 }
 
@@ -161,6 +168,7 @@ beforeEach(() => {
     signedIn: false,
     linkStatus: 200,
     tournaments: [],
+    deleteStatus: 204,
     staff: { organizers: [], invitations: [] },
     received: [],
     inviteStatus: 200,
@@ -398,6 +406,64 @@ describe('an organizer’s tournaments', () => {
     await press('Back');
     expect(await row()).toBeVisible();
     expect(location.pathname).toBe('/organize');
+  });
+
+  const askToDelete = async () => {
+    await press('Delete tournament');
+    const title = await screen.findByRole('heading', { name: 'Delete this tournament?' });
+    return within(title.closest<HTMLElement>('.fixed')!);
+  };
+
+  it('are deleted only after confirming, and leave the list', async () => {
+    await openApp('/organize');
+    fireEvent.click(await row());
+    let dialog = await askToDelete();
+    expect(dialog.getByText(/"Spring Cup", with its divisions, teams and links/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(server.tournaments).toHaveLength(1);
+
+    dialog = await askToDelete();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tournament' }));
+    expect(await screen.findByText(/No tournaments yet/)).toBeVisible();
+    expect(location.pathname).toBe('/organize');
+    expect(server.tournaments).toEqual([]);
+  });
+
+  it('are kept while they have games, and it says what to do', async () => {
+    server.deleteStatus = 409;
+    await openApp('/organize/t1');
+    const dialog = await askToDelete();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tournament' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '"Spring Cup" has games that have been started, so it cannot be deleted. Delete them first',
+    );
+    await press('OK');
+    expect(screen.queryByRole('heading', { name: 'Delete this tournament?' })).toBeNull();
+    expect(location.pathname).toBe('/organize/t1');
+  });
+
+  it('can be deleted again after the connection drops', async () => {
+    await openApp('/organize/t1');
+    const dialog = await askToDelete();
+    server.offline = true;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tournament' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
+
+    server.offline = false;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tournament' }));
+    expect(await screen.findByText(/No tournaments yet/)).toBeVisible();
+  });
+
+  it('are not deleted with an expired session, which is asked for again', async () => {
+    await openApp('/organize/t1');
+    const dialog = await askToDelete();
+    server.signedIn = false;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tournament' }));
+
+    await screen.findByLabelText('Email');
+    expect(screen.getByRole('alert')).toHaveTextContent('Your session has expired');
+    expect(server.tournaments).toHaveLength(1);
   });
 
   it('that are not theirs say so', async () => {
