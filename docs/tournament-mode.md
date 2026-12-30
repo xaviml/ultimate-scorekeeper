@@ -45,7 +45,7 @@ Only one device scores a game at a time. Losing the connection loses nothing as 
 
 | Situation                               | What happens                                                                                                                                                                |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Starting a tournament game              | Needs a connection: the game is registered on the server and gets its own link                                                                                              |
+| Starting a tournament game              | Needs a connection: the game is registered on the server. It gets a link of its own when prepared or first shared                                                           |
 | Scoring with a connection               | Each action is sent at once; the organizer and the public see it live                                                                                                       |
 | The connection drops                    | The scorekeeper keeps scoring as usual. Actions are kept on the phone and the indicator reads "Offline · N pending"                                                         |
 | The connection returns, with control    | Pending actions are sent in order and the live view catches up                                                                                                              |
