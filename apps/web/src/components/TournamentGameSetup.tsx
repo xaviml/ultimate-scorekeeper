@@ -16,6 +16,7 @@ import { useT } from '../i18n/useT';
 import { useCurrentGame, useTournament } from '../state/gameHooks';
 import { newGameAsksFirst } from '../state/newGame';
 import { startingAtMs, suggestedStartingTime } from '../state/startingTime';
+import type { EntryNames } from '../state/tournamentEntries';
 import { registerGame } from '../state/tournamentsApi';
 import { loadScorekeeperName, saveScorekeeperName } from '../state/uiPreferences';
 import { CheckField } from './CheckField';
@@ -51,9 +52,11 @@ export function TournamentGameSetup({
   token,
   setup: { divisionId, rules, stats, teams },
   prepared,
+  names,
   onOutdated,
 }: {
   token: string;
+  names: EntryNames;
   setup: GameSetup;
   /** The game the link was made for. Its teams are the two of `setup`, team A first. */
   prepared: ScorekeeperEntry['game'];
@@ -158,6 +161,7 @@ export function TournamentGameSetup({
         gameId: game.state.id,
         token,
         divisionId,
+        ...names,
         ...(prepared && { ownLink: true }),
       });
       // The game takes this page's place, with setup under it as for any game.
