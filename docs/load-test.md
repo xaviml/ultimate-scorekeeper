@@ -121,7 +121,7 @@ This checks the test, **not the size of the server**. The server ran without Cad
 | Streams refused or cut                             | 0                          |
 | Messages received by the viewers                   | 130,017 (78 MB)            |
 | The server's process, with everyone connected      | About 3% of a processor    |
-| Its memory, at most                                | 178 MB                     |
+| Its memory, at most                                | 181 MB                     |
 | k6's memory                                        | 1.1 GB                     |
 
 In another run the server was killed halfway and started again. The test failed, as it should, for the 68 streams cut, and every event was stored all the same.
