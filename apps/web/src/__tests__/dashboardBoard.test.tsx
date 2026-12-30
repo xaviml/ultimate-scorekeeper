@@ -140,6 +140,15 @@ describe('the score board on a short screen', () => {
     expect(prompt().closest('[class*="min-h-[72px]"]')).not.toBeNull();
   });
 
+  it('puts a prompt beside the slot’s button between points', () => {
+    shortScreen();
+    mount({ ...lineDue(), status: 'awaitingPull', pointStartSeconds: null });
+    const slot = screen.getByRole('button', { name: 'Pull thrown' }).parentElement!;
+    expect(slot).toContainElement(prompt());
+    // The button keeps two thirds of the row.
+    expect(prompt().closest('.w-1\\/3')).not.toBeNull();
+  });
+
   it('keeps the live statistics when nothing is waiting to be answered', () => {
     shortScreen();
     mount(game({ pointStartSeconds: 0 }));

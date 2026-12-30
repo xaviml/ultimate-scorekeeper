@@ -620,7 +620,7 @@ function PromptRow({
                 ...teamOutline(state.config.teams[goal].color),
               }}
             />
-            <span className="truncate">
+            <span className="min-w-0">
               {t('goalPromptBtn', { score: `${state.scores.A}-${state.scores.B}` })}
             </span>
           </span>
@@ -1135,16 +1135,18 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
     setShowGoalDialog(false);
   };
 
-  // A short screen has no height for another row. While the disc is live the
-  // action slot holds only the live statistics, so the prompts take their place
-  // there and the score board keeps the height.
+  // A short screen has no height for another row, so the prompts go in the action
+  // slot: in the live statistics' place while the disc is live, and beside the
+  // slot's button the rest of the time.
   const promptGoal = pendingAssistPoint?.scoredBy ?? null;
   const shortScreen = useShortScreen();
-  const promptsInSlot =
-    shortScreen &&
-    actionRowStatus === null &&
-    state.pendingCall === null &&
-    promptsDue(state, promptGoal);
+  const promptsInSlot = shortScreen && state.pendingCall === null && promptsDue(state, promptGoal);
+  const promptsBesideButton = promptsInSlot && actionRowStatus !== null;
+  // The slot's button stays the wider one: it is the one tapped in a hurry.
+  const besideWidth =
+    linePromptVisible(state) && promptGoal !== null
+      ? 'w-[54%] shrink-0 [&_button]:px-1'
+      : 'w-1/3 shrink-0';
   const prompts = (
     <PromptRow
       goal={promptGoal}
@@ -1633,9 +1635,13 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           volunteer's finger already was tapping to score. A fixed-height slot
           keeps the score panel boundary stable so that never happens. */}
       <div
-        className={`min-h-[72px] lscape:min-h-10 px-3 lscape:px-2 py-2 lscape:py-1 bg-panel shrink-0 flex items-center ${
-          possessionRule ? '' : 'border-t border-line'
-        }`}
+        className={`min-h-[72px] lscape:min-h-10 px-3 lscape:px-2 py-2 lscape:py-1 bg-panel shrink-0 flex ${
+          // Sharing the row, a label takes two or three lines: set tighter, so that
+          // the slot keeps its height.
+          promptsBesideButton
+            ? 'items-stretch gap-3 [&_button]:py-1 [&_button]:leading-tight [&>button]:text-sm'
+            : 'items-center'
+        } ${possessionRule ? '' : 'border-t border-line'}`}
       >
         {/* The three call answers take this slot when one is open. They can never
             collide with the buttons below: every status that puts a button here is
@@ -1701,7 +1707,13 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
         {/* While the disc is live the slot is otherwise empty — live stats fill
             it, and hide themselves the instant a call's answers need the space
             (see StatsSlot, which self-gates the same way CallResolutionRow does). */}
-        {promptsInSlot ? <div className="w-full">{prompts}</div> : <StatsSlot />}
+        {promptsInSlot ? (
+          <div className={`[&>div]:h-full ${promptsBesideButton ? besideWidth : 'w-full'}`}>
+            {prompts}
+          </div>
+        ) : (
+          <StatsSlot />
+        )}
       </div>
 
       {/* Clocks + actions */}
@@ -1712,7 +1724,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
         <StoppageResolutionRow />
 
         {/* The same slot, when it is free: who is on for this point, who scored the
-            last. On a short screen with the disc live, they are in the action slot. */}
+            last. On a short screen they are in the action slot. */}
         {!promptsInSlot && prompts}
 
         {/* Clocks and action buttons stack in portrait; landscape has the height to
@@ -1813,7 +1825,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           <div
             className={
               twoColumnActions
-                ? 'grid grid-cols-2 gap-2 h-[160px] lscape:h-auto lscape:grid-cols-5 lscape:gap-1 lscape:flex-1'
+                ? `grid grid-cols-2 gap-2 ${shortScreen ? 'h-[148px]' : 'h-[160px]'} lscape:h-auto lscape:grid-cols-5 lscape:gap-1 lscape:flex-1`
                 : `grid ${actionRowColsClass} gap-2 lscape:gap-1 lscape:flex-1`
             }
           >
