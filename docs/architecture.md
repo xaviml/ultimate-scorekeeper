@@ -210,7 +210,9 @@ The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `u
 
 The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
 
-Still missing: the outbox's indicator and list of unsent actions, and taking control. Until the latter, nothing stops two tabs of one phone from scoring the same game.
+**What the scorekeeper sees.** Under the game screen's header, a tournament game has one line of a fixed height ([`TournamentBar.tsx`](../apps/web/src/components/TournamentBar.tsx)): "Live · tournament · division", "Offline · N pending", or "N not sent" once the outbox has stopped, which opens the list of them with why ([`UnsentDialog.tsx`](../apps/web/src/components/UnsentDialog.tsx)). The list is worded from the events themselves ([`unsentActions.ts`](../apps/web/src/state/unsentActions.ts)) and can be copied. What the app records by itself is neither counted nor listed. A game that lost control keeps its list on its link's page too, which is where starting a new game leads.
+
+Still missing: taking control. Until then, nothing stops two tabs of one phone from scoring the same game, and a phone that has lost control goes on scoring what it will not send.
 
 **On the phone**, a game is a tournament's when `tournamentEntries.ts` has an entry for it, with the link it is sent with; any other game is local and never reaches the server. Every game with an entry has an outbox for as long as the app is open, so what a game left behind is still sent. The entry is also what lets the link's page offer to go on with a game after the tab is closed, without a connection too, and a link that replaced another takes over the games of its division.
 

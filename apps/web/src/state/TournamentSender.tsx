@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { GameEvent } from '@scorekeeper/core';
 import { useEventOutbox } from '../hooks/useEventOutbox';
-import type { DeliverEvents } from './eventOutbox';
+import type { DeliverEvents, OutboxStatus } from './eventOutbox';
 import { sendGameEvents } from './tournamentsApi';
 import type { TournamentEntry } from './tournamentEntries';
 
@@ -9,15 +9,22 @@ import type { TournamentEntry } from './tournamentEntries';
 export function TournamentSender({
   entry: { gameId, token },
   events,
+  onStatus,
 }: {
   entry: TournamentEntry;
   /** Empty for a game that is not the one in hand: what is stored of it is sent. */
   events: readonly GameEvent[];
+  /** Has to be stable. */
+  onStatus?: (gameId: string, status: OutboxStatus) => void;
 }) {
   const deliver = useCallback<DeliverEvents>(
     (batch, signal) => sendGameEvents(token, gameId, batch, signal),
     [token, gameId],
   );
-  useEventOutbox(gameId, events, deliver);
+  const { pending, offline, stopped, stored } = useEventOutbox(gameId, events, deliver);
+  useEffect(
+    () => onStatus?.(gameId, { pending, offline, stopped, stored }),
+    [onStatus, gameId, pending, offline, stopped, stored],
+  );
   return null;
 }
