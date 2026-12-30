@@ -279,7 +279,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const { id } = next.state;
       // A game just registered has its first event on the server already.
       if (!loadTournamentGame(id))
-        saveTournamentGame(id, { events: next.events, confirmed: 1, lostControlTo: null });
+        saveTournamentGame(id, { events: next.events, confirmed: 1, stop: null });
       claim.current = id;
       setReleased(null);
       keepEntry(own);

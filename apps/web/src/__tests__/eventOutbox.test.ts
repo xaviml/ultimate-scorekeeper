@@ -244,6 +244,36 @@ describe('when it is refused for another reason', () => {
     expect(status.pending).toHaveLength(3);
   });
 
+  it('asks no more about a removed game, even after a reload', async () => {
+    server.removed = true;
+    scoredUpTo(3);
+    await pass(LONG);
+    expect(status.stopped).toMatchObject({ reason: 'noSuchGame' });
+    const requests = server.requests.length;
+    outbox.close();
+    open();
+    expect(status.stopped).toMatchObject({ reason: 'noSuchGame' });
+    await pass(LONG);
+    expect(server.requests).toHaveLength(requests);
+  });
+
+  it('keeps the reason stored through a reload, until some events get through', async () => {
+    server.trouble = 410;
+    scoredUpTo(3);
+    await pass(LONG);
+    outbox.close();
+    server.trouble = 'down';
+    open();
+    // Stored even as more is scored while the server cannot be asked again.
+    scoredUpTo(4);
+    await pass(1_000);
+    expect(loadTournamentGame('g')?.stop).toEqual({ reason: 'rejected', status: 410 });
+    server.trouble = null;
+    await pass(LONG);
+    expect(loadTournamentGame('g')?.stop).toBeNull();
+    expectAllSent(4);
+  });
+
   it('says that the request was turned away, and asks again after a reload', async () => {
     server.trouble = 403;
     scoredUpTo(3);
