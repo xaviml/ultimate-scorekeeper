@@ -155,6 +155,7 @@ async function startGame() {
 }
 
 const stored = () => [...server.games.entries()][0]!;
+const onServerGame = () => stored()[1];
 const onServer = () => {
   const [gameId, game] = stored();
   return replayGame(gameId, game.events).state;
@@ -463,6 +464,72 @@ describe('match history', () => {
     expect(await within(row()).findByText('Shared')).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'the link is revoked',
+      () => (server.revoked = true),
+      'Not sent · Link revoked',
+      /Ask the organizers for the new one/,
+    ],
+    [
+      'the game is removed',
+      () => (onServerGame().removed = true),
+      'Not sent · Game removed',
+      /have removed this game/,
+    ],
+    [
+      'our server refuses an event',
+      () => (onServerGame().unreadable = 2),
+      'Not sent · Refused',
+      /did not accept these actions/,
+    ],
+    [
+      'another phone has control',
+      () => (onServerGame().control = 2),
+      'Not sent · On another phone',
+      /Another phone took control/,
+    ],
+  ])('says why it is not sent, and what to do, once %s', async (_, trouble, state, todo) => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await playAndLeave();
+    sessionStorage.clear();
+    server.down = false;
+    trouble();
+
+    await openApp('/history');
+    expect(await screen.findByText(state)).toBeInTheDocument();
+    expect(within(row()).getByText(todo)).toBeInTheDocument();
+
+    // Still said after a reload, without a connection too.
+    server.down = true;
+    await openApp('/history');
+    expect(within(row()).getByText(state)).toBeInTheDocument();
+
+    await press(/not sent · Show/);
+    expect(document.querySelectorAll('[data-unsent] li').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(todo)).toHaveLength(2);
+  });
+
+  it('is shared once the link that replaced a revoked one is opened', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.revoked = true;
+    await playAndLeave();
+    sessionStorage.clear();
+    await openApp('/history');
+    expect(await screen.findByText('Not sent · Link revoked')).toBeInTheDocument();
+
+    server.revoked = false;
+    server.dead = 'abc';
+    await openApp('/join/next');
+    await button('Continue game');
+    await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 0 }));
+    await openApp('/history');
+    expect(within(row()).getByText('Shared')).toBeInTheDocument();
+  });
+
   it('still knows it once the stored events have been cleared away', async () => {
     await playTournamentGame();
     await allSent();
@@ -675,7 +742,7 @@ describe('without a connection', () => {
     expect(await screen.findByText(/Another phone is scoring/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'RAVENS: 0' })).toBeNull();
     await press('3 not sent · Show');
-    expect(screen.getByText(/Someone else has taken control/)).toBeInTheDocument();
+    expect(screen.getByText(/Another phone took control/)).toBeInTheDocument();
     const lines = [...document.querySelectorAll('[data-unsent] li')].map((li) => li.textContent);
     expect(lines).toEqual([
       expect.stringContaining('Game start'),

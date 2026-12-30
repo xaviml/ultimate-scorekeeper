@@ -19,7 +19,7 @@ const events: readonly GameEvent[] = recordAction(
   { type: 'BEGIN_PLAY' },
   { atMs: 2_000, control: 1, id: 'e2' },
 ).events;
-const game = (confirmed: number) => ({ events, confirmed, lostControlTo: null });
+const game = (confirmed: number) => ({ events, confirmed, stop: null });
 
 beforeEach(() => {
   localStorage.clear();
@@ -34,9 +34,12 @@ describe('the tournament games on this phone', () => {
   it('are read back as they were stored', () => {
     expect(events).toHaveLength(2);
     expect(saveTournamentGame('a', game(1))).toBe(true);
-    saveTournamentGame('b', { ...game(0), lostControlTo: 3 });
+    saveTournamentGame('b', { ...game(0), stop: { reason: 'wrongControl', control: 3 } });
     expect(loadTournamentGame('a')).toEqual(game(1));
-    expect(loadTournamentGame('b')).toEqual({ ...game(0), lostControlTo: 3 });
+    expect(loadTournamentGame('b')).toEqual({
+      ...game(0),
+      stop: { reason: 'wrongControl', control: 3 },
+    });
     forgetTournamentGame('a');
     expect(loadTournamentGame('a')).toBeNull();
     expect(loadTournamentGame('b')).not.toBeNull();

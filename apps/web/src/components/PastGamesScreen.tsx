@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { back, navigate } from '../hooks/useRoute';
 import { useCopy } from '../hooks/useCopy';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
+import { UnsentDialog, UnsentLists } from './UnsentDialog';
 import { PageHeader } from './PageHeader';
 import { useT } from '../i18n/useT';
 import { DispatchCtx, StateCtx, useTournament } from '../state/gameHooks';
@@ -15,12 +16,19 @@ import {
 } from '../state/gameHistory';
 import { addressOf } from '../state/route';
 import type { TournamentEntry } from '../state/tournamentEntries';
-import { isSentWhole, subscribeTournamentGames } from '../state/tournamentGameStorage';
+import { isFinal, stopWords } from '../state/outboxStop';
+import {
+  hasUnsent,
+  isSentWhole,
+  loadTournamentGame,
+  subscribeTournamentGames,
+} from '../state/tournamentGameStorage';
+import { isTapped } from '../state/unsentActions';
 import { ConfirmDeleteGameDialog } from './ConfirmDeleteGameDialog';
 import { GameScoreline } from './GameScoreline';
 import { CrossIcon, HistoryIcon, LinkIcon } from './icons';
 import { SectionCard } from './SectionCard';
-import { cardAction, pageBody, pageClass } from './ui';
+import { cardAction, secondaryButton, pageBody, pageClass } from './ui';
 import ReportScreen from './ReportScreen';
 import { formatDayHeading, formatInGameZone, formatTime } from '../state/dateFormat';
 
@@ -73,7 +81,10 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
   const deleteNote = (game: GameState) => {
     if (!entryOf(game)) return undefined;
     const note = t('confirmDeleteGameTournament');
-    return isSentWhole(game.id) ? note : `${note} ${t('confirmDeleteGameWaiting')}`;
+    if (isSentWhole(game.id)) return note;
+    const stop = loadTournamentGame(game.id)?.stop;
+    const left = stop && isFinal(stop) ? 'confirmDeleteGameNotSent' : 'confirmDeleteGameWaiting';
+    return `${note} ${t(left)}`;
   };
 
   // A game from the archive is read, never played: the report is handed the stored
@@ -195,14 +206,64 @@ export default function PastGamesScreen({ openId }: { openId: string | null }) {
   );
 }
 
-/** How much of a tournament game the server has, and its public address to pass on. */
+/** What this phone has stored of a tournament game, as it changes. */
+function useStoredGame(gameId: string) {
+  const [game, setGame] = useState(() => loadTournamentGame(gameId));
+  useEffect(() => {
+    const read = () => setGame(loadTournamentGame(gameId));
+    read();
+    return subscribeTournamentGames(read);
+  }, [gameId]);
+  return game;
+}
+
+/**
+ * How much of a tournament game the server has, why it has stopped getting the rest if it
+ * has, and its public address to pass on.
+ */
 function TournamentStatusRow({ entry: { gameId, slug } }: { entry: TournamentEntry }) {
   const { t } = useT();
+  const game = useStoredGame(gameId);
+  const [showUnsent, setShowUnsent] = useState(false);
   const sent = useSyncExternalStore(subscribeTournamentGames, () => isSentWhole(gameId));
+  const stop = game && hasUnsent(game) ? game.stop : null;
+  // What was left behind when another phone took over, before this one took it back.
+  const before = game?.unsent?.filter(hasUnsent) ?? [];
+  const words = stop && stopWords(stop);
+  const state = words
+    ? `${t('pastGameNotSent')} · ${t(words.title)}`
+    : t(sent || game?.stop ? 'pastGameShared' : 'pastGameWaiting');
   return (
-    <div data-tournament-game className="flex min-h-8 items-center justify-between gap-3 pb-3">
-      <p className="text-xs text-chalk/60">{t(sent ? 'pastGameShared' : 'pastGameWaiting')}</p>
-      {slug && <CopyGameLink url={addressOf({ name: 'publicGame', slug, gameId })} />}
+    <div data-tournament-game className="space-y-2 pb-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <p className={`text-xs ${words ? 'font-semibold text-signal' : 'text-chalk/60'}`}>
+          {state}
+        </p>
+        {/* A removed game has no public page left. */}
+        {slug && stop?.reason !== 'noSuchGame' && (
+          <CopyGameLink url={addressOf({ name: 'publicGame', slug, gameId })} />
+        )}
+      </div>
+      {words && <p className="text-xs text-chalk/60">{t(words.text)}</p>}
+      {game && stop && (
+        <button
+          type="button"
+          className={`${secondaryButton} w-full`}
+          onClick={() => setShowUnsent(true)}
+        >
+          {t('unsentShow', { n: game.events.slice(game.confirmed).filter(isTapped).length })}
+        </button>
+      )}
+      <UnsentLists gameId={gameId} lists={before} />
+      {showUnsent && game && stop && (
+        <UnsentDialog
+          gameId={gameId}
+          events={game.events}
+          confirmed={game.confirmed}
+          stop={stop}
+          onClose={() => setShowUnsent(false)}
+        />
+      )}
     </div>
   );
 }
@@ -211,7 +272,11 @@ function CopyGameLink({ url }: { url: string }) {
   const { t } = useT();
   const { copied, copy } = useCopy(url);
   return (
-    <button type="button" className={cardAction} onClick={() => void copy()}>
+    <button
+      type="button"
+      className={`${cardAction} shrink-0 whitespace-nowrap`}
+      onClick={() => void copy()}
+    >
       <LinkIcon size="w-4 h-4" />
       <span aria-live="polite">
         {t(copied === null ? 'shareCopyLink' : copied ? 'copied' : 'copyFailed')}

@@ -1,5 +1,6 @@
 import { useT } from '../i18n/useT';
 import { useGame, useTournamentGame } from '../state/gameHooks';
+import { stopWords } from '../state/outboxStop';
 import { isTapped } from '../state/unsentActions';
 
 /**
@@ -29,7 +30,7 @@ export function TournamentBar({ onShowUnsent }: { onShowUnsent: () => void }) {
           className="relative flex-1 bg-signal text-panel px-3 after:absolute after:inset-x-0 after:-top-1.5 after:-bottom-3.5 after:z-20"
           onClick={onShowUnsent}
         >
-          {t('syncStopped', { n: pending })}
+          {t('syncStopped', { n: pending, reason: t(stopWords(sending.stopped).title) })} ›
         </button>
       ) : sending?.offline ? (
         <span className="flex-1 self-center flex items-center justify-center gap-2 px-3">

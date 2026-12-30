@@ -9,6 +9,7 @@ type Trouble = 'down' | 'answerLost' | 'hangs' | number;
 export class FakeEventServer {
   events: GameEvent[] = [];
   control = 1;
+  removed = false;
   /** Orders of an event the server cannot read. */
   unreadable: number | null = null;
   /** What happens to every request until it is changed. */
@@ -39,6 +40,7 @@ export class FakeEventServer {
 
   append(batch: GameEvent[]): EventBatchAnswer {
     if (batch.length > MAX_EVENTS_PER_REQUEST) throw new Error('Too many events');
+    if (this.removed) return { ok: false, reason: 'noSuchGame' };
     if (batch.some((event) => event.order === this.unreadable))
       return { ok: false, reason: 'malformed' };
     const ids = new Set(this.events.map((event) => event.id));

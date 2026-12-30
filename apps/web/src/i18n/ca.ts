@@ -116,11 +116,14 @@ export const ca: typeof en = {
   pastGameTournament: 'Torneig',
   pastGameShared: 'Compartit',
   pastGameWaiting: "Pendent d'enviar",
+  pastGameNotSent: 'No enviat',
   deleteGameAria: 'Eliminar {match} dels partits anteriors',
   confirmDeleteGameTitle: 'Eliminar aquest partit?',
   confirmDeleteGame: 'Eliminar "{match}" d\'aquest dispositiu? Aquesta acció no es pot desfer.',
   confirmDeleteGameTournament: "Només s'esborra d'aquest mòbil, no del torneig.",
   confirmDeleteGameWaiting: "El que està pendent d'enviar es conserva per enviar-lo.",
+  confirmDeleteGameNotSent:
+    'Una part no s’ha enviat mai: copia-la abans si l’organització la necessita.',
   btnDeleteGame: 'Eliminar partit',
   btnBack: 'Tornar',
   aboutBtn: "Sobre l'app",
@@ -1498,16 +1501,25 @@ export const ca: typeof en = {
     'Aquest enllaç funciona, però no es pot tornar a mostrar. Crea’n un de nou per compartir-lo.',
   syncLive: 'En directe',
   syncOffline: 'Sense connexió · {n} per enviar',
-  syncStopped: '{n} sense enviar · Veure',
+  syncStopped: '{n} sense enviar · {reason}',
+  unsentShow: '{n} sense enviar · Veure',
+  stopControl: 'En un altre mòbil',
+  stopRemoved: 'Partit esborrat',
+  stopRevoked: 'Enllaç revocat',
+  stopNoLink: 'Enllaç no vàlid',
+  stopRefused: 'Rebutjat',
   unsentTitle: 'Sense enviar',
   unsentScore: 'Marcador en aquest mòbil',
   unsentControl:
-    'Una altra persona ha agafat el control d’aquest partit. Aquestes accions no s’han enviat ni s’enviaran: passa-les a qui estigui anotant ara.',
+    'Un altre mòbil ha pres el control d’aquest partit, així que aquestes accions no s’enviaran: passa-les a qui l’estigui anotant. Recuperar el control permet tornar a anotar en aquest mòbil, però no les envia.',
   unsentRevoked:
     'Aquest enllaç d’anotador s’ha revocat. Demana el nou a l’organització i obre’l en aquest mòbil per enviar aquestes accions.',
+  unsentNoLink:
+    'Aquest enllaç d’anotador ja no existeix, i pot ser que el partit s’hagi esborrat. Passa aquestes accions a l’organització.',
   unsentRemoved:
     'L’organització ha esborrat aquest partit, així que aquestes accions no es poden enviar. Passa-les a l’organització.',
-  unsentRefused: 'El nostre servidor no ha acceptat aquestes accions. Passa-les a l’organització.',
+  unsentRefused:
+    'El nostre servidor no ha acceptat aquestes accions. Passa-les a l’organització. L’app ho tornarà a provar quan la tornis a obrir.',
   unsentPull: 'Pull llançat',
   unsentPass: 'Passada',
   unsentUndoPass: 'Passada desfeta',

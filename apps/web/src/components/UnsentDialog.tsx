@@ -2,25 +2,16 @@ import { useMemo, useState } from 'react';
 import type { GameEvent } from '@scorekeeper/core';
 import { useT } from '../i18n/useT';
 import { copyText } from '../state/clipboard';
-import type { OutboxStop } from '../state/eventOutbox';
+import { stopWords, type OutboxStop } from '../state/outboxStop';
 import type { UnsentList } from '../state/tournamentGameStorage';
 import { isTapped, unsentActions } from '../state/unsentActions';
 import { CopyIcon } from './icons';
 import { Modal } from './Modal';
 import { bodyText, primaryButton, secondaryButton } from './ui';
 
-/** Why they will not be sent, and what to do about it. */
-function reasonKey(stop: OutboxStop) {
-  if (stop.reason === 'wrongControl') return 'unsentControl';
-  if (stop.reason === 'noSuchGame') return 'unsentRemoved';
-  if (stop.reason === 'rejected' && (stop.status === 404 || stop.status === 410))
-    return 'unsentRevoked';
-  return 'unsentRefused';
-}
-
 /**
- * The actions of a tournament game that our server will not get, to read out or copy to
- * whoever is to have them.
+ * The actions of a tournament game that our server has not got and is not being sent, to
+ * read out or copy to whoever is to have them, with why and what to do about it.
  */
 export function UnsentDialog({
   gameId,
@@ -45,7 +36,7 @@ export function UnsentDialog({
   );
   const { teams } = state.config;
   const game = `${teams.A.name} ${state.scores.A} — ${state.scores.B} ${teams.B.name}`;
-  const why = t(reasonKey(stop));
+  const words = stopWords(stop);
   const texts = lines.map((l) => (l.times > 1 ? `${l.text} ×${l.times}` : l.text));
 
   const copy = async () => {
@@ -60,7 +51,10 @@ export function UnsentDialog({
 
   return (
     <Modal title={t('unsentTitle')} onClose={onClose} showClose>
-      <p className={bodyText}>{why}</p>
+      <div>
+        <p className="font-board text-sm font-bold uppercase tracking-wide">{t(words.title)}</p>
+        <p className={bodyText}>{t(words.text)}</p>
+      </div>
       <div>
         <p className="break-words font-board text-lg font-bold leading-tight">{game}</p>
         <p className="text-xs text-chalk/60">{t('unsentScore')}</p>
@@ -103,7 +97,7 @@ export function UnsentLists({ gameId, lists }: { gameId: string; lists: readonly
           className={`${secondaryButton} w-full`}
           onClick={() => setShown(list)}
         >
-          {t('syncStopped', { n: list.events.slice(list.confirmed).filter(isTapped).length })}
+          {t('unsentShow', { n: list.events.slice(list.confirmed).filter(isTapped).length })}
         </button>
       ))}
       {shown && (
