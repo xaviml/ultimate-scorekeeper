@@ -15,6 +15,7 @@ import { useT } from '../i18n/useT';
 import { useCurrentGame, useTournament } from '../state/gameHooks';
 import { newGameAsksFirst } from '../state/newGame';
 import { startingAtMs, suggestedStartingTime } from '../state/startingTime';
+import type { EntryNames } from '../state/tournamentEntries';
 import { registerGame } from '../state/tournamentsApi';
 import { loadScorekeeperName, saveScorekeeperName } from '../state/uiPreferences';
 import { CheckField } from './CheckField';
@@ -48,9 +49,11 @@ type Problem = 'joinOffline' | 'joinTooMany' | 'joinChanged' | 'joinFailed';
 export function TournamentGameSetup({
   token,
   setup: { divisionId, rules, stats, teams },
+  names,
   onOutdated,
 }: {
   token: string;
+  names: EntryNames;
   setup: GameSetup;
   /** The server no longer agrees with what the link said: ask it again. */
   onOutdated: () => void;
@@ -146,7 +149,7 @@ export function TournamentGameSetup({
 
     if (answer.ok && answer.data.ok) {
       saveScorekeeperName(scorekeeper.trim());
-      tournament.open(game, { gameId: game.state.id, token, divisionId });
+      tournament.open(game, { gameId: game.state.id, token, divisionId, ...names });
       // The game takes this page's place, with setup under it as for any game.
       navigate({ name: 'game' }, { replace: true });
       return;

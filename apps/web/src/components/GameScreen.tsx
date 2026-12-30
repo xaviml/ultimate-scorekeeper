@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useT } from '../i18n/useT';
-import { useGame, useGameDispatch } from '../state/gameHooks';
+import { useGame, useGameDispatch, useTournamentGame } from '../state/gameHooks';
 import {
   canPass,
   canRecordEvent,
@@ -70,8 +70,10 @@ import { PlayersDialog } from './PlayersDialog';
 import { SignalCard } from './SignalCard';
 import { StatsSlot } from './StatsSlot';
 import { StoppageDialog } from './StoppageDialog';
+import { TournamentBar } from './TournamentBar';
 import { TravelTeamDialog } from './TravelTeamDialog';
 import { TurnoverDialog } from './TurnoverDialog';
+import { UnsentDialog } from './UnsentDialog';
 import { contrastText, teamOutline } from './ui';
 import { ratioPhrase } from '../state/assistOccurrence';
 
@@ -986,6 +988,9 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
   const [showMenu, setShowMenu] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showUnsent, setShowUnsent] = useState(false);
+  const tournamentGame = useTournamentGame();
+  const stopped = tournamentGame?.sending?.stopped;
   const [showStoppage, setShowStoppage] = useState(false);
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
   const [showCall, setShowCall] = useState(false);
@@ -1042,6 +1047,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
   layersRef.current = [
     { open: showSetup, close: setShowSetup },
     { open: showSettings, close: setShowSettings },
+    { open: showUnsent, close: setShowUnsent },
     { open: showMenu, close: setShowMenu },
   ];
   // Only presses made while this game is on screen count: the counter lives in App
@@ -1452,6 +1458,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           <MenuIcon size="w-5 h-5 lscape:w-3.5 lscape:h-3.5" />
         </button>
       </header>
+      <TournamentBar onShowUnsent={() => setShowUnsent(true)} />
 
       {/* Score panels. A size container, so the hand-signal card can size itself to
           the room left under the numbers (see SignalCard and .score-board). */}
@@ -1938,6 +1945,15 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
         />
       )}
       {showSetup && <GameSetupDialog onClose={() => setShowSetup(false)} />}
+      {showUnsent && stopped && (
+        <UnsentDialog
+          gameId={state.id}
+          events={tournamentGame.events}
+          confirmed={tournamentGame.sending!.pending[0].order - 1}
+          stop={stopped}
+          onClose={() => setShowUnsent(false)}
+        />
+      )}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showCall && <CallDialog onClose={() => setShowCall(false)} onChoose={chooseCall} />}
       {callKind && <CallTeamDialog kind={callKind} onClose={() => setCallKind(null)} />}
