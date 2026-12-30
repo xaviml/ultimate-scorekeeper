@@ -9,11 +9,12 @@ import { LinkChanges, SharedLink, type LinkChange } from './SharedLink';
 import { ConfirmRemoveDialog, Refusal } from './tournamentParts';
 import { bodyText, errorText, hintText, primaryButton } from './ui';
 
-/** The scorekeeper link of a prepared game, to give out, replace or revoke. */
+/** The scorekeeper link of one game, to give out, replace or revoke. */
 export function GameLinkDialog({
   tournamentId,
   gameId,
   match,
+  started,
   onExpired,
   onClose,
 }: {
@@ -21,6 +22,8 @@ export function GameLinkDialog({
   gameId: string;
   /** Who plays, to name the game. */
   match: string;
+  /** Its link then lets whoever opens it watch it and take it over. */
+  started: boolean;
   onExpired: () => void;
   onClose: () => void;
 }) {
@@ -76,7 +79,7 @@ export function GameLinkDialog({
         <Refusal status={answer.status} onRetry={retry} />
       ) : (
         <>
-          <p className={bodyText}>{t('gameLinkHint')}</p>
+          <p className={bodyText}>{t(started ? 'shareGameHint' : 'gameLinkHint')}</p>
           {refused !== null && (
             <p role="alert" className={errorText}>
               {t(refusalKey(refused))}

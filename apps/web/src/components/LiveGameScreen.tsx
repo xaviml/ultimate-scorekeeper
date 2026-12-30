@@ -37,7 +37,7 @@ export function LiveGameScreen({
   watch,
   problem,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   /** The link to its video, if it is streamed. */
   watch?: ReactNode;
   /** Why it may be behind. */

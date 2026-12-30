@@ -1,4 +1,5 @@
 import type { GameEvent } from '@scorekeeper/core';
+import { isTapped } from './unsentActions';
 
 /**
  * The tournament games scored on this phone: their events and how many of them our server
@@ -19,6 +20,18 @@ export interface TournamentGame {
   confirmed: number;
   /** The game's control number once this phone was told it had lost it. */
   lostControlTo: number | null;
+  /** The control number this phone scores it with. 1 unless it has taken it over. */
+  control?: number;
+  /** What was never sent from before this phone took the game back, the latest last. */
+  unsent?: readonly UnsentList[];
+}
+
+/** A game as this phone had it when another took it over. */
+export interface UnsentList {
+  /** All of them, which wording the unsent ones needs. */
+  events: readonly GameEvent[];
+  /** The server has those up to this order. */
+  confirmed: number;
 }
 
 interface StoredGame extends TournamentGame {
@@ -35,13 +48,16 @@ function read(key: string): StoredGame | null {
   try {
     const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredGame> | null;
     if (!Array.isArray(stored?.events) || !stored.events.every(isEventAt)) return null;
-    const { events, confirmed, lostControlTo, savedAtMs } = stored;
+    const { events, confirmed, lostControlTo, control, unsent, savedAtMs } = stored;
     const counted = Number.isInteger(confirmed) && confirmed! >= 0 && confirmed! <= events.length;
     return {
       events,
       // Sending again what the server has is harmless; skipping what it lacks is not.
       confirmed: counted ? confirmed! : 0,
       lostControlTo: typeof lostControlTo === 'number' ? lostControlTo : null,
+      // Left out when they say nothing, as in most games.
+      ...(typeof control === 'number' && control > 1 && { control }),
+      ...(Array.isArray(unsent) && unsent.length > 0 && { unsent }),
       savedAtMs: typeof savedAtMs === 'number' ? savedAtMs : 0,
     };
   } catch {
@@ -52,8 +68,9 @@ function read(key: string): StoredGame | null {
 export function loadTournamentGame(gameId: string): TournamentGame | null {
   const stored = read(PREFIX + gameId);
   if (!stored) return null;
-  const { events, confirmed, lostControlTo } = stored;
-  return { events, confirmed, lostControlTo };
+  const { savedAtMs, ...game } = stored;
+  void savedAtMs;
+  return game;
 }
 
 const listeners = new Set<() => void>();
@@ -89,18 +106,74 @@ export function saveTournamentGame(gameId: string, game: TournamentGame): boolea
   // Events are only ever added, so a longer list of the same game is not replaced: it is
   // from the tab scoring it, and this one is from a tab that is only sending it.
   const before = read(key);
+  const control = game.control ?? 1;
+  // Taken over since: this is from a tab still sending what it had from before.
+  if (before && (before.control ?? 1) > control) return true;
   const last = game.events.length - 1;
   const longer =
     before &&
     before.events.length > game.events.length &&
     before.events[last]?.id === game.events[last]?.id;
-  const stored: StoredGame = {
+  return write(key, {
     ...game,
+    control,
+    unsent: game.unsent ?? before?.unsent ?? [],
     events: longer ? before.events : game.events,
     savedAtMs: Date.now(),
-  };
+  });
+}
+
+/**
+ * Replaces a game with the server's events, on taking it over. What this phone had and the
+ * server does not stays listed.
+ */
+export function takeTournamentGame(
+  gameId: string,
+  events: readonly GameEvent[],
+  control: number,
+): boolean {
+  const key = PREFIX + gameId;
+  const before = read(key);
+  const unsent = [...(before?.unsent ?? [])];
+  if (before) {
+    let confirmed = 0;
+    while (
+      confirmed < before.events.length &&
+      before.events[confirmed].id === events[confirmed]?.id
+    )
+      confirmed++;
+    if (before.events.slice(confirmed).some(isTapped))
+      unsent.push({ events: before.events, confirmed });
+  }
+  return write(key, {
+    events,
+    confirmed: events.length,
+    lostControlTo: null,
+    control,
+    unsent,
+    savedAtMs: Date.now(),
+  });
+}
+
+/** Each time this phone was left with actions it could not send because another had taken over. */
+export function unsentLists(game: TournamentGame | null): UnsentList[] {
+  if (!game) return [];
+  const { events, confirmed, lostControlTo, unsent = [] } = game;
+  return [...unsent, ...(lostControlTo === null ? [] : [{ events, confirmed }])].filter((list) =>
+    list.events.slice(list.confirmed).some(isTapped),
+  );
+}
+
+/** Keeps what was not sent listed once another phone has control. */
+export function markControlLost(gameId: string, control: number): void {
+  const game = loadTournamentGame(gameId);
+  if (game && game.confirmed < game.events.length)
+    saveTournamentGame(gameId, { ...game, lostControlTo: control });
+}
+
+function write(key: string, stored: StoredGame): boolean {
   const text = JSON.stringify(stored);
-  const write = () => {
+  const put = () => {
     try {
       localStorage.setItem(key, text);
       listeners.forEach((listener) => listener());
@@ -109,10 +182,10 @@ export function saveTournamentGame(gameId: string, game: TournamentGame): boolea
       return false;
     }
   };
-  if (write()) return true;
+  if (put()) return true;
   // Most likely it is full, and games the server already has are what can go.
   removeSentGames(key, 0);
-  return write();
+  return put();
 }
 
 /** Forgets a game, whatever was not sent included. */
@@ -135,7 +208,7 @@ function removeSentGames(exceptKey: string, unchangedForMs: number): void {
       if (!key.startsWith(PREFIX) || key === exceptKey) continue;
       // One that cannot be read stays: a newer version of the app may know how.
       const game = read(key);
-      if (!game || game.confirmed < game.events.length) continue;
+      if (!game || game.confirmed < game.events.length || game.unsent) continue;
       if (Date.now() - game.savedAtMs >= unchangedForMs) localStorage.removeItem(key);
     }
   } catch {

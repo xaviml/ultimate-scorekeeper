@@ -29,7 +29,7 @@ export function createApp(
   app.all('/api/auth/*', (c) => signIn.handler(c.req.raw));
   app.route('/api/tournaments', tournamentRoutes(db, signIn, sendInvitation, live, linkSecret));
   app.route('/api/public/tournaments', publicRoutes(db, live));
-  app.route('/api/public/links', publicLinkRoutes(db));
+  app.route('/api/public/links', publicLinkRoutes(db, live, linkSecret));
   app.route('/api/invitations', invitationRoutes(db, signIn));
 
   return app;

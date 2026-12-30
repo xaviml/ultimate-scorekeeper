@@ -6,14 +6,14 @@ import { useT } from '../i18n/useT';
 import { useCurrentGame, useTournament } from '../state/gameHooks';
 import { newGameAsksFirst } from '../state/newGame';
 import type { TournamentEntry } from '../state/tournamentEntries';
-import { loadTournamentGame } from '../state/tournamentGameStorage';
+import { loadTournamentGame, unsentLists } from '../state/tournamentGameStorage';
 import { fetchScorekeeperEntry } from '../state/tournamentsApi';
-import { isTapped } from '../state/unsentActions';
 import { ConfirmLeaveGameDialog } from './ConfirmLeaveGameDialog';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentGameSetup } from './TournamentGameSetup';
-import { UnsentDialog } from './UnsentDialog';
+import { UnsentLists } from './UnsentDialog';
+import { WatchedGame } from './WatchedGame';
 import {
   barPageClass,
   bodyText,
@@ -62,17 +62,18 @@ function useUnfinishedGame(
     [entry, inHand],
   );
   // A prepared game's link is the only way back to it, even once another was started.
-  if (!entry || (entry.left && !entry.ownLink)) return null;
+  if (!entry || entry.lost || (entry.left && !entry.ownLink && gameId === undefined)) return null;
   const game = inHand ? state : stored?.state;
   if (!game || game.status === 'finished') return null;
   return { entry, inHand, stored, game };
 }
 
 /**
- * The games of this link that lost control with actions still to send: they stay listed
- * here, where a new game leads, so that those can still be passed on.
+ * The games of this link that another phone has taken over, and those with actions this one
+ * could not send: they stay listed here, where a new game leads, so that they can still be
+ * passed on, and the game watched or taken back.
  */
-function useLostGames(token: string, divisionId: string | undefined, gameId: string | undefined) {
+function useTakenGames(token: string, divisionId: string | undefined, gameId: string | undefined) {
   const { entries } = useTournament();
   return useMemo(
     () =>
@@ -83,21 +84,17 @@ function useLostGames(token: string, divisionId: string | undefined, gameId: str
             : e.token === token || e.divisionId === divisionId,
         )
         .flatMap((e) => {
-          const stored = loadTournamentGame(e.gameId);
-          const replay = storedReplay(e.gameId);
-          if (!stored || !replay || stored.lostControlTo === null) return [];
-          const count = stored.events.slice(stored.confirmed).filter(isTapped).length;
-          if (count === 0) return [];
+          const lists = unsentLists(loadTournamentGame(e.gameId));
+          const replay = e.lost || lists.length > 0 ? storedReplay(e.gameId) : null;
+          if (!replay) return [];
           const { teams } = replay.state.config;
           const { scores } = replay.state;
           return [
             {
               gameId: e.gameId,
               title: `${teams.A.name} ${scores.A} — ${scores.B} ${teams.B.name}`,
-              count,
-              events: stored.events,
-              confirmed: stored.confirmed,
-              stop: { reason: 'wrongControl', control: stored.lostControlTo } as const,
+              lost: e.lost === true,
+              lists,
             },
           ];
         }),
@@ -105,15 +102,20 @@ function useLostGames(token: string, divisionId: string | undefined, gameId: str
   );
 }
 
-type LostGame = ReturnType<typeof useLostGames>[number];
-
 /**
  * What a scorekeeper link opens (/join/<token>): the short setup of a game of its division,
  * or of the one game prepared for it, and the way back into one already started here,
- * which needs no connection. Like the public page it is not opened from anywhere in the
- * app, so it has no way back, only the menu.
+ * which needs no connection. A game that another phone is scoring is shown live, to be
+ * taken over: that of a game's own link, or the one in the address (`watched`). Like the
+ * public page it is not opened from anywhere in the app, so it has no way back, only the menu.
  */
-export default function ScorekeeperLinkScreen({ token }: { token: string }) {
+export default function ScorekeeperLinkScreen({
+  token,
+  gameId: watched,
+}: {
+  token: string;
+  gameId?: string;
+}) {
   const { t } = useT();
   const load = useCallback(() => fetchScorekeeperEntry(token), [token]);
   const { answer, setAnswer, retry } = useAnswer(load, noSession);
@@ -134,17 +136,23 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
   const divisionId = entry?.setup?.divisionId;
   const prepared = entry?.game ?? null;
   const gameId = prepared?.id;
+  /** The one game this page is about, if it is about one. */
+  const only = watched ?? gameId;
   const tournamentName = entry?.tournament ?? '';
   const divisionName = entry?.division ?? '';
   const { adopt } = tournament;
   useEffect(() => {
-    if (divisionId)
-      adopt(divisionId, token, { tournament: tournamentName, division: divisionName }, gameId);
+    if (divisionId || gameId)
+      adopt(
+        divisionId ?? '',
+        token,
+        { tournament: tournamentName, division: divisionName },
+        gameId,
+      );
   }, [adopt, divisionId, token, tournamentName, divisionName, gameId]);
 
-  const unfinished = useUnfinishedGame(token, divisionId, gameId);
-  const unsent = useLostGames(token, divisionId, gameId);
-  const [showUnsent, setShowUnsent] = useState<LostGame | null>(null);
+  const unfinished = useUnfinishedGame(token, divisionId, only);
+  const taken = useTakenGames(token, divisionId, only);
   // A link that was revoked, or is not one, gets nobody back into a game.
   const closed = entry?.revoked === true || (answer?.ok === false && answer.status === 404);
 
@@ -155,10 +163,12 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
     entry: TournamentEntry;
     stored: GameReplay | null;
   }) => {
-    if (stored) tournament.open(stored, { ...own, token });
+    // Read again: another tab may have gone on with it since this page was opened.
+    const latest = stored && storedReplay(own.gameId);
+    if (latest) tournament.open(latest, { ...own, token });
     navigate({ name: 'game' }, { replace: true });
     // A game left from the menu is on its report, which is reached from the game.
-    if (stored?.state.phase === 'report') navigate({ name: 'report' });
+    if (latest?.state.phase === 'report') navigate({ name: 'report' });
   };
 
   const setup = entry && !entry.revoked ? entry.setup : null;
@@ -167,6 +177,23 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
   const showSetup =
     enoughTeams &&
     (prepared ? !prepared.started && !unfinished : another || unfinished?.game.phase !== 'game');
+
+  // A game that has started and is not this phone's to go on with is watched.
+  const watching = watched ?? (prepared?.started ? prepared.id : undefined);
+  if (watching !== undefined && entry && !closed && !unfinished)
+    return (
+      <WatchedGame
+        key={watching}
+        token={token}
+        gameId={watching}
+        slug={entry.slug}
+        names={{ tournament: tournamentName, division: divisionName }}
+        ownLink={prepared !== null}
+        onBack={
+          prepared ? undefined : () => navigate({ name: 'scorekeeper', token }, { replace: true })
+        }
+      />
+    );
 
   const message = () => {
     if (!answer) return <p className={bodyText}>{t('joinLoading')}</p>;
@@ -197,7 +224,11 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
         {setup && !enoughTeams && (
           <p className="text-sm">{t(prepared ? 'joinTeamRemoved' : 'joinFewTeams')}</p>
         )}
-        {prepared?.started && !unfinished && <p className="text-sm">{t('joinStarted')}</p>}
+        {unfinished && tournament.released === unfinished.entry.gameId && (
+          <p role="status" className="text-sm">
+            {t('joinOtherTab')}
+          </p>
+        )}
       </>
     );
   };
@@ -229,16 +260,22 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
             </button>
           </SectionCard>
         )}
-        {unsent.map((game) => (
-          <SectionCard key={game.gameId}>
+        {taken.map((game) => (
+          <SectionCard key={game.gameId} data-taken-game>
             <p className="break-words font-board text-lg font-bold leading-tight">{game.title}</p>
-            <button
-              type="button"
-              className={`${secondaryButton} w-full`}
-              onClick={() => setShowUnsent(game)}
-            >
-              {t('syncStopped', { n: game.count })}
-            </button>
+            {game.lost && (
+              <>
+                <p className="text-sm">{t('watchingOther')}</p>
+                <button
+                  type="button"
+                  className={`${secondaryButton} w-full`}
+                  onClick={() => navigate({ name: 'scorekeeper', token, gameId: game.gameId })}
+                >
+                  {t('watchGame')}
+                </button>
+              </>
+            )}
+            <UnsentLists gameId={game.gameId} lists={game.lists} />
           </SectionCard>
         ))}
         {enoughTeams && !prepared && !showSetup && (
@@ -260,15 +297,6 @@ export default function ScorekeeperLinkScreen({ token }: { token: string }) {
           names={{ tournament: tournamentName, division: divisionName }}
           // Asked without clearing the answer, so that what was chosen stays.
           onOutdated={() => void load().then((next) => next.ok && setAnswer(next))}
-        />
-      )}
-      {showUnsent && (
-        <UnsentDialog
-          gameId={showUnsent.gameId}
-          events={showUnsent.events}
-          confirmed={showUnsent.confirmed}
-          stop={showUnsent.stop}
-          onClose={() => setShowUnsent(null)}
         />
       )}
       {confirmResume && unfinished && (

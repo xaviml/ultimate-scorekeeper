@@ -1,5 +1,6 @@
 export * from './division';
 export * from './divisionStatsConfig';
+export * from './gameControl';
 export * from './gameDetails';
 export * from './gameEvent';
 export * from './gameEventBatch';

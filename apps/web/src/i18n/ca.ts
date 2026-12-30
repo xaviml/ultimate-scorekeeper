@@ -1534,8 +1534,6 @@ export const ca: typeof en = {
     'Els organitzadors acaben de canviar la divisió. Revisa el que has triat i torna a començar.',
   joinFailed: 'No s’ha pogut començar el partit. Recarrega la pàgina i torna-ho a provar.',
   joinInProgress: 'Partit en curs',
-  joinStarted:
-    'Aquest partit ja ha començat. Només el pot continuar el telèfon que el va començar.',
   joinTeamRemoved:
     'S’ha eliminat un dels equips d’aquest partit. Demana a l’organització un partit nou.',
   joinGameChanged:
@@ -1560,6 +1558,20 @@ export const ca: typeof en = {
   gameLinkRenewConfirm:
     'L’enllaç actual de "{name}" deixa de funcionar, i qui l’anoti necessitarà el nou.',
   gameDeletePrepared: 'Vols eliminar {match}? El seu enllaç deixa de funcionar. No es pot desfer.',
+  menuShareGame: 'Comparteix l’enllaç del partit',
+  shareGameHint: 'Qui l’obri pot veure aquest partit en directe i agafar-ne el control.',
+  takeControl: 'Agafa el control',
+  takeControlTitle: 'Vols agafar el control?',
+  takeControlConfirm: 'Aquest mòbil anotarà el partit, i el que l’anota ara deixarà de fer-ho.',
+  takeControlOffline:
+    'El mòbil que anotava està sense connexió. Pot tenir accions sense enviar: pregunta a qui el tingui.',
+  takeControlLeaves: 'S’abandonarà el partit que es juga en aquest mòbil.',
+  takeControlFailed: 'No s’ha pogut agafar el control. Cal connexió.',
+  takeControlFinished: 'El partit ha acabat: ja no se’n pot agafar el control.',
+  watchingOther: 'Ara un altre mòbil anota aquest partit.',
+  watchGame: 'Mira en directe',
+  joinOtherTab:
+    'Aquest partit també era obert en una altra pestanya. Continua aquí per anotar-lo en aquesta.',
   joinContinue: 'Continuar el partit',
   joinAnother: 'Començar un altre partit',
   joinWaterHint: 'Desactiva-ho per jugar aquest partit sense.',

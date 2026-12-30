@@ -1,12 +1,14 @@
 import {
+  aliveRequestSchema,
   eventBatchRequestSchema,
   gameRegistrationSchema,
   type DivisionLink,
+  type GameControl,
   type GameLink,
   statsConfig,
   type ScorekeeperEntry,
 } from '@scorekeeper/contracts';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
@@ -14,8 +16,18 @@ import { divisionOfTournament, UUID, type DivisionEnv, type TournamentEnv } from
 import type { Database } from './db/connect';
 import { divisions, games, scorekeeperLinks, tournaments } from './db/schema';
 import { hasEvents } from './gameEvents';
+import { streamGame } from './gameStream';
 import { jsonBody } from './jsonBody';
-import { addEventsFromLink, registerGame, type LinkScope } from './linkGames';
+import {
+  addEventsFromLink,
+  hasStarted,
+  heardFrom,
+  registerGame,
+  scorerOnline,
+  takeControl,
+  type LinkScope,
+} from './linkGames';
+import type { LiveEvents } from './liveEvents';
 import { withinLimit } from './rateLimit';
 import { divisionTeams } from './teams';
 
@@ -28,6 +40,8 @@ export const LINK_REQUESTS_PER_MINUTE = 100;
 export const REGISTRATIONS_PER_MINUTE = 60;
 /** A phone sends one request for each tap, and dozens of phones may share an address. */
 export const EVENT_REQUESTS_PER_MINUTE = 1200;
+/** Following a game and taking it over, which every phone watching one asks every few seconds. */
+export const CONTROL_REQUESTS_PER_MINUTE = 600;
 /** Far more than a full batch of events takes. */
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -107,6 +121,32 @@ const replaceLink = (
   });
 
 /**
+ * A game's own working link, made now if it has none: what a scorekeeper shares for someone
+ * else to take the game over.
+ */
+const shareGame = (
+  db: Database,
+  secret: string,
+  { tournamentId, divisionId }: LinkScope,
+  gameId: string,
+) =>
+  db.transaction(async (tx) => {
+    // The lock `replaceLink` takes, so that two asking at once make one link.
+    await tx.select().from(divisions).where(eq(divisions.id, divisionId)).for('update');
+    const find = () =>
+      tx
+        .select({ seed: scorekeeperLinks.seed, tokenHash: scorekeeperLinks.tokenHash })
+        .from(scorekeeperLinks)
+        .where(working(tournamentId, divisionId, gameId));
+    let [link] = await find();
+    if (!link) {
+      link = newLinkSecrets(secret);
+      await tx.insert(scorekeeperLinks).values({ tournamentId, divisionId, gameId, ...link });
+    }
+    return shown(secret, link);
+  });
+
+/**
  * A tournament's scorekeeper links, one for each division. It goes under `/:tournamentId`,
  * where whoever asks is already known to organize that tournament.
  */
@@ -165,13 +205,13 @@ export function linkRoutes(db: Database, secret: string) {
 }
 
 /**
- * The link of each prepared game. It goes under `/:tournamentId/games/:gameId/link`,
+ * The link of each game. It goes under `/:tournamentId/games/:gameId/link`,
  * where whoever asks is already known to organize that tournament.
  */
 export function gameLinkRoutes(db: Database, secret: string) {
   const routes = new Hono<TournamentEnv>();
 
-  /** The prepared game in the address, if the tournament has it. */
+  /** The game in the address, if the tournament has it. */
   const addressed = async (c: Context<TournamentEnv>) => {
     const gameId = c.req.param('gameId') ?? '';
     const tournamentId = c.var.tournament.id;
@@ -179,13 +219,7 @@ export function gameLinkRoutes(db: Database, secret: string) {
       ? await db
           .select({ gameId: games.id, divisionId: games.divisionId })
           .from(games)
-          .where(
-            and(
-              eq(games.tournamentId, tournamentId),
-              eq(games.id, gameId),
-              isNotNull(games.prepared),
-            ),
-          )
+          .where(and(eq(games.tournamentId, tournamentId), eq(games.id, gameId)))
       : [];
     return game && { tournamentId, ...game };
   };
@@ -260,7 +294,9 @@ async function opens(
       .from(games)
       .where(and(eq(games.tournamentId, tournamentId), eq(games.id, gameId)));
     // Removing the game takes its links with it, so only one removed this instant is missing.
-    if (!found?.prepared) return { game: null, setup: null };
+    if (!found) return { game: null, setup: null };
+    // The link of a game started from a division's, which has nothing left to set up.
+    if (!found.prepared) return { game: { id: gameId, field: '', started: true }, setup: null };
     ({ rules, stats } = found.prepared);
     game = { id: gameId, field: found.prepared.field, started: found.started };
     chosen = [found.teamAId, found.teamBId];
@@ -276,7 +312,7 @@ async function opens(
 const limitedBody = bodyLimit({ maxSize: MAX_BODY_BYTES });
 
 /** What anyone holding a scorekeeper link may do: read what it opens, and score games. */
-export function publicLinkRoutes(db: Database) {
+export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string) {
   const routes = new Hono();
 
   routes.get('/:token', async (c) => {
@@ -310,6 +346,55 @@ export function publicLinkRoutes(db: Database) {
       return c.json(await addEventsFromLink(db, link, c.req.param('gameId'), events));
     },
   );
+
+  const controlLink = (c: Context) => workingLink(db, c, 'control', CONTROL_REQUESTS_PER_MINUTE);
+
+  // A game's events as they happen, and who has control of it (see liveEvents.ts).
+  routes.get('/:token/games/:gameId/events', async (c) => {
+    const link = await controlLink(c);
+    // A revoked link's stream ends like that of a game that is not there.
+    if (typeof link === 'number') return c.body(null, link === 410 ? 404 : link);
+    const gameId = c.req.param('gameId');
+    if (!(await hasStarted(db, link, gameId))) return c.body(null, 404);
+    return streamGame(db, live, { tournamentId: link.tournamentId, gameId }, c.req.raw);
+  });
+
+  routes.get('/:token/games/:gameId/control', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const link = await controlLink(c);
+    if (typeof link === 'number') return c.body(null, link);
+    const online = await scorerOnline(db, link, c.req.param('gameId'));
+    return online === null ? c.body(null, 404) : c.json<GameControl>({ online });
+  });
+
+  routes.post('/:token/games/:gameId/control', async (c) => {
+    const link = await controlLink(c);
+    if (typeof link === 'number') return c.body(null, link);
+    const taken = await takeControl(db, link, c.req.param('gameId'));
+    return taken ? c.json(taken) : c.body(null, 404);
+  });
+
+  // What the phone with control says every few seconds, to be known to be there.
+  routes.post(
+    '/:token/games/:gameId/alive',
+    limitedBody,
+    jsonBody(aliveRequestSchema),
+    async (c) => {
+      const link = await workingLink(db, c, 'alive', EVENT_REQUESTS_PER_MINUTE);
+      if (typeof link === 'number') return c.body(null, link);
+      await heardFrom(db, link, c.req.param('gameId'), c.req.valid('json').control);
+      return c.body(null, 204);
+    },
+  );
+
+  routes.post('/:token/games/:gameId/link', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const link = await controlLink(c);
+    if (typeof link === 'number') return c.body(null, link);
+    const gameId = c.req.param('gameId');
+    if (!(await hasStarted(db, link, gameId))) return c.body(null, 404);
+    return c.json<GameLink>({ link: await shareGame(db, secret, link, gameId) });
+  });
 
   return routes;
 }

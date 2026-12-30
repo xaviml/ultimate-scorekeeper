@@ -59,6 +59,10 @@ export const TournamentCtx = createContext<{
    * tournament and the division are called now.
    */
   adopt: (divisionId: string, token: string, names: EntryNames, gameId?: string) => void;
+  /** Takes over a game another phone was scoring, with the events the server gave. */
+  take: (game: GameReplay, entry: TournamentEntry) => void;
+  /** The game this phone or tab has last had to let go of, to another. */
+  released: string | null;
 } | null>(null);
 
 export function useTournament() {

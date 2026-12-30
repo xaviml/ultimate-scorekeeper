@@ -86,7 +86,8 @@ export function openOutbox({
   const publish = () => onChange({ pending: events.slice(confirmed), offline, stopped, stored });
   const save = () => {
     const lostControlTo = stopped?.reason === 'wrongControl' ? stopped.control : null;
-    stored = saveTournamentGame(gameId, { events, confirmed, lostControlTo });
+    const control = kept?.control;
+    stored = saveTournamentGame(gameId, { events, confirmed, lostControlTo, control });
   };
 
   /** Status 0 when no answer came in time. */

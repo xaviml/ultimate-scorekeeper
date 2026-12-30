@@ -3,6 +3,8 @@ import type {
   DivisionDetails,
   DivisionLink,
   EventBatchAnswer,
+  GameControl,
+  TakeControlAnswer,
   GameDetails,
   GameLink,
   GameRegistration,
@@ -188,3 +190,22 @@ export const sendGameEvents = async (
       signal,
     }),
   );
+
+/*
+ * Who has control of a game, and following it from a scorekeeper link.
+ */
+/** The live stream of a game's events and of who has control, for a link's holder. */
+export const linkEventsPath = (token: string, gameId: string) =>
+  `/api${linkGamePath(token, gameId)}/events`;
+export const fetchGameControl = (token: string, gameId: string) =>
+  ask<GameControl>(`${linkGamePath(token, gameId)}/control`);
+export const takeControl = async (token: string, gameId: string) =>
+  verdict(
+    await ask<TakeControlAnswer>(`${linkGamePath(token, gameId)}/control`, { method: 'POST' }),
+  );
+/** Says that the phone with control is there. */
+export const sayAlive = (token: string, gameId: string, control: number) =>
+  send<null>('POST', `${linkGamePath(token, gameId)}/alive`, { control });
+/** The game's own scorekeeper link, to share it. */
+export const shareGameLink = (token: string, gameId: string) =>
+  ask<GameLink>(`${linkGamePath(token, gameId)}/link`, { method: 'POST' });

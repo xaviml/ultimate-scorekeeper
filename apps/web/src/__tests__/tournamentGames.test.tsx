@@ -512,6 +512,16 @@ describe('a prepared game', () => {
     expect(location.pathname).toBe(PANEL);
   });
 
+  it('once started, has a link that lets someone take it over', async () => {
+    const started = prepared();
+    server.games = [
+      { ...started, summary: { ...listed(scored('new1', 5, 1)).summary!, status: 'inProgress' } },
+    ];
+    await openPanel();
+    await press(/^Scorekeeper link of/);
+    expect(await screen.findByText(/take control of it/)).toBeInTheDocument();
+  });
+
   it('has its link replaced or revoked after asking', async () => {
     server.games = [prepared()];
     await openPanel();

@@ -1590,8 +1590,6 @@ export const en = {
   joinChanged: 'The organizers have just changed the division. Check your choices and start again.',
   joinFailed: 'The game could not be started. Reload the page and try again.',
   joinInProgress: 'Game in progress',
-  joinStarted:
-    'This game has already been started. Only the phone that started it can go on with it.',
   joinTeamRemoved:
     'One of the teams of this game has been removed. Ask the organizers for a new game.',
   joinGameChanged: 'The organizers have just changed a team. Check your choices and start again.',
@@ -1615,6 +1613,19 @@ export const en = {
   gameLinkRenewConfirm:
     'The current link of "{name}" stops working, and its scorekeeper will need the new one.',
   gameDeletePrepared: 'Delete {match}? Its link stops working. This cannot be undone.',
+  menuShareGame: 'Share game link',
+  shareGameHint: 'Whoever opens it can watch this game live and take control of it.',
+  takeControl: 'Take control',
+  takeControlTitle: 'Take control?',
+  takeControlConfirm: 'This phone will score the game, and the one scoring it now will stop.',
+  takeControlOffline:
+    'The phone that was scoring is offline. It may have actions it has not sent: ask whoever has it.',
+  takeControlLeaves: 'The game being played on this phone will be left.',
+  takeControlFailed: 'Couldn’t take control. It needs a connection.',
+  takeControlFinished: 'The game has finished: it can no longer be taken over.',
+  watchingOther: 'Another phone is scoring this game now.',
+  watchGame: 'Watch live',
+  joinOtherTab: 'This game was open in another tab too. Continue here to score it in this one.',
   joinContinue: 'Continue game',
   joinAnother: 'Start another game',
   joinWaterHint: 'Switch off to play this game without them.',

@@ -77,10 +77,14 @@ export function TournamentGames({
   const [linking, setLinking] = useState<string | null>(null);
   const toLink = games?.find(({ id }) => id === linking);
   const [preparing, setPreparing] = useState(false);
-  /** The prepared game whose scorekeeper link is shown. */
-  const [sharing, setSharing] = useState<{ gameId: string; match: string } | null>(null);
+  /** The game whose scorekeeper link is shown. */
+  const [sharing, setSharing] = useState<{
+    gameId: string;
+    match: string;
+    started: boolean;
+  } | null>(null);
   const share = (game: OrganizerGame) =>
-    setSharing({ gameId: game.id, match: matchName(game, t)! });
+    setSharing({ gameId: game.id, match: matchName(game, t)!, started: game.summary !== null });
   usePreservedScroll(!active);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -134,7 +138,7 @@ export function TournamentGames({
                 )}
               </GameListRow>
               <div className="flex shrink-0 flex-col py-1">
-                {game.prepared && game.summary?.status !== 'finished' && (
+                {(game.summary ? game.summary.status !== 'finished' : game.prepared) && (
                   <button
                     type="button"
                     className={rowButton}
@@ -211,7 +215,7 @@ export function TournamentGames({
             tournamentId={tournamentId}
             onPrepared={(gameId, match) => {
               setPreparing(false);
-              setSharing({ gameId, match });
+              setSharing({ gameId, match, started: false });
             }}
             onExpired={onExpired}
             onClose={() => setPreparing(false)}

@@ -83,7 +83,9 @@ export default function App() {
 
   const routeRef = useRef(route);
   routeRef.current = route;
-  const { entries } = useTournament();
+  const { entries, released } = useTournament();
+  const releasedRef = useRef(released);
+  releasedRef.current = released;
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const prevGame = useRef({ phase: state.phase, id: state.id });
@@ -94,8 +96,10 @@ export default function App() {
     const at = routeRef.current.name;
     if (state.phase === 'config') {
       // After a tournament game, back to its link, where the next one is started.
+      // One this phone or tab has had to let go of leads to that game, not to the link.
       const token = entriesRef.current.find((e) => e.gameId === prev.id)?.token;
-      home(token === undefined ? undefined : { name: 'scorekeeper', token });
+      const gameId = releasedRef.current === prev.id ? prev.id : undefined;
+      home(token === undefined ? undefined : { name: 'scorekeeper', token, gameId });
     } else if (state.phase === 'game') {
       if (at === 'report') back({ name: 'game' });
       else if (at !== 'game') navigate({ name: 'game' });
@@ -167,7 +171,13 @@ export default function App() {
       case 'tournamentShare':
         return <OrganizerScreen route={route} onBack={() => back(phaseRoute(phase))} />;
       case 'scorekeeper':
-        return <ScorekeeperLinkScreen key={route.token} token={route.token} />;
+        return (
+          <ScorekeeperLinkScreen
+            key={`${route.token}/${route.gameId ?? ''}`}
+            token={route.token}
+            gameId={route.gameId}
+          />
+        );
       case 'publicTournament':
       case 'publicGame':
         return (

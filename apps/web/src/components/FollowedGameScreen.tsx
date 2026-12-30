@@ -1,4 +1,4 @@
-import { gameSummary, withTeamNames, type TeamNames } from '@scorekeeper/core';
+import { gameSummary, withTeamNames, type GameState, type TeamNames } from '@scorekeeper/core';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useLiveGame, type StoredEvents } from '../hooks/useLiveGame';
 import { useT } from '../i18n/useT';
@@ -21,7 +21,10 @@ interface Props {
   stored?: StoredEvents | null;
   /** Whatever would say that it goes on again is out of reach. */
   lost?: boolean;
-  onBack: () => void;
+  /** Left out by a page that is not opened from anywhere. */
+  onBack?: () => void;
+  /** What whoever opened it can do about it, at the foot of the window. */
+  bar?: (status: GameState['status']) => ReactNode;
   /**
    * Offers to watch the game's stream: its link as whoever opens the game knows it, until
    * the game's own stream says.
@@ -116,6 +119,7 @@ function Following(props: Props) {
         ) : (
           <LiveGameScreen onBack={onBack} watch={watch} problem={problem} />
         )}
+        {props.bar?.(state.status)}
       </DispatchCtx.Provider>
     </StateCtx.Provider>
   );
@@ -127,7 +131,7 @@ export function FollowMessage({
   action,
   children,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   action?: ReactNode;
   children: ReactNode;
 }) {

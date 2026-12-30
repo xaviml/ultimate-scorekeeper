@@ -92,6 +92,13 @@
       "when": 1798581615691,
       "tag": "0012_add_prepared_games",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798622712075,
+      "tag": "0013_add_seen_at_to_games",
+      "breakpoints": true
     }
   ]
 }
