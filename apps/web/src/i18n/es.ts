@@ -1446,7 +1446,7 @@ export const es: typeof en = {
   gameNoTeams: 'Nada registrado todavía',
   gameUnreadable:
     'Una parte de este partido no se puede leer, así que puede ir más avanzado de lo que se ve aquí.',
-  gameScorekeeper: 'Lleva el partido: {name}',
+  gameScorekeeper: 'Lo empezó: {name}',
   gameDelete: 'Eliminar {match}',
   gameDeleteConfirm: '¿Eliminar {match}, con su informe? No se puede deshacer.',
   gameDeleteConfirmNoTeams:

@@ -1446,7 +1446,7 @@ export const ca: typeof en = {
   gameNoTeams: 'Encara no hi ha res registrat',
   gameUnreadable:
     'Una part d’aquest partit no es pot llegir, així que pot anar més avançat del que es veu aquí.',
-  gameScorekeeper: 'Porta el partit: {name}',
+  gameScorekeeper: "L'ha començat: {name}",
   gameDelete: 'Eliminar {match}',
   gameDeleteConfirm: 'Eliminar {match}, amb el seu informe? No es pot desfer.',
   gameDeleteConfirmNoTeams: 'Eliminar aquest partit? Encara no té res a mostrar. No es pot desfer.',

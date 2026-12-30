@@ -1503,7 +1503,7 @@ export const en = {
   gameFinished: 'Finished',
   gameNoTeams: 'Nothing recorded yet',
   gameUnreadable: "Part of this game can't be read, so it may be further on than shown here.",
-  gameScorekeeper: 'Scorekeeper: {name}',
+  gameScorekeeper: 'Started by {name}',
   gameDelete: 'Delete {match}',
   gameDeleteConfirm: 'Delete {match}, with its report? This cannot be undone.',
   gameDeleteConfirmNoTeams: 'Delete this game? It has nothing to show yet. This cannot be undone.',

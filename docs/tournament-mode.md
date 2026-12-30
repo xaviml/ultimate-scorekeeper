@@ -79,7 +79,7 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Same teams in two games at once | Allowed without a warning; the organizer deletes the extra one                                                            |
 | Statistics                      | The organizer's choice for each division: goals and assists, turnovers, who turned it over and passes. Not lines, for now |
 | Changing a division's rules     | Only affects new games                                                                                                    |
-| Scorekeeper's name              | Only that of whoever starts the game, visible only to organizers                                                          |
+| Scorekeeper's name              | Only that of whoever starts the game, shown as such, visible only to organizers                                           |
 | Organizers                      | Several per tournament with the same permissions, invited by email                                                        |
 | Public link                     | Always available, also after the tournament ends                                                                          |
 
