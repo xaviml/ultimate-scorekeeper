@@ -1,0 +1,131 @@
+# Load test
+
+What tournament mode holds: scorekeepers sending their games and viewers following them live, at the same time. It decides the size of the server ([hosting.md](hosting.md)) with figures. By default it is an hour with 40 scorekeepers and 1,000 viewers.
+
+It is a [k6](https://grafana.com/docs/k6/latest/) script, [`apps/server/src/loadTest`](../apps/server/src/loadTest), run by hand. It only uses the addresses the app uses, so it needs nothing from the server but an organizer's sign-in link.
+
+## What it does
+
+1. **Prepares.** It signs in with the link, creates a tournament called "Load test" with its divisions, teams and scorekeeper links, and stores 12 games already over.
+2. **Scorekeepers.** Each opens a division's link, registers a game and sends each tap in a request of its own when it happens, about seven a minute with goals, turnovers and passes. Every 10 seconds the phone says it is there, and it keeps open the stream that tells of a change of control. The first games all start within two minutes, as a round does. When one ends, the next starts five minutes later.
+3. **Viewers.** They arrive over the first five minutes. Each follows the list of games for up to 10 minutes, and then opens a game: three out of four times one being played, whose stream it follows for 1 to 15 minutes, and otherwise one that is over, which it reads whole. Then it starts again.
+4. **Cleans up.** It deletes the games and divisions, signs out and prints the SQL that deletes what is left.
+
+The games are played through the app's own rules, and `loadTest.test.ts` checks on every pull request that the server still takes them.
+
+**The streams are real ones**, held open with [xk6-sse](https://github.com/phymbert/xk6-sse), since k6 alone waits for a response to end. It is on k6's list of extensions, so k6 downloads it by itself. The script asks for k6 2.3.0 with xk6-sse 0.2.0, whichever k6 is installed: with k6 2.4 that version does not work, and the one that does cannot be downloaded this way yet.
+
+**The limits per address stay as they are.** All the scorekeepers come from one address, like those of a venue's wifi, which is what the limits of the scorekeeper links are made for. 40 scorekeepers make about 300 requests of events a minute, and 1,200 are allowed. The script takes no more than 80 scorekeepers for that reason, and fails if a single request is turned away (`rate_limited`). The public page has no such limit.
+
+## Run it
+
+[Install k6](https://grafana.com/docs/k6/latest/set-up/install-k6/), 1.2 or later, and build the script after every change:
+
+```bash
+pnpm install
+pnpm --filter server load-test:build
+```
+
+Ask for a sign-in link, as the app does. `SITE` is the server's `PUBLIC_URL`:
+
+```bash
+SITE=http://localhost:3000
+curl -X POST "$SITE/api/auth/sign-in/magic-link" \
+  -H 'Content-Type: application/json' -H "Origin: $SITE" \
+  -d '{"email":"you@example.com","callbackURL":"/"}'
+```
+
+Copy the link from the email **without opening it**: it works once, for 15 minutes. The server tested is the one it leads to.
+
+```bash
+k6 run -e SIGN_IN_LINK='<link>' -e MINUTES=5 -e SCOREKEEPERS=10 -e VIEWERS=100 \
+  apps/server/dist/load-test.js
+```
+
+| Setting        | Default | What it is                                                |
+| -------------- | ------- | --------------------------------------------------------- |
+| `SIGN_IN_LINK` |         | Whole, as it came in the email                            |
+| `MINUTES`      | 60      | How long. Under five, few viewers get to open a game      |
+| `SCOREKEEPERS` | 40      | Games at the same time, up to 80                          |
+| `VIEWERS`      | 1000    | Viewers at the same time. Each takes about 1 MB of memory |
+
+To try it on your own machine the server needs `PUBLIC_URL`, `AUTH_SECRET` and somewhere to send email. [Mailpit](https://mailpit.axllent.org) catches it: `docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit`, with `SMTP_HOST=localhost`, `SMTP_PORT=1025` and `SMTP_FROM=test@example.com`, shows it on <http://localhost:8025>.
+
+### Against production
+
+It loads the real server and writes in the real database, so do it when nobody is using the app, and not on a day with a tournament.
+
+1. Take a copy of the database, or check that the provider keeps one.
+2. Close the previews: [Turn them off](hosting.md#turn-them-off). They share the server, and are not what is being measured.
+3. Run it from a computer with a cable and nothing else to do. Do not run it on the server.
+4. On the server, write down once a minute what the machine and each container use:
+
+   ```bash
+   nohup sh -c 'for i in $(seq 75); do date; free -m; vmstat 1 2 | tail -1; docker stats --no-stream; sleep 57; done' > /root/load-test.txt &
+   ```
+
+5. Start with `MINUTES=5`. It says whether Cloudflare lets a thousand connections from one address through: if it does not, `streams_refused` and `streams_cut` go up, and what is being measured is Cloudflare, not the server.
+6. Run the whole hour, with a new sign-in link and no other setting.
+7. Delete what is left. The API cannot delete a tournament, so its row stays until the SQL printed at the end is run in the database:
+
+   ```sql
+   delete from tournaments where id = '<the one it printed>';
+   ```
+
+   If k6 was killed and cleaned nothing, that same line deletes everything: the games and events go with their tournament. Its id is in `select id, slug, starts_on from tournaments where name = 'Load test';`
+
+8. Turn the previews on again.
+
+## Read the results
+
+k6 ends with an error if one of these is not met:
+
+| Figure                           | What it is                                                     | Limit                    |
+| -------------------------------- | -------------------------------------------------------------- | ------------------------ |
+| `event_delivery`                 | From a scorekeeper's tap to a viewer's phone                   | 95% in 1 s, 99% in 3 s   |
+| `list_opening`                   | From opening the public page to seeing the games               | 95% in 2 s               |
+| `http_req_duration{name:events}` | Storing a tap                                                  | 95% in 0.5 s, 99% in 2 s |
+| `http_req_failed{name:events}`   | Taps that had to be sent again                                 | Under 0.1%               |
+| `events_refused`, `rate_limited` | Events the server did not take, and requests over a limit      | None                     |
+| `streams_refused`, `streams_cut` | Streams that did not open, or ended without the viewer leaving | None                     |
+
+The general `http_req_duration` says nothing: it counts how long the streams were open.
+
+Then the server's own figures decide. The server is one Node process, so **it can use one processor and no more**: `docker stats` shows that as 100%, whatever the machine has.
+
+| In the hour, after everyone has arrived                                | Decision                                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| All the limits met, the server under 60% and memory to spare           | Stay on CX23                                                                                       |
+| The server's process close to 100%                                     | A second instance. A CX33 alone does not help, since one process does not use its other processors |
+| The machine short of processor or memory, but not the server's process | CX33                                                                                               |
+| Limits not met with the machine idle                                   | Look at the database and at Cloudflare first. A larger server changes nothing                      |
+
+## Results
+
+### Production, one hour
+
+**Pending.** This is the run that decides, on the CX23 with Caddy, Cloudflare and the managed database in between. Write here the date, the figures of the table above, and the highest processor and memory use of the server's container and of the machine.
+
+### A developer's machine, five minutes (30 December 2026)
+
+This checks the test, **not the size of the server**. The server ran without Caddy or Cloudflare on two processors of a desktop AMD Ryzen 7 7800X3D, far faster than a CX23's, with Postgres and k6 on the same machine and so no network.
+
+40 scorekeepers and 1,000 viewers, with everyone connected for the last four minutes:
+
+| Figure                                             | Result                     |
+| -------------------------------------------------- | -------------------------- |
+| `event_delivery`                                   | 95% in 27 ms, 99% in 33 ms |
+| `list_opening`                                     | 95% in 5 ms                |
+| `http_req_duration{name:events}`                   | 95% in 22 ms, 99% in 28 ms |
+| Taps failed, events refused, requests over a limit | 0                          |
+| Streams refused or cut                             | 0                          |
+| Messages received by the viewers                   | 130,017 (78 MB)            |
+| The server's process, with everyone connected      | About 3% of a processor    |
+| Its memory, at most                                | 178 MB                     |
+| k6's memory                                        | 1.1 GB                     |
+
+In another run the server was killed halfway and started again. The test failed, as it should, for the 68 streams cut, and every event was stored all the same.
+
+### Decision
+
+**Stay on CX23**, provisionally: until the hour in production confirms it, this rests on the use expected and not on a measurement of that server. At first that is 10 to 20 people at once, and the run above, with fifty times as many, shows nothing in the server that grows out of hand. The hour in production has to be done before the first large tournament, and [Read the results](#read-the-results) says what would change the decision.

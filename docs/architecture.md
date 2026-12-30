@@ -310,7 +310,8 @@ Moving the share server into ours is a separate step too (see [Web app addresses
 - To grow: first a larger Hetzner plan (CX33), then more instances behind a load balancer.
 - A finished game rarely changes, and a correction has another address, so the public page reads them from Cloudflare's cache (see [The public page](#the-public-page)).
 - When an event arrives, the server serializes it once and sends that same text to every viewer.
-- A load test before the first large tournament decides the server size.
+- The server is one Node process, which uses one processor. A plan with more of them relieves what else runs on the machine, not that process.
+- A [load test](load-test.md) before the first large tournament decides the server size.
 
 ## Local development
 
