@@ -371,17 +371,17 @@ describe('a game already started', () => {
   });
 });
 
+/** Plays a point and leaves the game, which files it. */
+async function playAndLeave() {
+  await score();
+  await press('Menu');
+  await press('End game');
+  await press('End game');
+  await waitFor(() => expect(location.pathname).toBe('/report'));
+}
+
 describe('match history', () => {
   const row = () => document.querySelector<HTMLElement>('[data-tournament-game]')!;
-
-  /** Plays a point and leaves the game, which files it. */
-  async function playAndLeave() {
-    await score();
-    await press('Menu');
-    await press('End game');
-    await press('End game');
-    await waitFor(() => expect(location.pathname).toBe('/report'));
-  }
 
   async function playTournamentGame() {
     await openApp('/join/abc');
@@ -516,6 +516,29 @@ describe('a prepared game’s link', () => {
     await openApp('/join/abc');
     await button('Continue game');
     expect(screen.queryByRole('button', { name: 'Start another game' })).toBeNull();
+  });
+
+  it('files its game in match history as a tournament’s, and goes on once deleted there', async () => {
+    prepare();
+    await openApp('/join/abc');
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    await playAndLeave();
+    await waitFor(() => expect(onServer().phase).toBe('report'));
+    server.game!.started = true;
+
+    await openApp('/history');
+    expect(screen.getByText('Tournament')).toBeInTheDocument();
+    expect(await screen.findByText('Shared')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    await press(/^Delete RAVENS/);
+    await press('Delete game');
+
+    await openApp('/join/abc');
+    expect(await button('Continue game')).toBeInTheDocument();
   });
 
   it('lists what was not sent once someone else has control', async () => {
