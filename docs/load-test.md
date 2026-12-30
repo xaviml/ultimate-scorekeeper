@@ -49,6 +49,10 @@ k6 run -e SIGN_IN_LINK='<link>' -e MINUTES=5 -e SCOREKEEPERS=10 -e VIEWERS=100 \
 | `SCOREKEEPERS` | 40      | Games at the same time, up to 80                          |
 | `VIEWERS`      | 1000    | Viewers at the same time. Each takes about 1 MB of memory |
 
+To keep what it prints, add `2>&1 | tee -i load-test.txt` at the end. The `-i` matters: without it, Ctrl+C stops `tee` too, before the cleaning up is written.
+
+**To stop it, press Ctrl+C once** and wait for it to say what it has deleted. A second Ctrl+C leaves at once, without deleting anything.
+
 To try it on your own machine the server needs `PUBLIC_URL`, `AUTH_SECRET` and somewhere to send email. [Mailpit](https://mailpit.axllent.org) catches it: `docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit`, with `SMTP_HOST=localhost`, `SMTP_PORT=1025` and `SMTP_FROM=test@example.com`, shows it on <http://localhost:8025>.
 
 ### Against production
@@ -56,7 +60,7 @@ To try it on your own machine the server needs `PUBLIC_URL`, `AUTH_SECRET` and s
 It loads the real server and writes in the real database, so do it when nobody is using the app, and not on a day with a tournament.
 
 1. Take a copy of the database, or check that the provider keeps one.
-2. Close the previews: [Turn them off](hosting.md#turn-them-off). They share the server, and are not what is being measured.
+2. Close the previews: [Turn them off](hosting.md#turn-them-off). They share the server, and are not what is being measured. Do not merge to `main` until the test ends: a deploy restarts the server and cuts every stream.
 3. Run it from a computer with a cable and nothing else to do. Do not run it on the server.
 4. On the server, write down once a minute what the machine and each container use:
 
