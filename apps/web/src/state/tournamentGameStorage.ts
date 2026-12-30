@@ -1,4 +1,5 @@
 import type { GameEvent } from '@scorekeeper/core';
+import { isOutboxStop, type OutboxStop } from './outboxStop';
 import { isTapped } from './unsentActions';
 
 /**
@@ -18,8 +19,8 @@ export interface TournamentGame {
   events: readonly GameEvent[];
   /** The server has the events up to this order. */
   confirmed: number;
-  /** The game's control number once this phone was told it had lost it. */
-  lostControlTo: number | null;
+  /** Why the server last turned the events away, until some get through. */
+  stop: OutboxStop | null;
   /** The control number this phone scores it with. 1 unless it has taken it over. */
   control?: number;
   /** What was never sent from before this phone took the game back, the latest last. */
@@ -48,13 +49,13 @@ function read(key: string): StoredGame | null {
   try {
     const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<StoredGame> | null;
     if (!Array.isArray(stored?.events) || !stored.events.every(isEventAt)) return null;
-    const { events, confirmed, lostControlTo, control, unsent, savedAtMs } = stored;
+    const { events, confirmed, stop, control, unsent, savedAtMs } = stored;
     const counted = Number.isInteger(confirmed) && confirmed! >= 0 && confirmed! <= events.length;
     return {
       events,
       // Sending again what the server has is harmless; skipping what it lacks is not.
       confirmed: counted ? confirmed! : 0,
-      lostControlTo: typeof lostControlTo === 'number' ? lostControlTo : null,
+      stop: isOutboxStop(stop) ? stop : null,
       // Left out when they say nothing, as in most games.
       ...(typeof control === 'number' && control > 1 && { control }),
       ...(Array.isArray(unsent) && unsent.length > 0 && { unsent }),
@@ -148,27 +149,30 @@ export function takeTournamentGame(
   return write(key, {
     events,
     confirmed: events.length,
-    lostControlTo: null,
+    stop: null,
     control,
     unsent,
     savedAtMs: Date.now(),
   });
 }
 
+/** Whether there is something the scorekeeper did among what the server does not have. */
+export const hasUnsent = ({ events, confirmed }: UnsentList) =>
+  events.slice(confirmed).some(isTapped);
+
 /** Each time this phone was left with actions it could not send because another had taken over. */
 export function unsentLists(game: TournamentGame | null): UnsentList[] {
   if (!game) return [];
-  const { events, confirmed, lostControlTo, unsent = [] } = game;
-  return [...unsent, ...(lostControlTo === null ? [] : [{ events, confirmed }])].filter((list) =>
-    list.events.slice(list.confirmed).some(isTapped),
-  );
+  const { events, confirmed, stop, unsent = [] } = game;
+  const lost = stop?.reason === 'wrongControl' ? [{ events, confirmed }] : [];
+  return [...unsent, ...lost].filter(hasUnsent);
 }
 
 /** Keeps what was not sent listed once another phone has control. */
 export function markControlLost(gameId: string, control: number): void {
   const game = loadTournamentGame(gameId);
   if (game && game.confirmed < game.events.length)
-    saveTournamentGame(gameId, { ...game, lostControlTo: control });
+    saveTournamentGame(gameId, { ...game, stop: { reason: 'wrongControl', control } });
 }
 
 function write(key: string, stored: StoredGame): boolean {

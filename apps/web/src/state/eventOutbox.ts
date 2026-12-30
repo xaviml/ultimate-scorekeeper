@@ -1,9 +1,6 @@
-import {
-  MAX_EVENTS_PER_REQUEST,
-  type EventBatchAnswer,
-  type EventBatchRefusal,
-} from '@scorekeeper/contracts';
+import { MAX_EVENTS_PER_REQUEST, type EventBatchAnswer } from '@scorekeeper/contracts';
 import type { GameEvent } from '@scorekeeper/core';
+import { isFinal, type OutboxStop } from './outboxStop';
 import { clearSentGames, loadTournamentGame, saveTournamentGame } from './tournamentGameStorage';
 import type { Answer } from './tournamentsApi';
 
@@ -22,18 +19,15 @@ export type DeliverEvents = (
   signal: AbortSignal,
 ) => Promise<Answer<EventBatchAnswer>>;
 
-/** Why nothing else will be sent: waiting does not change it. */
-export type OutboxStop =
-  | Exclude<EventBatchRefusal, { reason: 'gap' }>
-  /** The request itself was turned away, whatever was in it. */
-  | { reason: 'rejected'; status: number };
-
 export interface OutboxStatus {
   /** What the server is not known to have, in order. */
   pending: readonly GameEvent[];
   /** The last try did not get through, and there will be another. */
   offline: boolean;
-  /** Null while it is sending, or would be if there were anything to send. */
+  /**
+   * Why nothing else is being sent, which waiting does not change. Null while it is
+   * sending, or would be if there were anything to send.
+   */
   stopped: OutboxStop | null;
   /** False when the phone could not store the game, which then lives only in memory. */
   stored: boolean;
@@ -69,10 +63,10 @@ export function openOutbox({
   const kept = loadTournamentGame(gameId);
   let events = kept?.events ?? [];
   let confirmed = kept?.confirmed ?? 0;
-  // Only losing control outlives a reload: a new version of the app or of the server can
-  // solve the other reasons, so those are asked about again.
-  let stopped: OutboxStop | null =
-    kept?.lostControlTo != null ? { reason: 'wrongControl', control: kept.lostControlTo } : null;
+  // Why the server turned the events away, stored until some get through, so that the
+  // phone can still say it after a reload. Only a final reason is not asked about again.
+  let refusal = kept?.stop ?? null;
+  let stopped = refusal && isFinal(refusal) ? refusal : null;
   let offline = false;
   let stored = true;
 
@@ -85,9 +79,8 @@ export function openOutbox({
 
   const publish = () => onChange({ pending: events.slice(confirmed), offline, stopped, stored });
   const save = () => {
-    const lostControlTo = stopped?.reason === 'wrongControl' ? stopped.control : null;
     const control = kept?.control;
-    stored = saveTournamentGame(gameId, { events, confirmed, lostControlTo, control });
+    stored = saveTournamentGame(gameId, { events, confirmed, stop: refusal, control });
   };
 
   /** Status 0 when no answer came in time. */
@@ -122,7 +115,7 @@ export function openOutbox({
    */
   const refused = (batch: readonly GameEvent[], reason: OutboxStop) => {
     if (batch.length > 1) batchSize = Math.floor(batch.length / 2);
-    else stopped = reason;
+    else stopped = refusal = reason;
   };
 
   const take = (batch: readonly GameEvent[], answer: Answer<EventBatchAnswer>) => {
@@ -131,6 +124,7 @@ export function openOutbox({
     retryMs = RETRY_MS;
     if (!answer.ok) return refused(batch, { reason: 'rejected', status: answer.status });
     if (answer.data.ok) {
+      refusal = null;
       confirmed = batch[batch.length - 1].order;
     } else if (answer.data.reason === 'gap') {
       // The server has less than it said, as after restoring a backup. A gap further on
