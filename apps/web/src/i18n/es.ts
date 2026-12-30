@@ -1377,6 +1377,12 @@ export const es: typeof en = {
   tournamentDetails: 'Datos',
   tournamentEdit: 'Editar',
   tournamentEditTitle: 'Editar datos',
+  tournamentDelete: 'Eliminar torneo',
+  tournamentDeleteTitle: '¿Eliminar este torneo?',
+  tournamentDeleteConfirm:
+    '¿Eliminar "{name}", con sus divisiones, equipos y enlaces? No se puede deshacer.',
+  tournamentHasGames:
+    '"{name}" tiene partidos ya empezados, así que no se puede eliminar. Elimínalos antes, en Partidos.',
   tournamentCreate: 'Crear',
   tournamentName: 'Nombre',
   tournamentStartsOn: 'Primer día',

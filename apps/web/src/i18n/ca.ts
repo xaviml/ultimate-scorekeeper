@@ -1377,6 +1377,12 @@ export const ca: typeof en = {
   tournamentDetails: 'Dades',
   tournamentEdit: 'Editar',
   tournamentEditTitle: 'Editar les dades',
+  tournamentDelete: 'Eliminar torneig',
+  tournamentDeleteTitle: 'Eliminar aquest torneig?',
+  tournamentDeleteConfirm:
+    'Eliminar "{name}", amb les seves divisions, equips i enllaços? No es pot desfer.',
+  tournamentHasGames:
+    '"{name}" té partits ja començats, així que no es pot eliminar. Elimina\'ls abans, a Partits.',
   tournamentCreate: 'Crear',
   tournamentName: 'Nom',
   tournamentStartsOn: 'Primer dia',

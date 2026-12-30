@@ -4,14 +4,14 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { back, navigate } from '../hooks/useRoute';
 import { useT } from '../i18n/useT';
 import { formatDays } from '../state/dateFormat';
-import { editTournament, fetchTournament } from '../state/tournamentsApi';
+import { editTournament, fetchTournament, removeTournament } from '../state/tournamentsApi';
 import { DivisionList } from './DivisionList';
-import { ChevronRightIcon, LinkIcon, PencilIcon, PlayIcon, TrophyIcon } from './icons';
+import { BinIcon, ChevronRightIcon, LinkIcon, PencilIcon, PlayIcon, TrophyIcon } from './icons';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentDialog } from './TournamentDialog';
 import { TournamentOrganizers } from './TournamentOrganizers';
-import { Refusal, TournamentStatusTag } from './tournamentParts';
+import { ConfirmRemoveDialog, Refusal, TournamentStatusTag } from './tournamentParts';
 import {
   bodyText,
   cardAction,
@@ -27,7 +27,7 @@ import {
 
 /**
  * One tournament (/organize/<id>), where its organizers edit its details, divisions and
- * organizers, and find its games and links.
+ * organizers, find its games and links, and delete it.
  */
 export function TournamentPage({
   id,
@@ -43,15 +43,17 @@ export function TournamentPage({
   const load = useCallback(() => fetchTournament(id), [id]);
   const { answer, setAnswer, retry } = useAnswer(load, onExpired);
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const tournament = answer?.ok ? answer.data : null;
   usePreservedScroll(covered);
+  const toList = () => back({ name: 'organize', failed: false });
 
   return (
     <div hidden={covered} className={`${pageClass} pb-10`}>
       <PageHeader
         title={tournament?.name ?? t('tournamentTitle')}
         backLabel={t('btnBack')}
-        onBack={() => back({ name: 'organize', failed: false })}
+        onBack={toList}
       />
       {tournament ? (
         <div className={pageBody}>
@@ -101,8 +103,16 @@ export function TournamentPage({
             <div className={mainColumn}>
               <DivisionList tournamentId={id} onExpired={onExpired} />
             </div>
-            <div className={sideColumn}>
+            <div className={`${sideColumn} space-y-4`}>
               <TournamentOrganizers id={id} onExpired={onExpired} />
+              <button
+                type="button"
+                className="mx-auto flex min-h-11 items-center gap-1.5 px-3 text-xs text-danger active:scale-[0.99]"
+                onClick={() => setRemoving(true)}
+              >
+                <BinIcon size="w-3.5 h-3.5" />
+                {t('tournamentDelete')}
+              </button>
             </div>
           </div>
         </div>
@@ -128,6 +138,18 @@ export function TournamentPage({
           }}
           onExpired={onExpired}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {removing && tournament && (
+        <ConfirmRemoveDialog
+          title={t('tournamentDeleteTitle')}
+          question={t('tournamentDeleteConfirm', { name: tournament.name })}
+          confirmLabel={t('tournamentDelete')}
+          blocked={t('tournamentHasGames', { name: tournament.name })}
+          remove={() => removeTournament(id)}
+          onRemoved={toList}
+          onExpired={onExpired}
+          onClose={() => setRemoving(false)}
         />
       )}
     </div>
