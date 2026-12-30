@@ -228,7 +228,7 @@ describe('taking a game over', () => {
     expect(await answer(await sendEvents(next, 2))).toEqual({ ok: true, last: 3 });
   });
 
-  it('leaves a finished game with whoever had it', async () => {
+  it('leaves a finished game with whoever had it, who can still correct it', async () => {
     const game = tap(
       played({ targetScore: 1 }, { type: 'BEGIN_PLAY' }),
       1,
@@ -244,6 +244,15 @@ describe('taking a game over', () => {
     expect(game.state.status).toBe('finished');
     expect(await take(game.state.id)).toEqual({ ok: false, reason: 'finished' });
     expect(await stored()).toMatchObject([{ control: 1 }]);
+
+    // There is no time limit: undoing the last goal puts the game back in progress.
+    const corrected = tap(game, 1, { type: 'UNDO_GOAL', team: 'A' });
+    expect(corrected.state.status).not.toBe('finished');
+    expect(await answer(await sendEvents(corrected, game.events.length))).toEqual({
+      ok: true,
+      last: corrected.events.length,
+    });
+    expect(await take(game.state.id)).toMatchObject({ ok: true, control: 2 });
   });
 
   it('is not for a game the link does not reach, or through a revoked one', async () => {
