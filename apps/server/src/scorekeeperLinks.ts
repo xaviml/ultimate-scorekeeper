@@ -332,6 +332,7 @@ export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string)
     if (!UUID.test(gameId)) return c.body(null, 400);
     const registered = await registerGame(db, link, gameId, c.req.valid('json'));
     if (registered === 'invalid') return c.body(null, 400);
+    if (registered === 'removed') return c.body(null, 404);
     return c.json(registered);
   });
 
