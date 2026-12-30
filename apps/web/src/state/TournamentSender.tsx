@@ -7,7 +7,7 @@ import type { TournamentEntry } from './tournamentEntries';
 
 /** Sends one tournament game's events to our server for as long as it is mounted. */
 export function TournamentSender({
-  entry: { gameId, token, control = 1 },
+  entry: { gameId, token, control = 1, ownLink },
   events,
   onStatus,
 }: {
@@ -18,8 +18,15 @@ export function TournamentSender({
   onStatus?: (key: string, status: OutboxStatus) => void;
 }) {
   const deliver = useCallback<DeliverEvents>(
-    (batch, signal) => sendGameEvents(token, gameId, batch, signal),
-    [token, gameId],
+    async (batch, signal) => {
+      const answer = await sendGameEvents(token, gameId, batch, signal);
+      // A game's own link is removed only with its game, a revoked one being kept: for
+      // one of those, no such link means no such game.
+      return ownLink && !answer.ok && answer.status === 404
+        ? { ok: true, data: { ok: false, reason: 'noSuchGame' } }
+        : answer;
+    },
+    [token, gameId, ownLink],
   );
   const { pending, offline, stopped, stored } = useEventOutbox(gameId, events, deliver);
   useEffect(

@@ -233,6 +233,7 @@ The outbox ([`eventOutbox.ts`](../apps/web/src/state/eventOutbox.ts), and the `u
   | The link does not exist (404)         | No    | Asked about again when the app is opened                                                                          |
   | The server does not accept the events | No    | Asked about again when the app is opened, since a new version of the app or of the server may solve it            |
 
+- **A game's own link goes with the game.** It is removed with it, so the server can only answer that there is no such link. A revoked link is kept, so for a game's own link the phone reads that 404 as the game having been removed ([`TournamentSender.tsx`](../apps/web/src/state/TournamentSender.tsx)).
 - **Cleaning up.** A game sent whole is removed a day after its last change, or before if the storage is full. One with unsent events stays until it is discarded.
 
 The request and its answer are in [`gameEventBatch.ts`](../packages/contracts/src/gameEventBatch.ts). An answer about the events, a refusal included, is a 200; any other status is about the request.
