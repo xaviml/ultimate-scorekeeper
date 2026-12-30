@@ -7,7 +7,7 @@ import { gameProgress } from '../state/gameList';
 import { GameProgressTag } from './GameListRow';
 import { LiveGameScreen } from './LiveGameScreen';
 import { PageHeader } from './PageHeader';
-import { ReportErrorBoundary } from './ReportErrorBoundary';
+import { ErrorBoundary } from './ErrorBoundary';
 import ReportScreen from './ReportScreen';
 import { SectionCard } from './SectionCard';
 import { bodyText, narrowBody, pageClass } from './ui';
@@ -47,11 +47,11 @@ interface Props {
 export function FollowedGameScreen(props: Props) {
   const { t } = useT();
   return (
-    <ReportErrorBoundary
+    <ErrorBoundary
       fallback={<FollowMessage onBack={props.onBack}>{t('followCannotShow')}</FollowMessage>}
     >
       <Following {...props} />
-    </ReportErrorBoundary>
+    </ErrorBoundary>
   );
 }
 

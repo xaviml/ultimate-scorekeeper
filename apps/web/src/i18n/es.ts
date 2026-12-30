@@ -444,6 +444,18 @@ export const es: typeof en = {
     'Volverás a la configuración del partido. Se perderán el marcador y el tiempo actuales.',
   confirmLeaveGameTitle: '¿Salir del partido?',
   btnLeaveGameConfirm: 'Salir',
+  crashTitle: 'Algo ha salido mal',
+  crashMessage:
+    'La app ha tenido un problema y no puede mostrar esta página. Recárgala para volver a intentarlo.',
+  crashGameKept:
+    'El partido está guardado. Al recargar volverás a él: comprueba que esté lo último que anotaste.',
+  crashAgain: 'Si esta página vuelve a salir, abre la app sin este partido.',
+  btnReload: 'Recargar',
+  btnOpenWithoutGame: 'Abrir sin este partido',
+  btnGoToSetup: 'Ir a la configuración',
+  crashLeaveTournament:
+    'Volverás a la configuración del partido. El partido se queda en este teléfono, con lo que falte por enviar. Si no ha terminado, abre su enlace de anotador para seguir con él.',
+  crashLeaveFiled: 'Volverás a la configuración del partido. El partido se queda en el historial.',
   btnCancel: 'Cancelar',
   btnConfirm: 'Terminar partido',
   btnDone: 'Listo',
