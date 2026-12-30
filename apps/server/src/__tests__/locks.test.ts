@@ -8,6 +8,7 @@ import * as schema from '../db/schema';
 import { appendEvents, readEvents, type GameRef } from '../gameEvents';
 import { takeControl, type LinkScope } from '../linkGames';
 import { createLiveEvents, type LiveEvents } from '../liveEvents';
+import { withinLimit } from '../rateLimit';
 import { newLinkSecrets } from '../scorekeeperLinks';
 import { openTestDatabase, TEST_DATABASE_URL } from './realPostgres';
 import { recordGame } from './recordedGame';
@@ -59,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
 
   beforeEach(async () => {
     await db.delete(schema.tournaments);
-    await db.delete(schema.rateLimits);
+    await db.delete(schema.requestCounts);
     await db.delete(schema.users);
     await db.insert(schema.users).values([
       { id: ADA, name: 'Ada', email: 'ada@example.com', emailVerified: true },
@@ -496,6 +497,28 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
         expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: ADA }]);
       });
     });
+  });
+
+  it('counting a request does not wait for an ended count that another one holds', async () => {
+    const counts = schema.requestCounts;
+    const stored = async () => (await db.select().from(counts)).map(({ key }) => key).sort();
+    await db.insert(counts).values({ key: 'ended', count: 1, expiresAt: new Date(0) });
+
+    let counting: Promise<boolean> | undefined;
+    let fits: boolean | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        await tx.select().from(counts).for('update');
+        counting = withinLimit(db, 'first', 1, 3_600_000).then((answer) => (fits = answer));
+        await expect.poll(() => fits).toBe(true);
+      });
+    } finally {
+      await counting;
+    }
+    expect(await stored()).toEqual(['ended', 'first']);
+
+    await withinLimit(db, 'second', 1, 3_600_000);
+    expect(await stored()).toEqual(['first', 'second']);
   });
 
   it('whoever follows a game is told of each event through LISTEN', async () => {
