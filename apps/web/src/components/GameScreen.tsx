@@ -1444,7 +1444,9 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           the game and rarely asked mid-game, and once a cap moves it the cap chip
           on the board says so (the setup dialog in the menu has the rest). */}
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 lscape:py-0.5 text-sm lscape:text-[11px] bg-panel border-b border-line shrink-0">
-        <span className="flex items-baseline gap-2 min-w-0 justify-self-start">
+        {/* `max-w-full`: aligned to the start, it would grow as wide as a long field
+            name and run into the clock, where it has to truncate it instead. */}
+        <span className="flex items-baseline gap-2 min-w-0 max-w-full justify-self-start">
           <span className="font-board font-semibold uppercase tracking-wide truncate">
             {t('field', { n: state.config.fieldNumber })}
           </span>

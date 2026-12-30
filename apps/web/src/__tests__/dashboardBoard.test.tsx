@@ -50,6 +50,13 @@ describe('the score board', () => {
     expect(header.lastElementChild).toHaveAttribute('aria-label', 'Menu');
   });
 
+  // jsdom lays nothing out, so the class is the contract: without it a long field
+  // name pushes the half into the clock at 360 px.
+  it('keeps a long field name inside its own side of the header', () => {
+    mount(game());
+    expect(document.querySelector('header > span')).toHaveClass('max-w-full');
+  });
+
   it('marks the team holding the disc beside its name', () => {
     const state = game();
     mount(state);
