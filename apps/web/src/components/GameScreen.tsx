@@ -40,6 +40,7 @@ import { navigate } from '../hooks/useRoute';
 import { newGameAsksFirst } from '../state/newGame';
 import { loadTournamentGame, unsentLists } from '../state/tournamentGameStorage';
 import { useLongPress } from '../hooks/useLongPress';
+import { useShortScreen } from '../hooks/useShortScreen';
 import { haptic } from '../audio/haptics';
 import { AssistanceBar } from './AssistanceBar';
 import { AssistGoalDialog } from './AssistGoalDialog';
@@ -552,6 +553,12 @@ function linePromptVisible(state: GameState): boolean {
   return canSetLine(state).ok && state.pointLine.length === 0;
 }
 
+/** Whether PromptRow has anything to show: `goal` is the team still waiting for its players. */
+function promptsDue(state: GameState, goal: TeamId | null): boolean {
+  if (state.pendingStoppage && !state.pendingStoppage.clockStopped) return false;
+  return linePromptVisible(state) || goal !== null;
+}
+
 // Grey, not amber: these can wait for a free moment, and amber means "now" — it is
 // what "Pull thrown" right above them is saying. An outline rather than a tile, so
 // the row still reads as something left to answer.
@@ -592,9 +599,8 @@ function PromptRow({
 }) {
   const state = useGame();
   const { t } = useT();
-  if (state.pendingStoppage && !state.pendingStoppage.clockStopped) return null;
+  if (!promptsDue(state, goal)) return null;
   const line = linePromptVisible(state);
-  if (!line && goal === null) return null;
 
   return (
     <div className={`grid gap-2 lscape:gap-1 ${line && goal !== null ? 'grid-cols-2' : ''}`}>
@@ -614,7 +620,7 @@ function PromptRow({
                 ...teamOutline(state.config.teams[goal].color),
               }}
             />
-            <span className="truncate">
+            <span className="min-w-0">
               {t('goalPromptBtn', { score: `${state.scores.A}-${state.scores.B}` })}
             </span>
           </span>
@@ -1129,6 +1135,26 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
     setShowGoalDialog(false);
   };
 
+  // A short screen has no height for another row, so the prompts go in the action
+  // slot: in the live statistics' place while the disc is live, and beside the
+  // slot's button the rest of the time.
+  const promptGoal = pendingAssistPoint?.scoredBy ?? null;
+  const shortScreen = useShortScreen();
+  const promptsInSlot = shortScreen && state.pendingCall === null && promptsDue(state, promptGoal);
+  const promptsBesideButton = promptsInSlot && actionRowStatus !== null;
+  // The slot's button stays the wider one: it is the one tapped in a hurry.
+  const besideWidth =
+    linePromptVisible(state) && promptGoal !== null
+      ? 'w-[54%] shrink-0 [&_button]:px-1'
+      : 'w-1/3 shrink-0';
+  const prompts = (
+    <PromptRow
+      goal={promptGoal}
+      onOpenLine={() => setShowLine(true)}
+      onOpenGoal={() => setShowGoalDialog(true)}
+    />
+  );
+
   const openEndGameConfirm = () => {
     setShowEndGameConfirm(true);
     sessionStorage.setItem(END_GAME_CONFIRM_KEY, '1');
@@ -1444,7 +1470,9 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           the game and rarely asked mid-game, and once a cap moves it the cap chip
           on the board says so (the setup dialog in the menu has the rest). */}
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 lscape:py-0.5 text-sm lscape:text-[11px] bg-panel border-b border-line shrink-0">
-        <span className="flex items-baseline gap-2 min-w-0 justify-self-start">
+        {/* `max-w-full`: aligned to the start, it would grow as wide as a long field
+            name and run into the clock, where it has to truncate it instead. */}
+        <span className="flex items-baseline gap-2 min-w-0 max-w-full justify-self-start">
           <span className="font-board font-semibold uppercase tracking-wide truncate">
             {t('field', { n: state.config.fieldNumber })}
           </span>
@@ -1607,9 +1635,13 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           volunteer's finger already was tapping to score. A fixed-height slot
           keeps the score panel boundary stable so that never happens. */}
       <div
-        className={`min-h-[72px] lscape:min-h-10 px-3 lscape:px-2 py-2 lscape:py-1 bg-panel shrink-0 flex items-center ${
-          possessionRule ? '' : 'border-t border-line'
-        }`}
+        className={`min-h-[72px] lscape:min-h-10 px-3 lscape:px-2 py-2 lscape:py-1 bg-panel shrink-0 flex ${
+          // Sharing the row, a label takes two or three lines: set tighter, so that
+          // the slot keeps its height.
+          promptsBesideButton
+            ? 'items-stretch gap-3 [&_button]:py-1 [&_button]:leading-tight [&>button]:text-sm'
+            : 'items-center'
+        } ${possessionRule ? '' : 'border-t border-line'}`}
       >
         {/* The three call answers take this slot when one is open. They can never
             collide with the buttons below: every status that puts a button here is
@@ -1675,7 +1707,13 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
         {/* While the disc is live the slot is otherwise empty — live stats fill
             it, and hide themselves the instant a call's answers need the space
             (see StatsSlot, which self-gates the same way CallResolutionRow does). */}
-        <StatsSlot />
+        {promptsInSlot ? (
+          <div className={`[&>div]:h-full ${promptsBesideButton ? besideWidth : 'w-full'}`}>
+            {prompts}
+          </div>
+        ) : (
+          <StatsSlot />
+        )}
       </div>
 
       {/* Clocks + actions */}
@@ -1685,12 +1723,9 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
             at once anyway, since an open stoppage means playHalted. */}
         <StoppageResolutionRow />
 
-        {/* The same slot, when it is free: who is on for this point, who scored the last. */}
-        <PromptRow
-          goal={pendingAssistPoint?.scoredBy ?? null}
-          onOpenLine={() => setShowLine(true)}
-          onOpenGoal={() => setShowGoalDialog(true)}
-        />
+        {/* The same slot, when it is free: who is on for this point, who scored the
+            last. On a short screen they are in the action slot. */}
+        {!promptsInSlot && prompts}
 
         {/* Clocks and action buttons stack in portrait; landscape has the height to
             spare but not the width, so they share one row instead — clocks first,
@@ -1790,7 +1825,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
           <div
             className={
               twoColumnActions
-                ? 'grid grid-cols-2 gap-2 h-[160px] lscape:h-auto lscape:grid-cols-5 lscape:gap-1 lscape:flex-1'
+                ? `grid grid-cols-2 gap-2 ${shortScreen ? 'h-[148px]' : 'h-[160px]'} lscape:h-auto lscape:grid-cols-5 lscape:gap-1 lscape:flex-1`
                 : `grid ${actionRowColsClass} gap-2 lscape:gap-1 lscape:flex-1`
             }
           >

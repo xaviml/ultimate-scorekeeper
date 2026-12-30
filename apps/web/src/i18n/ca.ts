@@ -1109,7 +1109,7 @@ export const ca: typeof en = {
   statsGuideTour1:
     'La barra de possessió: una franja fina entre els panells i els botons, plena del costat de qui té el disc. Només es dibuixa si es registren pèrdues, i només s\u2019encén amb el disc en joc.',
   statsGuideTour2:
-    'Les estadístiques en directe, al buit que fa servir el botó ambre quan n\u2019hi ha. Tres pàgines, que es passen amb les fletxes dels costats — vegeu més avall.',
+    'Les estadístiques en directe, al buit que fa servir el botó ambre quan n\u2019hi ha. Tres pàgines, que es passen amb les fletxes dels costats — vegeu més avall. En un mòbil petit, un botó de golejador o de línia pendent ocupa el seu lloc fins que responguis.',
   statsGuideTour3:
     'El roster i el diàleg de línia són al menú, a dalt a la dreta, al costat de la configuració del partit.',
   statsGuideTour4:
@@ -1457,13 +1457,14 @@ export const ca: typeof en = {
   gamesLoading: 'Carregant els partits…',
   gamesEmpty:
     'Encara no hi ha partits. Apareixeran aquí quan els anotadors els comencin, o quan els preparis.',
+  publicGamesEmpty: 'Encara no hi ha partits. Apareixeran aquí quan comencin.',
   gameNotStarted: 'Sense començar',
   gameInProgress: 'En curs',
   gameFinished: 'Acabat',
   gameNoTeams: 'Encara no hi ha res registrat',
   gameUnreadable:
     'Una part d’aquest partit no es pot llegir, així que pot anar més avançat del que es veu aquí.',
-  gameScorekeeper: 'Porta el partit: {name}',
+  gameScorekeeper: "L'ha començat: {name}",
   gameDelete: 'Eliminar {match}',
   gameDeleteConfirm: 'Eliminar {match}, amb el seu informe? No es pot desfer.',
   gameDeleteConfirmNoTeams: 'Eliminar aquest partit? Encara no té res a mostrar. No es pot desfer.',

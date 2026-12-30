@@ -1178,7 +1178,7 @@ export const en = {
   statsGuideTour1:
     'The possession bar: a thin track between the panels and the buttons, filled on the side of whoever has the disc. Drawn only when turnovers are being recorded, and lit only while the disc is live.',
   statsGuideTour2:
-    'The live statistics, in the slot the amber button uses when there is one. Three pages, cycled with the chevrons either side — see below.',
+    'The live statistics, in the slot the amber button uses when there is one. Three pages, cycled with the chevrons either side — see below. On a small phone, a waiting “Scorer” or line button takes their place until it is answered.',
   statsGuideTour3:
     'The roster and the line dialog both live in the menu, top right, alongside the game setup.',
   statsGuideTour4:
@@ -1514,12 +1514,13 @@ export const en = {
   gamesIntro: 'Live scores and results of every game.',
   gamesLoading: 'Loading the games…',
   gamesEmpty: 'No games yet. They appear here as scorekeepers start them, or as you prepare them.',
+  publicGamesEmpty: 'No games yet. They will appear here once they start.',
   gameNotStarted: 'Not started',
   gameInProgress: 'In progress',
   gameFinished: 'Finished',
   gameNoTeams: 'Nothing recorded yet',
   gameUnreadable: "Part of this game can't be read, so it may be further on than shown here.",
-  gameScorekeeper: 'Scorekeeper: {name}',
+  gameScorekeeper: 'Started by {name}',
   gameDelete: 'Delete {match}',
   gameDeleteConfirm: 'Delete {match}, with its report? This cannot be undone.',
   gameDeleteConfirmNoTeams: 'Delete this game? It has nothing to show yet. This cannot be undone.',

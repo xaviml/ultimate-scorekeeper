@@ -161,6 +161,8 @@ describe('a tournament’s public page', () => {
     await openWith([]);
     expect(screen.getByText('10/04/2027 – 11/04/2027 · Beach')).toBeVisible();
     expect(screen.getByText(/No games yet/)).toBeVisible();
+    // The reader is anyone at all, not the organizer who prepares games.
+    expect(screen.queryByText(/prepare/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(server.requests).toEqual(['/api/public/tournaments/spring-cup']);
   });

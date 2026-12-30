@@ -26,8 +26,18 @@ const SHELL = './';
 // any is missing, the install fails and the browser tries again on a later visit.
 const FILES = [];
 
+// The whistles are asked for past the browser's own cache too. The page has already
+// fetched them by byte ranges, and the browser would answer with that partial copy
+// (206), which fails the whole install and leaves nothing to open offline.
 const precache = (c) =>
-  Promise.all([c.add(new Request(SHELL, { cache: 'reload' })), c.addAll(FILES)]);
+  Promise.all([
+    c.add(new Request(SHELL, { cache: 'reload' })),
+    c.addAll(
+      FILES.map((file) =>
+        file.endsWith('.mp3') ? new Request(file, { cache: 'reload' }) : file,
+      ),
+    ),
+  ]);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(precache));

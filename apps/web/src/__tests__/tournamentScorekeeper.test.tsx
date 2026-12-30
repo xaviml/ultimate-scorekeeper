@@ -34,6 +34,8 @@ const server = {
   stats: SCORE_ONLY,
   teams: TEAMS as NonNullable<ScorekeeperEntry['setup']>['teams'],
   revoked: false,
+  /** Whether the link is no more, as a game's own is once the game is removed. */
+  gone: false,
   /** A token that was revoked while another works. */
   dead: '',
   down: false,
@@ -70,6 +72,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     };
     return json(entry);
   }
+  if (server.gone) return new Response(null, { status: 404 });
   if (server.revoked || token === server.dead) return new Response(null, { status: 410 });
   const scored = server.games.get(gameId);
   if (part === 'control') {
@@ -176,6 +179,7 @@ beforeEach(() => {
     stats: SCORE_ONLY,
     teams: TEAMS,
     revoked: false,
+    gone: false,
     dead: '',
     down: false,
     changed: false,
@@ -649,6 +653,20 @@ describe('a prepared game’s link', () => {
 
     await openApp('/join/abc');
     expect(await button('Continue game')).toBeInTheDocument();
+  });
+
+  // Its link is removed with it, so the server can only say that there is no such link.
+  it('says that its game has been removed', async () => {
+    prepare();
+    await openApp('/join/abc');
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    server.gone = true;
+    await score();
+    expect(await button(/not sent · game removed/i)).toBeInTheDocument();
   });
 
   it('lists what was not sent once someone else has control', async () => {
