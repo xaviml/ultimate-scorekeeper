@@ -147,6 +147,7 @@ describe('what a scorekeeper link opens', () => {
     slug: 'spring-cup',
     division: 'Mixed',
     revoked: false,
+    game: null,
     setup: null,
   };
 

@@ -54,10 +54,11 @@ export const TournamentCtx = createContext<{
   /** Takes a tournament game in hand, one just registered or one to go on with. */
   open: (game: GameReplay, entry: TournamentEntry) => void;
   /**
-   * A link that replaced another sends what the games of its division have left, and
-   * says what the tournament and the division are called now.
+   * A link that replaced another sends what the games of its division have left, or, for a
+   * prepared game's link (`gameId`), what that game has left. It also says what the
+   * tournament and the division are called now.
    */
-  adopt: (divisionId: string, token: string, names: EntryNames) => void;
+  adopt: (divisionId: string, token: string, names: EntryNames, gameId?: string) => void;
 } | null>(null);
 
 export function useTournament() {

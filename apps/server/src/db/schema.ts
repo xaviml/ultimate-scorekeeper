@@ -1,4 +1,4 @@
-import type { DivisionRules, DivisionStats } from '@scorekeeper/contracts';
+import type { DivisionRules, DivisionStats, PreparedSettings } from '@scorekeeper/contracts';
 import type { GameEventAction } from '@scorekeeper/core';
 import { sql } from 'drizzle-orm';
 import {
@@ -97,7 +97,8 @@ export const players = pgTable(
 /**
  * The links scorekeepers get in with (src/scorekeeperLinks.ts). The token itself is never
  * stored: its hash is what finds the link, and with the server's secret `seed` gives it
- * again. A revoked link is kept, to tell whoever opens it.
+ * again. A revoked link is kept, to tell whoever opens it. A link is a division's, or
+ * that of one game its organizers prepared (`gameId`).
  */
 export const scorekeeperLinks = pgTable(
   'scorekeeper_links',
@@ -109,13 +110,18 @@ export const scorekeeperLinks = pgTable(
     divisionId: uuid('division_id')
       .notNull()
       .references(() => divisions.id, { onDelete: 'cascade' }),
+    /** Null for a division's link. */
+    gameId: uuid('game_id').references(() => games.id, { onDelete: 'cascade' }),
     seed: text('seed').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex('scorekeeper_links_working_unique')
+    uniqueIndex('scorekeeper_links_division_working_unique')
       .on(table.divisionId)
+      .where(sql`${table.revokedAt} is null and ${table.gameId} is null`),
+    uniqueIndex('scorekeeper_links_game_working_unique')
+      .on(table.gameId)
       .where(sql`${table.revokedAt} is null`),
     index('scorekeeper_links_tournament_id_idx').on(table.tournamentId),
   ],
@@ -268,6 +274,12 @@ export const games = pgTable(
     scorekeeper: text('scorekeeper'),
     /** Where to watch it, for anyone to see. Its organizers set it. */
     streamUrl: text('stream_url'),
+    /**
+     * What its organizers chose for a game they prepared in advance, which whoever starts
+     * it has to follow. Null for a game started from a division's link. A prepared game has
+     * no events until it starts.
+     */
+    prepared: jsonb('prepared').$type<PreparedSettings>(),
   },
   (table) => [
     index('games_tournament_id_idx').on(table.tournamentId),

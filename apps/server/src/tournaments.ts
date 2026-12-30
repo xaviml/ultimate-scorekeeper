@@ -62,7 +62,7 @@ export function tournamentRoutes(
   });
 
   routes.route('/:tournamentId/divisions', divisionRoutes(db));
-  routes.route('/:tournamentId/games', gameRoutes(db, live));
+  routes.route('/:tournamentId/games', gameRoutes(db, live, linkSecret));
   routes.route('/:tournamentId/links', linkRoutes(db, linkSecret));
   routes.route('/:tournamentId', organizerRoutes(db, sendInvitation));
 

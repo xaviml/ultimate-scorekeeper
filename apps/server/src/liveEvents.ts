@@ -148,14 +148,14 @@ function gameSource(db: Database, ref: GameRef): Source {
 }
 
 /**
- * A tournament's games, each as `shown` to whoever this is for: `games` is the whole list, which is
+ * A tournament's games, each as `shown` to whoever this is for, which may be not at all: `games` is the whole list, which is
  * how every stream starts, `game` one that is new or has changed, and `gone` the id of
  * one that has been removed.
  */
 function gamesSource(
   db: Database,
   tournamentId: string,
-  shown: (game: ListedGame) => GameListing,
+  shown: (game: ListedGame) => GameListing | null,
 ): Source {
   const list = gameList(db, tournamentId);
   let last = 0;
@@ -190,8 +190,10 @@ function gamesSource(
       const ids = new Set<string>();
       for (const game of await list.read()) {
         const { id } = game.listing;
+        const seen = shown(game);
+        if (!seen) continue;
         ids.add(id);
-        const text = JSON.stringify(shown(game));
+        const text = JSON.stringify(seen);
         if (texts.get(id)?.text === text) continue;
         texts.set(id, { text, frame: frame('game', text), changed: next });
         changed = true;

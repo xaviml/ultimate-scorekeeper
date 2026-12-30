@@ -1434,7 +1434,8 @@ export const ca: typeof en = {
   gamesTitle: 'Partits',
   gamesIntro: 'Marcadors en directe i resultats de tots els partits.',
   gamesLoading: 'Carregant els partits…',
-  gamesEmpty: 'Encara no hi ha partits. Apareixeran aquí quan els anotadors els comencin.',
+  gamesEmpty:
+    'Encara no hi ha partits. Apareixeran aquí quan els anotadors els comencin, o quan els preparis.',
   gameNotStarted: 'Sense començar',
   gameInProgress: 'En curs',
   gameFinished: 'Acabat',
@@ -1533,6 +1534,32 @@ export const ca: typeof en = {
     'Els organitzadors acaben de canviar la divisió. Revisa el que has triat i torna a començar.',
   joinFailed: 'No s’ha pogut començar el partit. Recarrega la pàgina i torna-ho a provar.',
   joinInProgress: 'Partit en curs',
+  joinStarted:
+    'Aquest partit ja ha començat. Només el pot continuar el telèfon que el va començar.',
+  joinTeamRemoved:
+    'S’ha eliminat un dels equips d’aquest partit. Demana a l’organització un partit nou.',
+  joinGameChanged:
+    'L’organització acaba de canviar un equip. Revisa el que has triat i torna a començar.',
+  gamesPrepare: 'Preparar un partit',
+  prepareTitle: 'Preparar un partit',
+  prepareHint: 'Qui obri el seu enllaç només tria l’hora d’inici, el sorteig i els colors.',
+  prepareTeam: 'Tria un equip',
+  prepareSettings: 'Regles i estadístiques',
+  prepareSettingsHint:
+    'Les de la divisió, si no les canvies aquí. Els canvis posteriors a la divisió no afecten aquest partit.',
+  prepareCreate: 'Crear partit',
+  prepareNoDivisions: 'Primer afegeix una divisió amb dos equips.',
+  prepareFewTeams: 'Aquesta divisió necessita dos equips.',
+  prepareGone: 'S’acaba d’eliminar la divisió o un equip. Tanca això i torna-ho a provar.',
+  prepareLoadingTeams: 'Carregant els equips…',
+  gamePrepared: 'Preparat',
+  gameTeamRemoved: 'Equip eliminat',
+  gameLinkButton: 'Enllaç d’anotador de {match}',
+  gameLinkTitle: 'Enllaç d’anotador',
+  gameLinkHint: 'Dona’l a qui hagi d’anotar aquest partit. Comença aquest partit i cap altre.',
+  gameLinkRenewConfirm:
+    'L’enllaç actual de "{name}" deixa de funcionar, i qui l’anoti necessitarà el nou.',
+  gameDeletePrepared: 'Vols eliminar {match}? El seu enllaç deixa de funcionar. No es pot desfer.',
   joinContinue: 'Continuar el partit',
   joinAnother: 'Començar un altre partit',
   joinWaterHint: 'Desactiva-ho per jugar aquest partit sense.',

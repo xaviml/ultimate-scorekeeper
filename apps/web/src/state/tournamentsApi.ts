@@ -4,11 +4,13 @@ import type {
   DivisionLink,
   EventBatchAnswer,
   GameDetails,
+  GameLink,
   GameRegistration,
   GameRegistrationAnswer,
   InvitationRequest,
   InvitationSent,
   OrganizerGame,
+  PreparedGame,
   PublicTournament,
   ReceivedInvitation,
   ScorekeeperEntry,
@@ -78,6 +80,17 @@ export const editGame = (tournamentId: string, id: string, details: GameDetails)
   send<null>('PUT', gamePath(tournamentId, id), details);
 export const removeGame = (tournamentId: string, id: string) =>
   ask<null>(gamePath(tournamentId, id), { method: 'DELETE' });
+/** Stores a game set up in advance, with a link of its own. */
+export const prepareGame = (tournamentId: string, game: PreparedGame) =>
+  send<{ id: string }>('POST', gamesOf(tournamentId), game);
+const gameLinkPath = (tournamentId: string, id: string) => `${gamePath(tournamentId, id)}/link`;
+/** A prepared game's scorekeeper link, which is made, replaced and revoked like a division's. */
+export const fetchGameLink = (tournamentId: string, id: string) =>
+  ask<GameLink>(gameLinkPath(tournamentId, id));
+export const newGameLink = (tournamentId: string, id: string) =>
+  ask<null>(gameLinkPath(tournamentId, id), { method: 'POST' });
+export const revokeGameLink = (tournamentId: string, id: string) =>
+  ask<null>(gameLinkPath(tournamentId, id), { method: 'DELETE' });
 /** The live stream of the tournament's games, for `useGameList`. */
 export const gamesLivePath = (tournamentId: string) => `/api${gamesOf(tournamentId)}/live`;
 /** The live stream of a game's events, for `useLiveGame`. */

@@ -265,12 +265,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [keepEntry],
   );
   const adopt = useCallback(
-    (divisionId: string, token: string, names: EntryNames) =>
+    (divisionId: string, token: string, names: EntryNames, gameId?: string) =>
       setEntries((all) => {
         const next = { token, ...names };
+        // A prepared game's link is for that game alone, and only it replaces its own.
+        const reached = (e: TournamentEntry) =>
+          gameId === undefined ? !e.ownLink && e.divisionId === divisionId : e.gameId === gameId;
         const old = all.filter(
           (e) =>
-            e.divisionId === divisionId &&
+            reached(e) &&
             (e.token !== token ||
               e.tournament !== names.tournament ||
               e.division !== names.division),

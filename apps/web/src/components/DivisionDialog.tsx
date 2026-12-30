@@ -6,31 +6,20 @@ import {
   type TournamentDivision,
 } from '@scorekeeper/contracts';
 import { useState } from 'react';
-import { useFieldDrafts } from '../hooks/useFieldDrafts';
-import { useT, type Dict } from '../i18n/useT';
+import { useT } from '../i18n/useT';
 import { isHalfScoreValid } from '../state/gameRules';
-import {
-  BEACH_TEMPLATE,
-  GRASS_TEMPLATE,
-  divisionRulesFrom,
-  loadSavedTemplates,
-} from '../state/templates';
+import { GRASS_TEMPLATE, divisionRulesFrom } from '../state/templates';
 import { refusalKey } from '../state/tournaments';
 import type { Answer } from '../state/tournamentsApi';
-import { CheckField } from './CheckField';
-import { GameRulesForm, type OpenRuleSections } from './GameRulesForm';
-import { ChevronRightIcon, StatsIcon } from './icons';
+import type { OpenRuleSections } from './GameRulesForm';
+import { GameSettingsFields } from './GameSettingsFields';
+import { ChevronRightIcon } from './icons';
 import { Modal } from './Modal';
-import { NumberField } from './NumberField';
-import { Section } from './Section';
-import { Segmented } from './Segmented';
 import {
   dialogFooter,
   errorText,
   fieldLabel,
-  hintText,
   inputClass,
-  pillClass,
   primaryButton,
   secondaryButton,
 } from './ui';
@@ -65,18 +54,6 @@ export function DivisionDialog({
   const [rules, setRules] = useState<DivisionRules>(
     () => division?.rules ?? divisionRulesFrom(GRASS_TEMPLATE),
   );
-  // The templates of the setup screen, this browser's own ones included.
-  const [templates] = useState(() => [
-    { key: 'grass', name: t('templateGrassName'), settings: GRASS_TEMPLATE },
-    { key: 'beach', name: t('templateBeachName'), settings: BEACH_TEMPLATE },
-    ...loadSavedTemplates().map((saved) => ({
-      key: `custom:${saved.name}`,
-      name: saved.name,
-      settings: saved.settings,
-    })),
-  ]);
-  const [template, setTemplate] = useState(division ? null : 'grass');
-  const drafts = useFieldDrafts();
   const [open, setOpen] = useState<OpenRuleSections>({
     win: false,
     half: false,
@@ -87,19 +64,9 @@ export function DivisionDialog({
     () =>
       division?.stats ?? { goals: false, turnovers: false, turnoverPlayers: false, passes: false },
   );
-  const statSwitch = (key: keyof DivisionStats, label: keyof Dict, hint: keyof Dict) => (
-    <CheckField
-      variant="switch"
-      label={t(label)}
-      hint={t(hint)}
-      checked={stats[key]}
-      onChange={(on) => setStats((s) => ({ ...s, [key]: on }))}
-    />
-  );
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<number | null>(null);
   const halfScoreValid = isHalfScoreValid(rules);
-  const set = (patch: Partial<DivisionRules>) => setRules((r) => ({ ...r, ...patch }));
 
   const submit = async () => {
     setBusy(true);
@@ -137,88 +104,17 @@ export function DivisionDialog({
         />
       </label>
 
-      <div>
-        <span id={`${ID_PREFIX}template-label`} className={fieldLabel}>
-          {t('templateSelectLabel')}
-        </span>
-        <div
-          role="radiogroup"
-          aria-labelledby={`${ID_PREFIX}template-label`}
-          className="flex flex-wrap gap-2"
-        >
-          {templates.map(({ key, name, settings }) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={template === key}
-              className={`${pillClass(template === key)} h-9 font-board font-semibold`}
-              onClick={() => {
-                setTemplate(key);
-                // Half-typed numbers are about the rules being replaced.
-                drafts.clear();
-                setRules(divisionRulesFrom(settings));
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <Segmented
-        label={t('divisionCategory')}
-        value={rules.division}
-        options={[
-          { value: 'open', label: t('divisionOpen') },
-          { value: 'women', label: t('divisionWomen') },
-          { value: 'mixed', label: t('divisionMixed') },
-        ]}
-        onChange={(category) => set({ division: category })}
-      />
-      {rules.division === 'mixed' && (
-        <CheckField
-          variant="switch"
-          label={t('ratioAbbaLabel')}
-          hint={t(rules.mixedRule === 'A' ? 'ratioAbbaOnHint' : 'ratioAbbaOffHint')}
-          checked={rules.mixedRule === 'A'}
-          onChange={(on) => set({ mixedRule: on ? 'A' : 'B' })}
-        />
-      )}
-      <div>
-        <span className={fieldLabel}>{t('lineSizeLabel')}</span>
-        <NumberField
-          drafts={drafts}
-          name="lineSize"
-          label={t('lineSizeLabel')}
-          value={rules.lineSize}
-          min={1}
-          max={15}
-          onCommit={(lineSize) => set({ lineSize })}
-        />
-      </div>
-
-      <GameRulesForm
+      <GameSettingsFields
         rules={rules}
-        onChange={(update) => setRules((r) => ({ ...r, ...update(r) }))}
-        drafts={drafts}
+        setRules={setRules}
+        stats={stats}
+        setStats={setStats}
+        // A new division starts from Grass, like the setup screen.
+        initialTemplate={division ? null : 'grass'}
         open={open}
-        onToggle={(section) => setOpen((o) => ({ ...o, [section]: !o[section] }))}
+        setOpen={setOpen}
         idPrefix={ID_PREFIX}
-        flat
       />
-
-      <Section title={t('statsTitle')} icon={<StatsIcon size="w-4 h-4" />} flat>
-        <p className={hintText}>{t('divisionStatsHint')}</p>
-        {statSwitch('goals', 'trackGoalPlayersLabel', 'trackGoalPlayersHint')}
-        {statSwitch('turnovers', 'trackTurnoversLabel', 'trackTurnoversHint')}
-        {stats.turnovers && (
-          <div className="space-y-3 pl-6">
-            {statSwitch('turnoverPlayers', 'trackTurnoverPlayersLabel', 'trackTurnoverPlayersHint')}
-            {statSwitch('passes', 'trackPassesLabel', 'divisionPassesHint')}
-          </div>
-        )}
-      </Section>
 
       <div className={dialogFooter}>
         {!halfScoreValid && (

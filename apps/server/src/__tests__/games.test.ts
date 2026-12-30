@@ -154,6 +154,7 @@ describe('the list of games', () => {
         lastEvent: null,
         streamUrl: null,
         scorekeeper: null,
+        prepared: null,
       },
     ]);
   });

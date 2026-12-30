@@ -1,14 +1,57 @@
-import { gameDetailsSchema, type GameDetails, type OrganizerGame } from '@scorekeeper/contracts';
-import { and, eq } from 'drizzle-orm';
+import {
+  gameDetailsSchema,
+  preparedGameSchema,
+  type GameDetails,
+  type OrganizerGame,
+  type PreparedGame,
+} from '@scorekeeper/contracts';
+import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { UUID, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
-import { games } from './db/schema';
+import { divisions, games, scorekeeperLinks, teams } from './db/schema';
 import { announce, type GameRef } from './gameEvents';
 import { forOrganizers, gameList } from './gameList';
 import { eventStream, streamGame } from './gameStream';
 import { jsonBody } from './jsonBody';
 import type { LiveEvents } from './liveEvents';
+import { gameLinkRoutes, newLinkSecrets } from './scorekeeperLinks';
+
+/**
+ * Stores a game prepared in advance, with the link that starts it. Returns its id, or why
+ * not: the division is not the tournament's, or the teams are not two of the division.
+ */
+const prepareGame = (
+  db: Database,
+  tournamentId: string,
+  { divisionId, teams: chosen, ...prepared }: PreparedGame,
+  linkSecret: string,
+) =>
+  db.transaction(async (tx) => {
+    // Locked, so that neither the division nor its teams go before the game is stored.
+    const [division] = await tx
+      .select({ id: divisions.id })
+      .from(divisions)
+      .where(and(eq(divisions.tournamentId, tournamentId), eq(divisions.id, divisionId)))
+      .for('update');
+    if (!division) return 'noDivision';
+    const found = await tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.divisionId, division.id), inArray(teams.id, [chosen.A, chosen.B])))
+      .for('share');
+    if (found.length !== 2) return 'noTeams';
+    const [game] = await tx
+      .insert(games)
+      .values({ tournamentId, divisionId, teamAId: chosen.A, teamBId: chosen.B, prepared })
+      .returning({ id: games.id });
+    const gameId = game!.id;
+    await tx
+      .insert(scorekeeperLinks)
+      .values({ tournamentId, divisionId, gameId, ...newLinkSecrets(linkSecret) });
+    await announce(tx, { tournamentId, gameId });
+    return { id: gameId };
+  });
 
 /** Removes a game with its events, and says whether there was one. */
 const removeGame = (db: Database, { tournamentId, gameId }: GameRef) =>
@@ -37,13 +80,22 @@ const editGame = (db: Database, { tournamentId, gameId }: GameRef, details: Game
  * A tournament's games, as its organizers see them. It goes under `/:tournamentId`,
  * where whoever asks is already known to organize that tournament.
  */
-export function gameRoutes(db: Database, live: LiveEvents) {
+export function gameRoutes(db: Database, live: LiveEvents, linkSecret: string) {
   const routes = new Hono<TournamentEnv>();
 
   routes.get('/', async (c) => {
     const list = await gameList(db, c.var.tournament.id).read();
     return c.json<OrganizerGame[]>(list.map(forOrganizers));
   });
+
+  routes.post('/', jsonBody(preparedGameSchema), async (c) => {
+    const game = await prepareGame(db, c.var.tournament.id, c.req.valid('json'), linkSecret);
+    if (game === 'noDivision') return c.body(null, 404);
+    if (game === 'noTeams') return c.body(null, 409);
+    return c.json(game, 201);
+  });
+
+  routes.route('/:gameId/link', gameLinkRoutes(db, linkSecret));
 
   routes.get('/live', (c) => eventStream(live.streamOrganizerGames(c.var.tournament.id)));
 

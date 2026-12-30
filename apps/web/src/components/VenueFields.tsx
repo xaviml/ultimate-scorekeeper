@@ -1,4 +1,5 @@
 import type { GameConfig } from '@scorekeeper/core';
+import { FIELD_NAME_MAX } from '@scorekeeper/contracts';
 import type { StartingTimeStatus } from '../hooks/useStartingTime';
 import { useT } from '../i18n/useT';
 import { CheckField } from './CheckField';
@@ -14,11 +15,14 @@ export function VenueFields({
   venue,
   onChange,
   start,
+  fixedField = false,
 }: {
   venue: Venue;
   onChange: (patch: Partial<Venue>) => void;
   /** `useStartingTime(venue.startingTime)`, called by the screen that starts the game. */
   start: StartingTimeStatus;
+  /** The field was chosen beforehand: it is said, not asked. */
+  fixedField?: boolean;
 }) {
   const { t } = useT();
   const { ready, minutesToStart } = start;
@@ -33,15 +37,23 @@ export function VenueFields({
 
   return (
     <>
-      <div>
-        <label className={fieldLabel}>{t('fieldNumber')}</label>
-        <input
-          className={inputClass}
-          maxLength={20}
-          value={venue.fieldNumber}
-          onChange={(e) => onChange({ fieldNumber: e.target.value })}
-        />
-      </div>
+      {fixedField ? (
+        venue.fieldNumber && (
+          <p className="break-words font-board font-semibold">
+            {t('field', { n: venue.fieldNumber })}
+          </p>
+        )
+      ) : (
+        <div>
+          <label className={fieldLabel}>{t('fieldNumber')}</label>
+          <input
+            className={inputClass}
+            maxLength={FIELD_NAME_MAX}
+            value={venue.fieldNumber}
+            onChange={(e) => onChange({ fieldNumber: e.target.value })}
+          />
+        </div>
+      )}
 
       <CheckField
         variant="switch"

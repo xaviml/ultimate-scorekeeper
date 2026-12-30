@@ -21,6 +21,8 @@ export interface TournamentEntry extends Partial<EntryNames> {
   divisionId: string;
   /** The tournament's, for the game's public address. Entries from before it have none. */
   slug?: string;
+  /** The link is this game's own, a prepared one's, rather than its division's. */
+  ownLink?: boolean;
   /** The scorekeeper moved on to a new game: this one is no longer offered to continue. */
   left?: boolean;
 }

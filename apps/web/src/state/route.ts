@@ -110,9 +110,6 @@ export function routePath(route: Route): string {
   return import.meta.env.BASE_URL + relativePath(route);
 }
 
-/** The whole address of one of the app's pages, to be given to someone else. */
-export const addressOf = (route: Route) => new URL(routePath(route), location.origin).href;
-
 function relativePath(route: Route): string {
   switch (route.name) {
     case 'setup':
@@ -151,6 +148,9 @@ function relativePath(route: Route): string {
       return `t/${encodeURIComponent(route.slug)}/games/${encodeURIComponent(route.gameId)}`;
   }
 }
+
+/** The address of one of the app's pages, to be given to someone else. */
+export const addressOf = (route: Route) => new URL(routePath(route), location.origin).href;
 
 /** The pages a page is reached through, the first one first, not counting setup or itself. */
 export function pagesUnder(route: Route): Route[] {
