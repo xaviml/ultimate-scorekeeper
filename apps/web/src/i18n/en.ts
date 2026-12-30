@@ -1423,6 +1423,17 @@ export const en = {
   organizeSignedIn: 'Signed in as {email}',
   organizeSignOut: 'Sign out',
   organizeExpired: 'Your session has expired. Sign in again.',
+  accountDelete: 'Delete my account',
+  accountDeleteTitle: 'Delete your account?',
+  accountDeleteGoes:
+    '{email} will be deleted from the server, with your name, your Google details if you used it, your sessions on every device and the invitations you have not accepted. This cannot be undone.',
+  accountDeleteStays:
+    'Tournaments you organize with others go on without you. Local games, saved teams and scorekeeper links stay as they are.',
+  accountDeleteButton: 'Delete account',
+  accountBlockedTitle: 'It can’t be deleted yet',
+  accountBlocked:
+    'You are the only organizer of the tournaments below. In each one, invite someone else and wait until they accept, or delete the tournament. Then you can delete your account.',
+  accountDeleted: 'Your account has been deleted.',
   tournamentsTitle: 'My tournaments',
   tournamentsNew: 'New',
   tournamentNewTitle: 'New tournament',

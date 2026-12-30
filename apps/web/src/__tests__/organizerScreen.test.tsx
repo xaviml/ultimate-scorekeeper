@@ -29,6 +29,8 @@ const server = {
   divisionStatus: 200,
   teams: [] as TournamentTeam[],
   teamStatus: 200,
+  /** The tournaments that nobody else organizes, which keep the account. */
+  needed: [] as { id: string; name: string }[],
   requests: [] as { path: string; body: unknown }[],
 };
 
@@ -55,10 +57,19 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   }
   const [, , root, id, part, partId, sub, subId] = path.split('/');
   if (root === 'invitations') return answerInvitations(id);
+  if (root === 'account') return answerAccount(init);
   if (root !== 'tournaments') return json(null, 404);
   if (sub === 'teams') return answerTeams(subId, init);
   if (part === 'divisions') return answerDivisions(partId, init);
   return part ? answerStaff(part, partId, init) : answerTournaments(id, init);
+}
+
+function answerAccount(init?: RequestInit): Response {
+  if (!server.signedIn) return json(null, 401);
+  if (init?.method !== 'DELETE') return json(null, 404);
+  if (server.needed.length) return json({ ok: false, tournaments: server.needed });
+  server.signedIn = false;
+  return json({ ok: true });
 }
 
 /** Accepting adds the tournament, as `t2`. */
@@ -177,6 +188,7 @@ beforeEach(() => {
     divisionStatus: 200,
     teams: [],
     teamStatus: 200,
+    needed: [],
     requests: [],
   });
   vi.stubGlobal('fetch', vi.fn(answer));
@@ -303,6 +315,72 @@ describe('the organizers’ page', () => {
     server.offline = false;
     fireEvent.click(retry);
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+  });
+});
+
+describe('deleting the account', () => {
+  const askToDelete = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }));
+    const title = screen.getByRole('heading', { name: 'Delete your account?' });
+    return within(title.closest<HTMLElement>('.fixed')!);
+  };
+  const asked = () => server.requests.some(({ path }) => path === '/api/account');
+
+  beforeEach(() => {
+    server.signedIn = true;
+  });
+
+  it('is done only after confirming, and leads to signing in', async () => {
+    await openApp('/organize');
+    let dialog = await askToDelete();
+    expect(dialog.getByText(new RegExp(`${EMAIL} will be deleted`))).toBeVisible();
+    expect(dialog.getByText(/with others go on without you/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(asked()).toBe(false);
+
+    dialog = await askToDelete();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByLabelText('Email')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Your account has been deleted.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is refused naming the tournaments that need them, which it leads to', async () => {
+    const days = { startsOn: '2027-04-10', endsOn: '2027-04-11', venue: null };
+    server.tournaments = [{ id: 't1', slug: 'cup', name: 'Solo Cup', ...days }];
+    server.needed = [{ id: 't1', name: 'Solo Cup' }];
+    await openApp('/organize');
+    fireEvent.click((await askToDelete()).getByRole('button', { name: 'Delete account' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('You are the only organizer');
+    const dialog = within(alert.closest<HTMLElement>('.fixed')!);
+    fireEvent.click(dialog.getByRole('button', { name: 'Solo Cup' }));
+    expect(await screen.findByRole('heading', { name: 'Solo Cup' })).toBeVisible();
+    expect(location.pathname).toBe('/organize/t1');
+    expect(alert).not.toBeInTheDocument();
+  });
+
+  it('can be tried again after the connection drops', async () => {
+    await openApp('/organize');
+    const dialog = await askToDelete();
+    server.offline = true;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Check your connection');
+
+    server.offline = false;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('has been deleted');
+  });
+
+  it('asks to sign in again with an expired session', async () => {
+    await openApp('/organize');
+    const dialog = await askToDelete();
+    server.signedIn = false;
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+
+    await screen.findByLabelText('Email');
+    expect(screen.getByRole('alert')).toHaveTextContent('Your session has expired');
   });
 });
 

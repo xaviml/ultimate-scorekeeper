@@ -1,6 +1,6 @@
 # Tournament mode
 
-Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, create and delete tournaments, edit their basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games, and says why one is not being sent. Organizer corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
+Tournament mode is **being built** and is hidden in the app until it is ready. So far organizers can sign in, delete their account, create and delete tournaments, edit their basic details, set up their divisions with their rules, add each division's teams, with an optional roster, and invite others to organize them. They also have the live panel, where they follow the games, open their reports, delete them and give each one a streaming link. The public page is ready too, at the tournament's permanent link (`/t/<slug>`). The Share screen gives that link and one scorekeeper link per division, to copy or show as a QR code; opening a scorekeeper link leads to the short setup and the game screen. Organizers can also prepare a game from the live panel, with its teams, field and settings, and share that game's own link; and what happens there reaches the panel and the public page live. A reload, or opening the link again on the same phone, goes on with the game. Without a connection the game screen says so and how much is pending, and a phone that has lost control lists what was not sent. Another phone can take a game over through the game's own link, shared from the game menu or the live panel. Match history labels tournament games, and says why one is not being sent. Organizer corrections are still to come. This document says what it does and for whom; [architecture.md](architecture.md) says how it is built.
 
 ## Vision
 
@@ -82,6 +82,7 @@ The mechanism behind these rules is in [architecture.md](architecture.md#game-co
 | Scorekeeper's name              | Only that of whoever starts the game, shown as such, visible only to organizers                                           |
 | Organizers                      | Several per tournament with the same permissions, invited by email                                                        |
 | Deleting a tournament           | Any organizer can, while none of its games has started; see below                                                         |
+| Deleting an account             | Each organizer can delete their own, unless a tournament would be left without organizers; see below                      |
 | Public link                     | Always available, also after the tournament ends, unless the tournament is deleted                                        |
 
 ### Deleting a tournament
@@ -92,13 +93,21 @@ It is for one created by mistake or as a trial, so published results never disap
 - **Everything else goes with it:** divisions, teams, links, invitations and prepared games that have not started. It cannot be undone.
 - **Whoever has it open is told:** the live panel, the public page and the scorekeeper links say that there is no such tournament or that the link does not work.
 
+### Deleting an account
+
+Organizers delete their own account from the page with their tournaments, next to "Sign out". Nobody can delete someone else's.
+
+- **It is refused while they are the only organizer of a tournament.** The app names those tournaments and leads to each one, to invite someone else, who has to accept, or to delete it.
+- **What goes:** their name, email address and Google details, their sessions on every device, and the invitations sent to their address that they have not accepted. It cannot be undone. Signing in again with the same address starts an empty account.
+- **What stays:** the tournaments they organized with others, with the invitations they sent, and everything on their phone. Local games, saved teams, match history and scorekeeper links have nothing to do with the account.
+
 ## Screens
 
 ### New
 
 | Screen            | For         | Content                                                                                                                                                                                                             |
 | ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| My tournaments    | Organizer   | List with status (in preparation, in progress, finished) and a create button                                                                                                                                        |
+| My tournaments    | Organizer   | List with status (in preparation, in progress, finished) and a create button; signing out and deleting the account                                                                                                  |
 | Tournament editor | Organizer   | Details, organizers, divisions with their rules (water break included), and what its games record, and teams with an optional roster, reusing the roster importer                                                   |
 | Share             | Organizer   | One scorekeeper link per division and the public link, with copy and QR. Scorekeeper links can be revoked and regenerated                                                                                           |
 | Live panel        | Organizer   | Games by division, in progress and finished, with score, time and scorekeeper's name; open, edit or delete them; share the link of a game in progress; create preconfigured games; set game type and streaming link |
