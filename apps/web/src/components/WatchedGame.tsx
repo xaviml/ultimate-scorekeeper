@@ -31,12 +31,15 @@ type Problem = 'takeControlFailed' | 'takeControlFinished' | 'followNewerVersion
 export function WatchedGame({
   token,
   gameId,
+  slug,
   names,
   ownLink,
   onBack,
 }: {
   token: string;
   gameId: string;
+  /** The tournament's, for the game's public address. */
+  slug: string;
   names: EntryNames;
   /** The link is this game's own, rather than its division's. */
   ownLink: boolean;
@@ -88,6 +91,7 @@ export function WatchedGame({
       gameId,
       token,
       divisionId,
+      slug,
       control,
       ...names,
       ...(ownLink && { ownLink }),

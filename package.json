@@ -11,7 +11,7 @@
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm -r typecheck && pnpm -r build",
     "preview": "pnpm --filter web preview",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
     "test:watch": "pnpm -r --parallel test:watch",
     "lint": "eslint \"{apps,packages}/*/src/**/*.{ts,tsx}\"",
     "format": "prettier --write \"{apps,packages}/*/src/**/*.{ts,tsx,css}\"",

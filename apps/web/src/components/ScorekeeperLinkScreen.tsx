@@ -186,6 +186,7 @@ export default function ScorekeeperLinkScreen({
         key={watching}
         token={token}
         gameId={watching}
+        slug={entry.slug}
         names={{ tournament: tournamentName, division: divisionName }}
         ownLink={prepared !== null}
         onBack={
@@ -290,6 +291,7 @@ export default function ScorekeeperLinkScreen({
       {showSetup && (
         <TournamentGameSetup
           token={token}
+          slug={entry!.slug}
           setup={setup!}
           prepared={prepared}
           names={{ tournament: tournamentName, division: divisionName }}

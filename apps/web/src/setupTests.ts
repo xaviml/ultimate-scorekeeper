@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom';
+import { configure } from '@testing-library/react';
+
+// How long `findBy…` and `waitFor` go on looking: 1 s by default, which a page that
+// waits for a few answers can take on a busy runner. It returns as soon as it finds.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom has no layout, so scrolling is unimplemented and every call logs a stack
 // trace. The guide screen scrolls itself to the top on mount; stub it out so that

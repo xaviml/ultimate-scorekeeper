@@ -5,12 +5,13 @@ import type {
   ScorekeeperEntry,
 } from '@scorekeeper/contracts';
 import { replayGame, type GameEvent } from '@scorekeeper/core';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { divisionRulesFrom, GRASS_TEMPLATE } from '../state/templates';
 import { FakeEventServer } from './fakeEventServer';
 import { FakeEventSource } from './fakeEventSource';
 import { FakeLocks } from './fakeLocks';
+import { loadEntries } from '../state/tournamentEntries';
 
 const RULES: DivisionRules = {
   ...divisionRulesFrom(GRASS_TEMPLATE),
@@ -59,6 +60,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (!gameId) {
     const entry: ScorekeeperEntry = {
       tournament: 'Spring Cup',
+      slug: 'spring-cup',
       division: 'Mixed',
       revoked: server.revoked,
       game: server.revoked ? null : server.game,
@@ -412,6 +414,104 @@ describe('a game already started', () => {
   });
 });
 
+/** Plays a point and leaves the game, which files it. */
+async function playAndLeave() {
+  await score();
+  await press('Menu');
+  await press('End game');
+  await press('End game');
+  await waitFor(() => expect(location.pathname).toBe('/report'));
+}
+
+describe('match history', () => {
+  const row = () => document.querySelector<HTMLElement>('[data-tournament-game]')!;
+
+  async function playTournamentGame() {
+    await openApp('/join/abc');
+    await startGame();
+    await playAndLeave();
+  }
+
+  const allSent = () => waitFor(() => expect(onServer().phase).toBe('report'));
+
+  it('says a tournament game is shared, and copies its public address', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    vi.stubGlobal('isSecureContext', true);
+    await playTournamentGame();
+    await allSent();
+
+    await openApp('/history');
+    expect(screen.getByText('Tournament')).toBeInTheDocument();
+    expect(within(row()).getByText('Shared')).toBeInTheDocument();
+    await press('Copy link');
+    expect(await button('Copied!')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/t/spring-cup/games/${stored()[0]}`);
+  });
+
+  it('says it is waiting until the server has confirmed everything', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await playAndLeave();
+
+    await openApp('/history');
+    expect(within(row()).getByText('Waiting to be sent')).toBeInTheDocument();
+
+    server.down = false;
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(await within(row()).findByText('Shared')).toBeInTheDocument();
+  });
+
+  it('still knows it once the stored events have been cleared away', async () => {
+    await playTournamentGame();
+    await allSent();
+    const key = `ultimate-scorekeeper:tournament-game:${stored()[0]}`;
+    await waitFor(() => {
+      const game = JSON.parse(localStorage.getItem(key)!);
+      expect(game.confirmed).toBe(game.events.length);
+    });
+    localStorage.removeItem(key);
+    sessionStorage.clear();
+
+    await openApp('/history');
+    expect(within(row()).getByText('Shared')).toBeInTheDocument();
+  });
+
+  it('deletes it from the phone alone, and still sends what was waiting', async () => {
+    await openApp('/join/abc');
+    await startGame();
+    server.down = true;
+    await playAndLeave();
+    sessionStorage.clear();
+
+    await openApp('/history');
+    await press(/^Delete RAVENS/);
+    expect(screen.getByText(/not from the tournament.*is kept/)).toBeInTheDocument();
+    await press('Delete game');
+    expect(screen.getByText(/No games saved yet/)).toBeInTheDocument();
+
+    sessionStorage.clear();
+    server.down = false;
+    await openApp('/');
+    await allSent();
+    expect(onServer().scores).toEqual({ A: 1, B: 0 });
+  });
+
+  it('shows a local game as it always did', async () => {
+    await openApp('/');
+    fireEvent.change(screen.getByLabelText('Team 1'), { target: { value: 'RAVENS' } });
+    fireEvent.change(screen.getByLabelText('Team 2'), { target: { value: 'FOXES' } });
+    await press('Start game');
+    await playAndLeave();
+
+    await openApp('/history');
+    expect(await button(/^Delete RAVENS/)).toBeInTheDocument();
+    expect(row()).toBeNull();
+    expect(screen.queryByText('Tournament')).toBeNull();
+  });
+});
+
 describe('a local game', () => {
   it('never reaches our server', async () => {
     await openApp('/');
@@ -459,6 +559,29 @@ describe('a prepared game’s link', () => {
     await openApp('/join/abc');
     await button('Continue game');
     expect(screen.queryByRole('button', { name: 'Start another game' })).toBeNull();
+  });
+
+  it('files its game in match history as a tournament’s, and goes on once deleted there', async () => {
+    prepare();
+    await openApp('/join/abc');
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.click(startButton());
+    await waitFor(() => expect(location.pathname).toBe('/game'));
+    await playAndLeave();
+    await waitFor(() => expect(onServer().phase).toBe('report'));
+    server.game!.started = true;
+
+    await openApp('/history');
+    expect(screen.getByText('Tournament')).toBeInTheDocument();
+    expect(await screen.findByText('Shared')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    await press(/^Delete RAVENS/);
+    await press('Delete game');
+
+    await openApp('/join/abc');
+    expect(await button('Continue game')).toBeInTheDocument();
   });
 
   it('lists what was not sent once someone else has control', async () => {
@@ -615,6 +738,8 @@ describe('taking control', () => {
     await confirm();
     await waitFor(() => expect(location.pathname).toBe('/game'));
     expect(await button('RAVENS: 1')).toBeInTheDocument();
+    // Match history gets the game's public address here too.
+    expect(loadEntries(gameId)).toMatchObject([{ gameId, slug: 'spring-cup', control: 2 }]);
     await press(/pull thrown/i);
     await press('FOXES: 0');
     await waitFor(() => expect(onServer().scores).toEqual({ A: 1, B: 1 }));
