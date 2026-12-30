@@ -268,8 +268,8 @@ describe('the filters', () => {
     expect(shown()).toEqual(['mixed1', 'open1']);
   });
 
-  /** Noon on each day, so that it is the same day for the reader in any zone near. */
-  const on = (day: string) => Date.parse(`${day}T12:00:00Z`);
+  /** Noon on each day where the reader is, since a game with no time zone is shown on theirs. */
+  const on = (day: string) => Date.parse(`${day}T12:00:00`);
   const SATURDAY = 'Saturday, 10 April 2027';
   const SUNDAY = 'Sunday, 11 April 2027';
   const twoDays = () => [

@@ -15,6 +15,10 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/setupTests.ts',
+    // CI's runners are a few slow, shared cores, where a test can take ten times as
+    // long as here. A limit is for a test that hangs, not for a slow one. See
+    // `asyncUtilTimeout` in setupTests.ts too.
+    testTimeout: 30_000,
     // Node has a localStorage of its own, which would hide the one from jsdom.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
   },
