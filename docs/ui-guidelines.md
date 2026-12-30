@@ -144,6 +144,7 @@ The game screen is tapped without looking. Anything that resizes or shifts the l
   - the message bar is a fixed `82px` (`lscape:h-11`), and long messages step their font down to fit (no smaller than 11 px);
   - the five-button block is a fixed `160px`;
   - a tournament game's connection line is `h-6` (`lscape:h-5`) whatever it says.
+- **The score is never cut to make room.** Upright, `--score-digit` is capped by what the chips and the name leave of the board, and on a short screen (`useShortScreen`) a prompt takes the live statistics' place in the action slot instead of adding a row. Between points on phones under about 700 px there is still not enough height with every row showing.
 - **Refusal hints and toasts float** over the board with `pointer-events-none`. They never insert a row.
 - **The chip stack over the seam (ratio, caps, pull) reserves its own room.** The panels pad their top by its measured height (`--chip-room`) so the names and numbers centre beneath it; a new chip in the stack gets that for free.
 - **Overlays on the score panels must not hide the score.** The hand-signal card sizes itself to the room under the numbers (`.signal-art`). Anything decorative over a tappable area is `pointer-events-none`.

@@ -40,6 +40,7 @@ import { navigate } from '../hooks/useRoute';
 import { newGameAsksFirst } from '../state/newGame';
 import { loadTournamentGame, unsentLists } from '../state/tournamentGameStorage';
 import { useLongPress } from '../hooks/useLongPress';
+import { useShortScreen } from '../hooks/useShortScreen';
 import { haptic } from '../audio/haptics';
 import { AssistanceBar } from './AssistanceBar';
 import { AssistGoalDialog } from './AssistGoalDialog';
@@ -552,6 +553,12 @@ function linePromptVisible(state: GameState): boolean {
   return canSetLine(state).ok && state.pointLine.length === 0;
 }
 
+/** Whether PromptRow has anything to show: `goal` is the team still waiting for its players. */
+function promptsDue(state: GameState, goal: TeamId | null): boolean {
+  if (state.pendingStoppage && !state.pendingStoppage.clockStopped) return false;
+  return linePromptVisible(state) || goal !== null;
+}
+
 // Grey, not amber: these can wait for a free moment, and amber means "now" — it is
 // what "Pull thrown" right above them is saying. An outline rather than a tile, so
 // the row still reads as something left to answer.
@@ -592,9 +599,8 @@ function PromptRow({
 }) {
   const state = useGame();
   const { t } = useT();
-  if (state.pendingStoppage && !state.pendingStoppage.clockStopped) return null;
+  if (!promptsDue(state, goal)) return null;
   const line = linePromptVisible(state);
-  if (!line && goal === null) return null;
 
   return (
     <div className={`grid gap-2 lscape:gap-1 ${line && goal !== null ? 'grid-cols-2' : ''}`}>
@@ -1128,6 +1134,24 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
     setDismissedUpTo(state.points.length);
     setShowGoalDialog(false);
   };
+
+  // A short screen has no height for another row. While the disc is live the
+  // action slot holds only the live statistics, so the prompts take their place
+  // there and the score board keeps the height.
+  const promptGoal = pendingAssistPoint?.scoredBy ?? null;
+  const shortScreen = useShortScreen();
+  const promptsInSlot =
+    shortScreen &&
+    actionRowStatus === null &&
+    state.pendingCall === null &&
+    promptsDue(state, promptGoal);
+  const prompts = (
+    <PromptRow
+      goal={promptGoal}
+      onOpenLine={() => setShowLine(true)}
+      onOpenGoal={() => setShowGoalDialog(true)}
+    />
+  );
 
   const openEndGameConfirm = () => {
     setShowEndGameConfirm(true);
@@ -1677,7 +1701,7 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
         {/* While the disc is live the slot is otherwise empty — live stats fill
             it, and hide themselves the instant a call's answers need the space
             (see StatsSlot, which self-gates the same way CallResolutionRow does). */}
-        <StatsSlot />
+        {promptsInSlot ? <div className="w-full">{prompts}</div> : <StatsSlot />}
       </div>
 
       {/* Clocks + actions */}
@@ -1687,12 +1711,9 @@ export default function GameScreen({ backRequest = 0 }: { backRequest?: number }
             at once anyway, since an open stoppage means playHalted. */}
         <StoppageResolutionRow />
 
-        {/* The same slot, when it is free: who is on for this point, who scored the last. */}
-        <PromptRow
-          goal={pendingAssistPoint?.scoredBy ?? null}
-          onOpenLine={() => setShowLine(true)}
-          onOpenGoal={() => setShowGoalDialog(true)}
-        />
+        {/* The same slot, when it is free: who is on for this point, who scored the
+            last. On a short screen with the disc live, they are in the action slot. */}
+        {!promptsInSlot && prompts}
 
         {/* Clocks and action buttons stack in portrait; landscape has the height to
             spare but not the width, so they share one row instead — clocks first,

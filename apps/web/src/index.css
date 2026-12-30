@@ -100,6 +100,19 @@ select:disabled {
   container-type: size;
   --score-digit: clamp(7.5rem, 36vw, 16.5rem);
 }
+/* Upright, the digits never outgrow the board: what the chips and the name leave
+   is all they get, so a short phone shows a smaller score rather than a cut one.
+   The floor is for boards with next to no room, where shrinking further would
+   not make them fit. */
+@media (orientation: portrait) {
+  .score-board {
+    --score-digit: clamp(
+      5rem,
+      calc(100cqh - var(--chip-room, 0px) - 1.25rem),
+      clamp(7.5rem, 36vw, 16.5rem)
+    );
+  }
+}
 /* A tall window has room for more, for whoever keeps score on a computer or a tablet. */
 @media (min-width: 640px) and (min-height: 880px) {
   .score-board {

@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { createInitialState } from '@scorekeeper/core';
 import type { GameState } from '@scorekeeper/core';
 import GameScreen from '../components/GameScreen';
+import { SHORT_SCREEN } from '../hooks/useShortScreen';
 
 /**
  * The score board itself: the header, the chips on the seam and the two panels.
@@ -103,5 +104,51 @@ describe('the score board', () => {
     const bar = document.querySelector('[data-assistance-bar]') as HTMLElement;
     expect(bar.className.split(/\s+/)).toContain('h-[82px]');
     expect(bar.className).not.toMatch(/min-h-/);
+  });
+});
+
+// jsdom lays nothing out, so the screen's size is only what matchMedia says it is.
+describe('the score board on a short screen', () => {
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  function shortScreen() {
+    window.matchMedia = (media) => ({ ...original(media), matches: media === SHORT_SCREEN });
+  }
+
+  /** Mid-point, with the line for it still to be registered. */
+  function lineDue(): GameState {
+    const state = game({ pointStartSeconds: 0 });
+    state.config = {
+      ...state.config,
+      statsMode: 'players',
+      trackedTeam: 'A',
+      lines: { ...state.config.lines, enabled: true },
+    };
+    return state;
+  }
+
+  const stats = () => screen.queryByRole('group', { name: 'Live statistics' });
+  const prompt = () => document.querySelector('[data-prompt="line"]') as HTMLElement;
+
+  it('gives the live statistics’ place to a prompt, rather than adding a row', () => {
+    shortScreen();
+    mount(lineDue());
+    expect(stats()).not.toBeInTheDocument();
+    expect(prompt().closest('[class*="min-h-[72px]"]')).not.toBeNull();
+  });
+
+  it('keeps the live statistics when nothing is waiting to be answered', () => {
+    shortScreen();
+    mount(game({ pointStartSeconds: 0 }));
+    expect(stats()).toBeInTheDocument();
+  });
+
+  it('keeps both on a taller screen', () => {
+    mount(lineDue());
+    expect(stats()).toBeInTheDocument();
+    expect(prompt().closest('[class*="min-h-[72px]"]')).toBeNull();
   });
 });

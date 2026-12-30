@@ -1098,7 +1098,7 @@ export const es: typeof en = {
   statsGuideTour1:
     'La barra de posesión: una franja fina entre los paneles y los botones, rellena del lado de quien tiene el disco. Solo se dibuja si se registran pérdidas, y solo se enciende con el disco en juego.',
   statsGuideTour2:
-    'Las estadísticas en vivo, en el hueco que usa el botón ámbar cuando lo hay. Tres páginas, que se pasan con las flechas de los lados — ver más abajo.',
+    'Las estadísticas en vivo, en el hueco que usa el botón ámbar cuando lo hay. Tres páginas, que se pasan con las flechas de los lados — ver más abajo. En un móvil pequeño, un botón de goleador o de línea pendiente ocupa su sitio hasta que respondas.',
   statsGuideTour3:
     'El roster y el diálogo de línea están en el menú, arriba a la derecha, junto a la configuración del partido.',
   statsGuideTour4:
