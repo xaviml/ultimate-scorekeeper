@@ -10,6 +10,7 @@ const signIn = {
   methods: { google: false, email: true },
   // Better Auth reads the raw request too.
   handler: async (request: Request) => new Response(await request.text()),
+  codeOf: async () => null,
   organizerOf: async () => null,
 };
 // None of these routes reads the database.

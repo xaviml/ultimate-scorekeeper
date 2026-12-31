@@ -23,7 +23,12 @@ const nobody = () => {
 };
 const app = createApp(
   db,
-  { methods: { google: false, email: false }, handler: nobody, organizerOf: nobody },
+  {
+    methods: { google: false, email: false },
+    handler: nobody,
+    codeOf: async () => null,
+    organizerOf: nobody,
+  },
   async () => false,
   live,
   'a secret for tests',

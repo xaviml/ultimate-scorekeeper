@@ -1,5 +1,5 @@
 import type { AccountRemoval } from '@scorekeeper/contracts';
-import { and, asc, eq, inArray, ne, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Hono } from 'hono';
 import { signedIn, type OrganizerEnv } from './access';
@@ -72,14 +72,12 @@ function removeAccount(db: Database, userId: string) {
       .orderBy(asc(tournaments.name), asc(tournaments.id));
     if (left.length) return { ok: false, tournaments: left };
 
-    // What has the address and not the account: invitations not accepted, and links to sign
-    // in not opened, which would create the account again.
+    // What has the address and not the account: invitations not accepted, and a code to
+    // sign in not used, which would create the account again.
     const email = account.email.toLowerCase();
     if (account.emailVerified)
       await tx.delete(tournamentInvitations).where(eq(tournamentInvitations.email, email));
-    await tx
-      .delete(verifications)
-      .where(sql`strpos(lower(${verifications.value}), ${JSON.stringify(email)}) > 0`);
+    await tx.delete(verifications).where(eq(verifications.identifier, `sign-in-otp-${email}`));
     // Its sessions, its Google account and its place in each tournament go with it.
     await tx.delete(users).where(eq(users.id, userId));
     return { ok: true };

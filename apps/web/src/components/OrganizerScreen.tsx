@@ -1,12 +1,14 @@
 import type { SignInMethods } from '@scorekeeper/contracts';
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { useT } from '../i18n/useT';
 import { authClient, fetchSignInMethods, statusOf } from '../state/authClient';
-import { routePath, type OrganizerRoute, type Route } from '../state/route';
+import type { OrganizerRoute } from '../state/route';
+import { forgetCodeSent } from '../state/signInCode';
 import { DeleteAccount } from './DeleteAccount';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
+import { SignInForm } from './SignInForm';
 import { TournamentGames } from './TournamentGames';
 import { TournamentList } from './TournamentList';
 import { TournamentPage } from './TournamentPage';
@@ -14,9 +16,6 @@ import { TournamentShare } from './TournamentShare';
 import {
   bodyText,
   errorText,
-  fieldLabel,
-  inputClass,
-  primaryButton,
   narrowBody,
   pageBody,
   pageClass,
@@ -43,7 +42,7 @@ export default function OrganizerScreen({
 }) {
   /** The tournament that is open, or null on the list. */
   const openId = route.name === 'organize' ? null : route.id;
-  /** Back from a link or from Google without having signed in. */
+  /** Back from Google without having signed in. */
   const failed = route.name === 'organize' && route.failed;
   const { t } = useT();
   const session = authClient.useSession();
@@ -51,6 +50,12 @@ export default function OrganizerScreen({
   const [methods, setMethods] = useState<SignInMethods | null>();
   /** Why there is no session any more, unless the organizer signed out. */
   const [ended, setEnded] = useState<'expired' | 'removed' | null>(null);
+  /**
+   * Whether the session has been asked for once. It is again on every way back to the tab,
+   * from reading the code in the mail app too, and the form has to stay as it was.
+   */
+  const [asked, setAsked] = useState(false);
+  if (!asked && !session.isPending) setAsked(true);
   usePreservedScroll(openId !== null);
 
   const load = useCallback(() => {
@@ -99,7 +104,14 @@ export default function OrganizerScreen({
             <div className={pageColumns}>
               <TournamentList active={openId === null} onExpired={onExpired} />
               <SectionCard className={sideColumn}>
-                <SignedIn email={email} onSignOut={() => setEnded(null)} />
+                <SignedIn
+                  email={email}
+                  onSignOut={() => {
+                    setEnded(null);
+                    // Signed in from the email's page, the form never got to forget it.
+                    forgetCodeSent();
+                  }}
+                />
                 <DeleteAccount email={email} onRemoved={onRemoved} onExpired={onExpired} />
               </SectionCard>
             </div>
@@ -110,8 +122,7 @@ export default function OrganizerScreen({
   }
 
   const content = () => {
-    if (methods === undefined || session.isPending)
-      return <p className={bodyText}>{t('organizeLoading')}</p>;
+    if (methods === undefined || !asked) return <p className={bodyText}>{t('organizeLoading')}</p>;
     if (methods === null)
       return (
         <>
@@ -157,105 +168,6 @@ function SignedIn({ email, onSignOut }: { email: string; onSignOut: () => void }
         {t('organizeSignOut')}
       </button>
       {error && <p className={errorText}>{t('organizeError')}</p>}
-    </>
-  );
-}
-
-function SignInForm({
-  methods,
-  returnTo,
-  problem,
-  notice,
-}: {
-  methods: SignInMethods;
-  /** The page that asked to sign in, which signing in leads back to. */
-  returnTo: Route;
-  /** Why the organizer is here again, if they were signed in or trying to. */
-  problem: string;
-  /** What has just happened, when it is no problem. */
-  notice: string;
-}) {
-  const { t, lang } = useT();
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(problem);
-  const urls = {
-    callbackURL: routePath(returnTo),
-    errorCallbackURL: routePath({ name: 'organize', failed: true }),
-  };
-
-  /** Runs one of the ways to sign in, and says whether the server took it. */
-  const attempt = async (request: Parameters<typeof statusOf>[0]) => {
-    setBusy(true);
-    setError('');
-    const status = await statusOf(request);
-    setBusy(false);
-    if (status !== 200) setError(t(status === 429 ? 'organizeTooMany' : 'organizeError'));
-    return status === 200;
-  };
-
-  const sendLink = async (e: FormEvent) => {
-    e.preventDefault();
-    const metadata = { language: lang };
-    setSent(await attempt(authClient.signIn.magicLink({ email, metadata, ...urls })));
-  };
-
-  if (sent)
-    return (
-      <>
-        <p className="text-sm break-words">{t('organizeLinkSent', { email })}</p>
-        <button
-          type="button"
-          className={`${secondaryButton} w-full`}
-          onClick={() => setSent(false)}
-        >
-          {t('organizeOtherEmail')}
-        </button>
-      </>
-    );
-
-  return (
-    <>
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-      )}
-      <p className={bodyText}>{t('organizeIntro')}</p>
-      {methods.google && (
-        <button
-          type="button"
-          className={`${secondaryButton} w-full`}
-          disabled={busy}
-          onClick={() => void attempt(authClient.signIn.social({ provider: 'google', ...urls }))}
-        >
-          {t('organizeGoogle')}
-        </button>
-      )}
-      {methods.email && (
-        <form className="space-y-3" onSubmit={(e) => void sendLink(e)}>
-          <label className="block">
-            <span className={fieldLabel}>{t('organizeEmail')}</span>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              className={inputClass}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <button type="submit" className={`${primaryButton} w-full`} disabled={busy}>
-            {t('organizeSendLink')}
-          </button>
-        </form>
-      )}
-      {error && (
-        <p role="alert" className={errorText}>
-          {error}
-        </p>
-      )}
     </>
   );
 }

@@ -1,4 +1,9 @@
-import type { Health, SignInMethods } from '@scorekeeper/contracts';
+import {
+  signInLinkSchema,
+  type Health,
+  type SignInCode,
+  type SignInMethods,
+} from '@scorekeeper/contracts';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { accountRoutes } from './account';
@@ -6,6 +11,7 @@ import type { Database } from './db/connect';
 import { accountRemoved, parentRemoved } from './db/errors';
 import type { SendInvitation } from './invitationEmail';
 import { invitationRoutes } from './organizers';
+import { jsonBody } from './jsonBody';
 import type { LiveEvents } from './liveEvents';
 import { publicRoutes } from './publicPage';
 import { limitedBody, securityHeaders } from './protection';
@@ -44,6 +50,11 @@ export function createApp(
   app.get('/health', (c) => c.json<Health>({ status: 'ok' }));
 
   app.get('/api/sign-in-methods', (c) => c.json<SignInMethods>(signIn.methods));
+  app.post('/api/sign-in-code', jsonBody(signInLinkSchema), async (c) => {
+    const code = await signIn.codeOf(c.req.valid('json').token);
+    const headers = { 'Cache-Control': 'no-store' };
+    return code ? c.json<SignInCode>(code, 200, headers) : c.body(null, 404, headers);
+  });
   app.all('/api/auth/*', (c) => signIn.handler(c.req.raw));
   app.route('/api/tournaments', tournamentRoutes(db, signIn, sendInvitation, live, linkSecret));
   app.route('/api/public/tournaments', publicRoutes(db, live));

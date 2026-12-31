@@ -9,6 +9,7 @@ import PublicTournamentScreen from './components/PublicTournamentScreen';
 import ReportScreen from './components/ReportScreen';
 import ScorekeeperLinkScreen from './components/ScorekeeperLinkScreen';
 import SharedGameScreen from './components/SharedGameScreen';
+import SignInCodeScreen from './components/SignInCodeScreen';
 import StatsGuideScreen from './components/StatsGuideScreen';
 import TeamsScreen from './components/TeamsScreen';
 import {
@@ -67,6 +68,8 @@ export default function App() {
   useState(() => {
     replaceOldHash();
     const start = startRoute(parseRoute(location.pathname), state.phase);
+    // Left as it is, with no page of the app under it: writing it again would lose the hash.
+    if (start.name === 'signInCode') return;
     // The report of the game in hand is reached from the game, so the game page goes
     // under it: back from a report opened directly is back to the game. A tournament
     // is reached from the list of them in the same way, and so on (`pagesUnder`).
@@ -164,6 +167,8 @@ export default function App() {
         return <GuideScreen onBack={() => back(phaseRoute(phase))} />;
       case 'statsGuide':
         return <StatsGuideScreen onBack={() => back(phaseRoute(phase))} />;
+      case 'signInCode':
+        return <SignInCodeScreen />;
       case 'organize':
       case 'tournament':
       case 'tournamentGames':
@@ -191,9 +196,10 @@ export default function App() {
         return null;
     }
   })();
-  /** Opened from a link by someone who is mostly reading a result, not looking for an app to install. */
+  /** Opened from a link by someone who came for what it opens, not looking for an app to install. */
   const readingALink =
     route.name === 'shared' ||
+    route.name === 'signInCode' ||
     route.name === 'scorekeeper' ||
     route.name === 'publicTournament' ||
     route.name === 'publicGame';
