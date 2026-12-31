@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import * as schema from '../db/schema';
 import { smtpSender, type Email } from '../email';
+import { MAX_BODY_BYTES } from '../protection';
 import { CODES_PER_HOUR, createSignIn } from '../signIn';
 import type { LiveEvents } from '../liveEvents';
 import { codeIn } from './signInCode';
@@ -111,6 +112,23 @@ describe('signing in with a code sent by email', () => {
 
     expect((await post('/sign-out', {}, { Cookie: cookie })).status).toBe(200);
     expect(await sessionOf(cookie)).toBeNull();
+  });
+
+  // As a request without a length does, which the limit reads before Better Auth.
+  it('can be asked for in pieces, but not with a body of any size', async () => {
+    const ask = (email: string) => {
+      const body = new Blob([JSON.stringify({ email, type: 'sign-in' })]).stream();
+      return server.request(`${PUBLIC_URL}/api/auth/email-otp/send-verification-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: PUBLIC_URL },
+        body,
+        duplex: 'half',
+      } as RequestInit);
+    };
+
+    expect((await ask('ada@example.com')).status).toBe(200);
+    expect((await ask('a'.repeat(MAX_BODY_BYTES))).status).toBe(413);
+    expect(inbox).toMatchObject([{ to: 'ada@example.com' }]);
   });
 
   it('works only once', async () => {

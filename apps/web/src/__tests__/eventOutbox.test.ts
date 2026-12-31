@@ -236,6 +236,14 @@ describe('when it is refused for another reason', () => {
     expect(pendingOrders()[0]).toBe(12);
   });
 
+  it('sends in smaller batches what is too large for one request', async () => {
+    server.maxEvents = 60;
+    scoredUpTo(MAX_EVENTS_PER_REQUEST);
+    await pass(LONG);
+    expect(server.requests.slice(0, 4)).toEqual(['1-200', '1-100', '1-50', '51-100']);
+    expectAllSent(MAX_EVENTS_PER_REQUEST);
+  });
+
   it('says that another event is in its place', async () => {
     server.events = [{ ...game[0], id: 'other' }];
     scoredUpTo(3);

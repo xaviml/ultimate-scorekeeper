@@ -10,7 +10,6 @@ import {
 } from '@scorekeeper/contracts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { divisionOfTournament, UUID, type DivisionEnv, type TournamentEnv } from './access';
 import type { Database } from './db/connect';
@@ -42,8 +41,6 @@ export const REGISTRATIONS_PER_MINUTE = 60;
 export const EVENT_REQUESTS_PER_MINUTE = 1200;
 /** Following a game and taking it over, which every phone watching one asks every few seconds. */
 export const CONTROL_REQUESTS_PER_MINUTE = 600;
-/** Far more than a full batch of events takes. */
-const MAX_BODY_BYTES = 1024 * 1024;
 
 /** 32 bytes in base64url. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -309,8 +306,6 @@ async function opens(
   return { game, setup: { divisionId, rules, stats, teams } };
 }
 
-const limitedBody = bodyLimit({ maxSize: MAX_BODY_BYTES });
-
 /** What anyone holding a scorekeeper link may do: read what it opens, and score games. */
 export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string) {
   const routes = new Hono();
@@ -325,7 +320,7 @@ export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string)
     return c.json<ScorekeeperEntry>({ tournament, slug, division, revoked, game, setup });
   });
 
-  routes.put('/:token/games/:gameId', limitedBody, jsonBody(gameRegistrationSchema), async (c) => {
+  routes.put('/:token/games/:gameId', jsonBody(gameRegistrationSchema), async (c) => {
     const link = await workingLink(db, c, 'games', REGISTRATIONS_PER_MINUTE);
     if (typeof link === 'number') return c.body(null, link);
     const gameId = c.req.param('gameId');
@@ -336,17 +331,12 @@ export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string)
     return c.json(registered);
   });
 
-  routes.post(
-    '/:token/games/:gameId/events',
-    limitedBody,
-    jsonBody(eventBatchRequestSchema),
-    async (c) => {
-      const link = await workingLink(db, c, 'events', EVENT_REQUESTS_PER_MINUTE);
-      if (typeof link === 'number') return c.body(null, link);
-      const { events } = c.req.valid('json');
-      return c.json(await addEventsFromLink(db, link, c.req.param('gameId'), events));
-    },
-  );
+  routes.post('/:token/games/:gameId/events', jsonBody(eventBatchRequestSchema), async (c) => {
+    const link = await workingLink(db, c, 'events', EVENT_REQUESTS_PER_MINUTE);
+    if (typeof link === 'number') return c.body(null, link);
+    const { events } = c.req.valid('json');
+    return c.json(await addEventsFromLink(db, link, c.req.param('gameId'), events));
+  });
 
   const controlLink = (c: Context) => workingLink(db, c, 'control', CONTROL_REQUESTS_PER_MINUTE);
 
@@ -376,17 +366,12 @@ export function publicLinkRoutes(db: Database, live: LiveEvents, secret: string)
   });
 
   // What the phone with control says every few seconds, to be known to be there.
-  routes.post(
-    '/:token/games/:gameId/alive',
-    limitedBody,
-    jsonBody(aliveRequestSchema),
-    async (c) => {
-      const link = await workingLink(db, c, 'alive', EVENT_REQUESTS_PER_MINUTE);
-      if (typeof link === 'number') return c.body(null, link);
-      await heardFrom(db, link, c.req.param('gameId'), c.req.valid('json').control);
-      return c.body(null, 204);
-    },
-  );
+  routes.post('/:token/games/:gameId/alive', jsonBody(aliveRequestSchema), async (c) => {
+    const link = await workingLink(db, c, 'alive', EVENT_REQUESTS_PER_MINUTE);
+    if (typeof link === 'number') return c.body(null, link);
+    await heardFrom(db, link, c.req.param('gameId'), c.req.valid('json').control);
+    return c.body(null, 204);
+  });
 
   routes.post('/:token/games/:gameId/link', async (c) => {
     c.header('Cache-Control', 'no-store');
