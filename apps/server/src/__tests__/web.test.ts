@@ -16,6 +16,7 @@ describe('the app', () => {
     {
       methods: { google: false, email: false },
       handler: () => new Response(null, { status: 404 }),
+      codeOf: async () => null,
       organizerOf: async () => null,
     },
     async () => false,

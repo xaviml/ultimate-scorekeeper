@@ -502,6 +502,18 @@ export function QrIcon({ size }: { size?: string }) {
  * report, the log, the teams' YAML), and the board sets it apart from Copy link's
  * chain beside it in the report's bar.
  */
+/** A padlock with a code on it: the page that shows the code to sign in. */
+export function CodeLockIcon({ size }: { size?: string }) {
+  return (
+    <Glyph size={size}>
+      <path d="M8 9.5v-3a4 4 0 0 1 8 0v3M5 12.5v-3h14v3M5 18v3h14v-3M2.5 12.5h19V18h-19z" />
+      <Dot x={6.25} y={14} />
+      <Dot x={10.75} y={14} />
+      <Dot x={15.25} y={14} />
+    </Glyph>
+  );
+}
+
 export function CopyIcon({ size }: { size?: string }) {
   return (
     <Glyph size={size}>
