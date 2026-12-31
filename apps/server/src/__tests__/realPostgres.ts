@@ -3,8 +3,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client, Pool } from 'pg';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import * as schema from '../db/schema';
+import { waitFor } from './waitFor';
 
 /*
  * A real Postgres, for what PGlite cannot show: it runs one transaction at a time, so in
@@ -56,15 +57,12 @@ export async function openTestDatabase(server: string) {
 
   /** Waits until this many connections are waiting for a lock. */
   const waiting = (count: number) =>
-    vi.waitFor(
-      async () => {
-        const { rows } = await db.execute(sql`
-          select query from pg_stat_activity
-          where datname = current_database() and wait_event_type = 'Lock'`);
-        expect(rows, 'connections waiting for a lock').toHaveLength(count);
-      },
-      { timeout: 4000, interval: 5 },
-    );
+    waitFor(async () => {
+      const { rows } = await db.execute(sql`
+        select query from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'`);
+      expect(rows, 'connections waiting for a lock').toHaveLength(count);
+    });
 
   /**
    * Runs two things that need what `held` locks, and answers what each gave. Both are
