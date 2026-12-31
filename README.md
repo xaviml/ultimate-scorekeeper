@@ -4,6 +4,8 @@ A Progressive Web App for keeping score at Ultimate Frisbee games — designed f
 
 Works on any device with a browser, installs to the home screen, and keeps working without an internet connection.
 
+**Use it at [ulti-scorekeeper.app](https://ulti-scorekeeper.app/).**
+
 ## Features
 
 - **Guided scorekeeping**: step-by-step prompts with hand-signal pictures, so the scorekeeper always knows what to announce and when.

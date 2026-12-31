@@ -64,10 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Pages answers with 404.html any path that is not a file, such as /history.
-      # The icon is the preview image of links to the app (apps/web/index.html).
-      - run: |
-          cp deploy/pages/index.html deploy/pages/404.html
-          cp apps/web/public/icon-512.png deploy/pages/
+      - run: cp deploy/pages/index.html deploy/pages/404.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: deploy/pages

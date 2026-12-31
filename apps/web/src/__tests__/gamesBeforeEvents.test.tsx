@@ -40,6 +40,15 @@ const games: OldGame[] = [
   })),
 ];
 
+/**
+ * The app has moved since the fixture was made, so the last line of a report, the app's
+ * address, is the one line that reads differently now. Every other line is as it was.
+ */
+function sinceTheMove(report: string[]) {
+  expect(report[report.length - 1]).toBe('https://xaviml.github.io/ultimate-scorekeeper/');
+  return [...report.slice(0, -1), 'https://ulti-scorekeeper.app/'];
+}
+
 async function stored(payload: string) {
   const decoded = await decodeGamePayload(payload);
   if (!decoded.ok) throw new Error(decoded.reason);
@@ -110,7 +119,7 @@ describe('games saved before games were events', () => {
     const { id } = await stored(game.archived);
     const opened = await openReport(`/history/${id}`);
 
-    expect(opened).toEqual({ report: game.report, log: game.log });
+    expect(opened).toEqual({ report: sinceTheMove(game.report), log: game.log });
     // The list is still mounted under the report, with every game in it.
     expect(document.querySelectorAll('[data-past-game]')).toHaveLength(games.length);
   });
@@ -118,6 +127,7 @@ describe('games saved before games were events', () => {
   it.each(games)('$name opens from its shared link as it did', async (game) => {
     serve(game.link);
     // As it was sent then, when the app's addresses were hashes.
-    expect(await openReport('/#/s/old')).toEqual({ report: game.report, log: game.log });
+    const opened = await openReport('/#/s/old');
+    expect(opened).toEqual({ report: sinceTheMove(game.report), log: game.log });
   });
 });

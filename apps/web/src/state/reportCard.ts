@@ -42,7 +42,7 @@ export interface StatRow {
  * Where the app lives. The copied report ends on it, under `reportFooterCredit`, so
  * whoever receives the text can find the app.
  */
-export const APP_URL = 'https://xaviml.github.io/ultimate-scorekeeper/';
+export const APP_URL = 'https://ulti-scorekeeper.app/';
 
 /**
  * Which rosters the player table draws from — the followed team, both, or neither
