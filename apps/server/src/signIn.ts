@@ -1,11 +1,28 @@
-import { signInEmailMetadataSchema, type SignInMethods } from '@scorekeeper/contracts';
+import { createHash } from 'node:crypto';
+import { emailLanguageSchema, type SignInMethods } from '@scorekeeper/contracts';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { magicLink } from 'better-auth/plugins/magic-link';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { emailOTP } from 'better-auth/plugins/email-otp';
 import type { Database } from './db/connect';
 import * as schema from './db/schema';
 import { smtpSender } from './email';
-import { LINK_MINUTES, signInEmail } from './signInEmail';
+import { withinLimit } from './rateLimit';
+import { CODE_MINUTES, signInEmail } from './signInEmail';
+
+/** How many codes can be sent to one address in an hour, whoever asks for them. */
+export const CODES_PER_HOUR = 10;
+
+/** What the code plugin can do besides signing in. Nothing here has passwords or changes an address. */
+const UNUSED_PATHS = [
+  '/email-otp/check-verification-otp',
+  '/email-otp/verify-email',
+  '/email-otp/request-password-reset',
+  '/email-otp/reset-password',
+  '/email-otp/request-email-change',
+  '/email-otp/change-email',
+  '/forget-password/email-otp',
+];
 
 /** Whoever a request comes from, once signed in. */
 export interface Organizer {
@@ -21,18 +38,7 @@ export interface SignIn {
 }
 
 /**
- * The app's page that uses a link once its button is pressed. Better Auth's own address uses
- * it as soon as anything fetches it, and mail scanners and link previews do. What that
- * address needs goes after the `#`, which a browser never sends: not even the page's
- * request has the token.
- */
-function signInPage(verifyUrl: string): string {
-  const { origin, search } = new URL(verifyUrl);
-  return `${origin}/sign-in#${search.slice(1)}`;
-}
-
-/**
- * How organizers sign in: with Google or with a link sent by email, never with a
+ * How organizers sign in: with Google or with a code sent by email, never with a
  * password. Each way is offered only if `env` has its settings, and neither is
  * without `PUBLIC_URL` and `AUTH_SECRET`: the server runs all the same, because
  * scoring games needs no account.
@@ -68,17 +74,30 @@ export function createSignIn(
     // In the database, as the server keeps nothing in memory between requests.
     rateLimit: { enabled: true, storage: 'database' },
     socialProviders: { google },
+    disabledPaths: UNUSED_PATHS,
+    hooks: {
+      before: createAuthMiddleware(async ({ path, body }) => {
+        if (path !== '/email-otp/send-verification-otp') return;
+        if (body?.type !== 'sign-in') throw new APIError('BAD_REQUEST');
+        // Each code can be guessed at a few times, so new ones cannot be asked for without
+        // end. Better Auth's own limit is by visitor, and one can have many addresses.
+        const address = createHash('sha256').update(String(body.email).toLowerCase()).digest('hex');
+        if (!(await withinLimit(db, `codes:${address}`, CODES_PER_HOUR, 60 * 60_000)))
+          throw new APIError('TOO_MANY_REQUESTS');
+      }),
+    },
     plugins: sendEmail
       ? [
-          magicLink({
-            expiresIn: LINK_MINUTES * 60,
-            storeToken: 'hashed',
-            sendMagicLink: ({ email, url, metadata }) => {
-              const { data } = signInEmailMetadataSchema.safeParse(metadata);
-              return sendEmail({
-                to: email,
-                ...signInEmail(signInPage(url), data?.language ?? 'en'),
-              });
+          emailOTP({
+            expiresIn: CODE_MINUTES * 60,
+            allowedAttempts: 3,
+            rateLimit: { window: 60, max: 5 },
+            // Not hashed: with a million codes, a hash is undone by trying them all.
+            storeOTP: 'encrypted',
+            sendVerificationOTP: ({ email, otp }, ctx) => {
+              const language = ctx?.request?.headers.get('Accept-Language')?.slice(0, 2);
+              const { data = 'en' } = emailLanguageSchema.safeParse(language);
+              return sendEmail({ to: email, ...signInEmail(otp, data, PUBLIC_URL) });
             },
           }),
         ]

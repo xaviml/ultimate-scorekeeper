@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -6,9 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import * as schema from '../db/schema';
 import { smtpSender, type Email } from '../email';
-import { createSignIn } from '../signIn';
+import { CODES_PER_HOUR, createSignIn } from '../signIn';
 import type { LiveEvents } from '../liveEvents';
-import { linkIn, pressed } from './signInLink';
+import { codeIn } from './signInCode';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const SETTINGS = { PUBLIC_URL, AUTH_SECRET: 'a secret only for the tests, long enough' };
@@ -35,15 +36,15 @@ const post = (path: string, body: object, headers = {}) =>
     body: JSON.stringify(body),
   });
 
-const askForLink = (body: object = {}) =>
-  post('/sign-in/magic-link', {
-    email: 'ada@example.com',
-    callbackURL: '/organize',
-    errorCallbackURL: '/organize/failed',
-    ...body,
-  });
+const ADA = 'ada@example.com';
 
-const press = (link: string) => server.request(pressed(link));
+const askForCode = (email = ADA, headers = {}) =>
+  post('/email-otp/send-verification-otp', { email, type: 'sign-in' }, headers);
+
+const enter = (otp: string, email = ADA) => post('/sign-in/email-otp', { email, otp });
+
+/** A code that is not the one sent. */
+const wrong = (code: string) => (code === '000000' ? '111111' : '000000');
 
 const cookieOf = (response: Response) => response.headers.get('Set-Cookie')!.split(';')[0]!;
 
@@ -61,6 +62,8 @@ beforeAll(() =>
 beforeEach(async () => {
   inbox.length = 0;
   await db.delete(schema.rateLimits);
+  await db.delete(schema.requestCounts);
+  await db.delete(schema.verifications);
 });
 
 afterAll(() => client.close());
@@ -93,96 +96,127 @@ describe('the ways to sign in', () => {
   });
 });
 
-describe('signing in with a link sent by email', () => {
+describe('signing in with a code sent by email', () => {
   it('opens a session in an httpOnly cookie, until signing out', async () => {
-    expect((await askForLink()).status).toBe(200);
-    expect(inbox).toMatchObject([{ to: 'ada@example.com' }]);
+    expect((await askForCode()).status).toBe(200);
+    expect(inbox).toMatchObject([{ to: ADA }]);
 
-    const opened = await press(linkIn(inbox[0]!));
-    expect(opened.headers.get('Location')).toBe(`${PUBLIC_URL}/organize`);
-    expect(opened.headers.get('Set-Cookie')).toMatch(/HttpOnly/i);
-    expect(opened.headers.get('Set-Cookie')).toMatch(/Secure/i);
+    const entered = await enter(codeIn(inbox[0]!));
+    expect(entered.status).toBe(200);
+    expect(entered.headers.get('Set-Cookie')).toMatch(/HttpOnly/i);
+    expect(entered.headers.get('Set-Cookie')).toMatch(/Secure/i);
 
-    const cookie = cookieOf(opened);
-    expect(await sessionOf(cookie)).toMatchObject({ user: { email: 'ada@example.com' } });
+    const cookie = cookieOf(entered);
+    expect(await sessionOf(cookie)).toMatchObject({ user: { email: ADA } });
 
     expect((await post('/sign-out', {}, { Cookie: cookie })).status).toBe(200);
     expect(await sessionOf(cookie)).toBeNull();
   });
 
-  it('is not used by whatever only opens it', async () => {
-    await askForLink();
-    const link = linkIn(inbox[0]!);
-    // All that is sent of it: a browser, a scanner or a preview keeps the rest to itself.
-    const { origin, pathname, search } = new URL(link);
-    expect(origin + pathname + search).toBe(`${PUBLIC_URL}/sign-in`);
-    for (const method of ['GET', 'HEAD', 'GET', 'HEAD']) await server.request(link, { method });
-
-    expect((await press(link)).headers.get('Set-Cookie')).toContain('session_token');
-  });
-
-  it('leads back to the page that asked for it', async () => {
-    await askForLink({ callbackURL: '/organize/t1/games' });
-
-    const opened = await press(linkIn(inbox[0]!));
-    expect(opened.headers.get('Location')).toBe(`${PUBLIC_URL}/organize/t1/games`);
-  });
-
-  it('fails once it has expired', async () => {
-    await askForLink();
-    await db.update(schema.verifications).set({ expiresAt: new Date(Date.now() - 1000) });
-
-    const late = await press(linkIn(inbox[0]!));
-    expect(late.headers.get('Location')).toContain(`${PUBLIC_URL}/organize/failed`);
-    expect(late.headers.get('Set-Cookie')).toBeNull();
-  });
-
   it('works only once', async () => {
-    await askForLink();
-    await press(linkIn(inbox[0]!));
+    await askForCode();
+    const code = codeIn(inbox[0]!);
+    await enter(code);
 
-    const again = await press(linkIn(inbox[0]!));
-    expect(again.headers.get('Location')).toContain(`${PUBLIC_URL}/organize/failed`);
+    const again = await enter(code);
+    expect(again.status).toBe(400);
     expect(again.headers.get('Set-Cookie')).toBeNull();
   });
 
-  it('is not kept in the database as it was sent', async () => {
-    await askForLink();
-    const token = /token=(\w+)/.exec(linkIn(inbox[0]!))![1]!;
+  it('works only for the address it was sent to', async () => {
+    await askForCode();
+    expect((await enter(codeIn(inbox[0]!), 'bob@example.com')).status).toBe(400);
+  });
 
-    const stored = JSON.stringify(await db.select().from(schema.verifications));
-    expect(stored).not.toContain(token);
+  it('works until its time is up', async () => {
+    await askForCode();
+    await db.update(schema.verifications).set({ expiresAt: new Date(Date.now() - 1000) });
+    expect((await enter(codeIn(inbox[0]!))).status).toBe(400);
+  });
+
+  it('is let go of after three mistakes', async () => {
+    await askForCode();
+    const code = codeIn(inbox[0]!);
+    for (let i = 0; i < 3; i++) expect((await enter(wrong(code))).status).toBe(400);
+
+    expect((await enter(code)).status).toBe(403);
+    expect((await enter(code)).status).toBe(400);
+  });
+
+  it('is replaced by the next one', async () => {
+    await askForCode();
+    await askForCode();
+    const [first, second] = inbox.map(codeIn) as [string, string];
+    if (first !== second) expect((await enter(first)).status).toBe(400);
+    expect((await enter(second)).status).toBe(200);
+  });
+
+  it('cannot be read in the database', async () => {
+    await askForCode();
+    const code = codeIn(inbox[0]!);
+
+    const [stored] = await db.select().from(schema.verifications);
+    expect(stored!.value).not.toContain(code);
+    // Trying all the codes would undo a hash of it.
+    const hash = createHash('sha256').update(code);
+    expect(stored!.value).not.toContain(hash.copy().digest('base64url'));
+    expect(stored!.value).not.toContain(hash.digest('hex'));
   });
 
   it('is written in the language of the app, or in English', async () => {
-    await askForLink({ metadata: { language: 'ca' } });
-    await askForLink({ metadata: { language: 'xx' } });
+    await askForCode(ADA, { 'Accept-Language': 'ca' });
+    await askForCode(ADA, { 'Accept-Language': 'es-ES,es;q=0.9' });
+    await askForCode(ADA, { 'Accept-Language': 'fr' });
 
-    expect(inbox.map((email) => email.subject)).toEqual([
-      'Inicia la sessió a Ultimate Scorekeeper',
-      'Sign in to Ultimate Scorekeeper',
-    ]);
+    const [ca, es, en] = inbox as [Email, Email, Email];
+    expect(ca.subject).toBe(`${codeIn(ca)} és el teu codi per entrar a Ultimate Scorekeeper`);
+    expect(es.subject).toContain('es tu código');
+    expect(en.subject).toContain('is your code');
+    // Together, to be copied with one tap.
+    expect(ca.html).toContain(`>${codeIn(ca)}<`);
   });
 
-  it('never leads to another site', async () => {
-    expect((await askForLink({ callbackURL: 'https://evil.example' })).status).toBe(403);
-    expect(inbox).toEqual([]);
-
-    // Nor when the link itself is changed, which uses nothing.
-    await askForLink();
-    const link = linkIn(inbox[0]!);
-    const changed = link.replace(/callbackURL=[^&]*/, 'callbackURL=https%3A%2F%2Fevil.example');
-    expect(changed).not.toBe(link);
-    expect((await press(changed)).status).toBe(403);
-    expect((await press(link)).headers.get('Location')).toBe(`${PUBLIC_URL}/organize`);
-  });
-
-  it('cannot be asked for without end', async () => {
+  it('cannot be asked for without end by one visitor', async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await askForLink()).status);
+    for (let i = 0; i < 6; i++) statuses.push((await askForCode()).status);
 
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     expect(inbox).toHaveLength(5);
+  });
+
+  it('cannot be asked for without end for one address, by however many visitors', async () => {
+    const ask = async (email: string) => {
+      await db.delete(schema.rateLimits);
+      return (await askForCode(email)).status;
+    };
+    for (let i = 0; i < CODES_PER_HOUR; i++) expect(await ask(ADA)).toBe(200);
+    expect(await ask('Ada@Example.com')).toBe(429);
+    expect(await ask('bob@example.com')).toBe(200);
+
+    // The last one sent still works.
+    expect((await enter(codeIn(inbox[CODES_PER_HOUR - 1]!))).status).toBe(200);
+  });
+
+  it('is only for signing in', async () => {
+    await askForCode();
+    await enter(codeIn(inbox[0]!));
+    inbox.length = 0;
+
+    for (const type of ['forget-password', 'email-verification'])
+      expect((await post('/email-otp/send-verification-otp', { email: ADA, type })).status).toBe(
+        400,
+      );
+    for (const path of [
+      '/email-otp/check-verification-otp',
+      '/email-otp/verify-email',
+      '/email-otp/request-password-reset',
+      '/email-otp/reset-password',
+      '/email-otp/request-email-change',
+      '/email-otp/change-email',
+      '/forget-password/email-otp',
+    ])
+      expect((await post(path, { email: ADA })).status, path).toBe(404);
+    expect(inbox).toEqual([]);
   });
 });
 
@@ -192,8 +226,8 @@ describe('the session', () => {
       .status;
 
   it('opens the rest of the API, until signing out', async () => {
-    await askForLink();
-    const cookie = cookieOf(await press(linkIn(inbox[0]!)));
+    await askForCode();
+    const cookie = cookieOf(await enter(codeIn(inbox[0]!)));
     expect(await tournaments(server, cookie)).toBe(200);
 
     await post('/sign-out', {}, { Cookie: cookie });
@@ -201,8 +235,8 @@ describe('the session', () => {
   });
 
   it('opens nothing once it has expired', async () => {
-    await askForLink();
-    const cookie = cookieOf(await press(linkIn(inbox[0]!)));
+    await askForCode();
+    const cookie = cookieOf(await enter(codeIn(inbox[0]!)));
     await db.update(schema.sessions).set({ expiresAt: new Date(Date.now() - 1000) });
 
     expect(await tournaments(server, cookie)).toBe(401);
@@ -227,6 +261,18 @@ describe('signing in with Google', () => {
     const url = new URL(((await response.json()) as { url: string }).url);
     expect(url.host).toBe('accounts.google.com');
     expect(url.searchParams.get('redirect_uri')).toBe(`${PUBLIC_URL}/api/auth/callback/google`);
+  });
+
+  it('never leads to another site', async () => {
+    const response = await serverWith({ ...SETTINGS, ...GOOGLE }).request(
+      `${PUBLIC_URL}/api/auth/sign-in/social`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: PUBLIC_URL },
+        body: JSON.stringify({ provider: 'google', callbackURL: 'https://evil.example' }),
+      },
+    );
+    expect(response.status).toBe(403);
   });
 
   it('is refused without its keys', async () => {

@@ -5,7 +5,7 @@ export const signInMethodsSchema = z.object({ google: z.boolean(), email: z.bool
 
 export type SignInMethods = z.infer<typeof signInMethodsSchema>;
 
-/** What the app sends along when it asks for a sign-in link: the language to write the email in. */
-export const signInEmailMetadataSchema = z.object({ language: z.enum(['en', 'es', 'ca']) });
+/** The languages emails are written in, which are the app's. */
+export const emailLanguageSchema = z.enum(['en', 'es', 'ca']);
 
-export type SignInEmailMetadata = z.infer<typeof signInEmailMetadataSchema>;
+export type EmailLanguage = z.infer<typeof emailLanguageSchema>;

@@ -10,7 +10,7 @@ import * as schema from '../db/schema';
 import type { Email } from '../email';
 import type { LiveEvents } from '../liveEvents';
 import { createSignIn } from '../signIn';
-import { linkIn, pressed } from './signInLink';
+import { codeIn } from './signInCode';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const ADA = 'ada@example.com';
@@ -39,15 +39,17 @@ const ask = (cookie: string, method: string, path: string, body?: object) =>
     body: body && JSON.stringify(body),
   });
 
-const askForLink = async (email: string) => {
+const askForCode = async (email: string) => {
   await db.delete(schema.rateLimits);
-  await ask('', 'POST', '/auth/sign-in/magic-link', { email, callbackURL: '/organize' });
+  await db.delete(schema.requestCounts);
+  await ask('', 'POST', '/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
 };
 
 /** Signs in on one more device, and gives its cookie. */
 const signIn = async (email: string) => {
-  await askForLink(email);
-  const opened = await server.request(pressed(linkIn(inbox.at(-1)!)));
+  await askForCode(email);
+  const otp = codeIn(inbox.at(-1)!);
+  const opened = await ask('', 'POST', '/auth/sign-in/email-otp', { email, otp });
   return opened.headers.get('Set-Cookie')!.split(';')[0]!;
 };
 
@@ -157,19 +159,20 @@ describe('deleting one’s account', () => {
     expect(await remove(ada)).toEqual({ ok: true });
   });
 
-  it('takes the invitations and the links to sign in sent to their address', async () => {
+  it('takes the invitations and the code to sign in sent to their address', async () => {
     const { id } = await create(bob, 'Cup');
     await invite(bob, id, ADA);
     await invite(bob, id, 'ada@example.com.au');
-    await askForLink('Ada@Example.com');
-    await askForLink('nada@example.com');
+    await askForCode('Ada@Example.com');
+    await askForCode('nada@example.com');
 
     expect(await remove(ada)).toEqual({ ok: true });
     expect(await db.select().from(schema.tournamentInvitations)).toMatchObject([
       { email: 'ada@example.com.au' },
     ]);
-    const links = await db.select().from(schema.verifications);
-    expect(links.map(({ value }) => JSON.parse(value).email)).toEqual(['nada@example.com']);
+    expect(await db.select().from(schema.verifications)).toMatchObject([
+      { identifier: 'sign-in-otp-nada@example.com' },
+    ]);
   });
 
   it('lets them start again from nothing', async () => {

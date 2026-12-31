@@ -1,9 +1,9 @@
 import type { SignInMethods } from '@scorekeeper/contracts';
-import { magicLinkClient } from 'better-auth/client/plugins';
+import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
 /** The organizer's session, which the server keeps in a cookie this code cannot read. */
-export const authClient = createAuthClient({ plugins: [magicLinkClient()] });
+export const authClient = createAuthClient({ plugins: [emailOTPClient()] });
 
 /**
  * The status of the answer to one of the client's requests: 200 if it went well, and 0

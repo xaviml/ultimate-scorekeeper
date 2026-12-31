@@ -35,7 +35,7 @@ Because the server keeps no data, it can be replaced or multiplied at any time. 
 | Server              | Node + Hono, stateless, so instances can be added                                                                                                 |
 | Live updates        | Server-Sent Events (SSE). Between instances, Postgres `LISTEN/NOTIFY`; Redis only if it is ever needed                                            |
 | Database            | Any Postgres, given by its connection URL, with Drizzle ORM and versioned migrations                                                              |
-| Login               | Organizers only, with Better Auth: Google or an email link, no passwords. Passkeys later. The session is an `httpOnly` cookie                     |
+| Login               | Organizers only, with Better Auth: Google or a code sent by email, no passwords. Passkeys later. The session is an `httpOnly` cookie              |
 | Links without login | Random tokens, stored as hashes, revocable and rate limited                                                                                       |
 | Hosting             | Hetzner Cloud (CX23, about €6/month) for web and API together, Caddy in front for HTTPS, Cloudflare as CDN                                        |
 | Domain              | `ulti-scorekeeper.app`, registered at Cloudflare. The app at the root, previews at `pr-<n>-preview.<domain>`                                      |
@@ -254,14 +254,16 @@ The server delivers the app at the same address as the API: its files, and `inde
 - **Today's share server stays as it is.** Moving it into our server is a separate, later step.
 - **Match history and saved teams do not move to the new domain.** Browsers store them per address, and we accept losing them: there is no export tool.
 
-## Sign-in links
+## Sign-in codes
 
-The link of a sign-in email works once, for 15 minutes, and the database keeps only the token's hash. Better Auth's address for it (`/api/auth/magic-link/verify?token=…`) uses the token on the first GET, whoever makes it: a mail scanner, the preview of a chat app or a browser loading pages ahead would leave the organizer with a used link. So the email links to a page of the app instead, `/sign-in#token=…&callbackURL=…&errorCallbackURL=…`:
+Organizers without Google type a six-digit code from an email. It was a link, but a link that works once is used by whatever opens it first: a mail scanner, the preview of a chat app or a browser loading pages ahead. A code does nothing until somebody types it, and it can be read on the phone and typed on the computer. Better Auth makes and checks them ([`signIn.ts`](../apps/server/src/signIn.ts)). It works once, for 15 minutes and only for the address it was sent to, and asking for another replaces it.
 
-- **Only pressing its button uses the link.** The page then goes to Better Auth's address with what is after the `#` as the query, and that address does the rest: it checks that the link leads to no other site, opens the session and leads to the page that asked to sign in, or to `/organize/failed`.
-- **The token is after the `#`**, which browsers do not send. Loading the page does not give it to the server, nor to the logs of whatever is in front of it.
-- **It is a page of the app even where tournament mode is hidden**, because the server sends the links there too.
-- **Better Auth's address goes on working by itself**, for links sent before and for scripts without a browser: replace `/sign-in#` with `/api/auth/magic-link/verify?`.
+There are only a million codes, so guessing is what has to be prevented:
+
+- **A code lasts three mistakes.** The next try is refused even with the right one.
+- **An address is sent ten codes an hour at most**, whoever asks and from wherever, counted in `request_counts` under the address's hash. So nobody gets more than 30 guesses an hour at an account. Someone who uses up the count of an address keeps its owner from asking for another code meanwhile, but not from using the last one sent, nor Google.
+- **Each visitor can ask for five codes a minute and try five**, by Better Auth's own limits.
+- **The database keeps the code encrypted with `AUTH_SECRET`**, not hashed: with so few codes, trying them all undoes a hash.
 
 ## Scorekeeper links
 
@@ -307,7 +309,7 @@ One server hosts many tournaments at once, so every table with tournament data c
 
 - **It never leaves a tournament without organizers.** If there is one that nobody else organizes, nothing is deleted and the answer names them all.
 - **It takes turns through locks, always in this order:** the account, then its tournaments by id. The account's lock holds back whatever would give it another tournament (creating one, accepting an invitation), and accepting takes it before the invitation too. The tournaments' is the one removing an organizer takes, so two organizers who leave at once cannot both go. Whoever was creating a tournament with a deleted account gets a 401.
-- **What has the address and not the account goes too:** the invitations to it, and the links to sign in that nobody opened, which would create the account again. The count of invitations it has sent is left to expire: its key is an id that no longer belongs to anyone.
+- **What has the address and not the account goes too:** the invitations to it, and a code to sign in that nobody used, which would create the account again. The count of invitations it has sent is left to expire: its key is an id that no longer belongs to anyone.
 
 The slug is made from the name when the tournament is created, and renaming it does not change it: the public link is permanent. A tournament's status (in preparation, in progress, finished) is not stored: it follows from its dates.
 
@@ -356,7 +358,7 @@ Secrets (database URL, OAuth, SMTP, SSH key) live in GitHub environment secrets 
 Anyone can run their own instance on any machine. [self-hosting.md](self-hosting.md) explains how:
 
 - `docker compose up` starts the server and Postgres, with an optional container for nightly backups (`pg_dump`) to object storage.
-- All configuration is in `.env`, documented in `.env.example`: database URL, public URL, SMTP and, optionally, Google keys. Without Google keys, organizers sign in by email link only.
+- All configuration is in `.env`, documented in `.env.example`: database URL, public URL, SMTP and, optionally, Google keys. Without Google keys, organizers sign in by email only.
 - Under the AGPL, running an unmodified copy requires nothing. Anyone who modifies it and offers it to others over a network must publish their modified code. The app will link to its source from the About dialog.
 
 ## Rejected alternatives

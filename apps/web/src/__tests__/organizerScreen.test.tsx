@@ -6,7 +6,7 @@ import type {
   TournamentStaff,
   TournamentTeam,
 } from '@scorekeeper/contracts';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const EMAIL = 'ada@example.com';
@@ -16,7 +16,9 @@ const server = {
   methods: { google: true, email: true } as SignInMethods,
   offline: false,
   signedIn: false,
-  linkStatus: 200,
+  codeStatus: 200,
+  /** What entering the code answers. */
+  enterStatus: 200,
   tournaments: [] as Tournament[],
   /** What deleting a tournament answers. */
   deleteStatus: 204,
@@ -47,8 +49,11 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       return json(
         server.signedIn ? { session: { id: 's' }, user: { id: 'u', email: EMAIL } } : null,
       );
-    case '/api/auth/sign-in/magic-link':
-      return json({ status: true }, server.linkStatus);
+    case '/api/auth/email-otp/send-verification-otp':
+      return json({ success: true }, server.codeStatus);
+    case '/api/auth/sign-in/email-otp':
+      server.signedIn = server.enterStatus === 200;
+      return json({}, server.enterStatus);
     case '/api/auth/sign-in/social':
       return json({ redirect: false });
     case '/api/auth/sign-out':
@@ -177,7 +182,8 @@ beforeEach(() => {
     methods: { google: true, email: true },
     offline: false,
     signedIn: false,
-    linkStatus: 200,
+    codeStatus: 200,
+    enterStatus: 200,
     tournaments: [],
     deleteStatus: 204,
     staff: { organizers: [], invitations: [] },
@@ -229,24 +235,7 @@ describe('the organizers’ page', () => {
     expect(location.pathname).toBe('/organize');
   });
 
-  it('sends a link, in the language of the app', async () => {
-    await openApp('/organize');
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
-    fireEvent.click(button('Email me a link')!);
-
-    expect(await screen.findByText(new RegExp(`Open the link sent to ${EMAIL}`))).toBeVisible();
-    expect(lastRequest()).toEqual({
-      path: '/api/auth/sign-in/magic-link',
-      body: {
-        email: EMAIL,
-        metadata: { language: 'en' },
-        callbackURL: '/organize',
-        errorCallbackURL: '/organize/failed',
-      },
-    });
-  });
-
-  it('offers only the email link without Google', async () => {
+  it('offers only the email without Google', async () => {
     server.methods = { google: false, email: true };
     await openApp('/organize');
 
@@ -273,29 +262,29 @@ describe('the organizers’ page', () => {
     expect(await screen.findByText(/not set up on this server/)).toBeInTheDocument();
   });
 
-  it('says so when a link did not work', async () => {
+  it('says so when Google did not work', async () => {
     await openApp('/organize/failed');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('ask for a new one');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
   });
 
   it('asks to wait after too many attempts', async () => {
-    server.linkStatus = 429;
+    server.codeStatus = 429;
     await openApp('/organize');
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
-    fireEvent.click(button('Email me a link')!);
+    fireEvent.click(button('Email me a code')!);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait a while');
   });
 
   it('can be tried again when the connection drops halfway', async () => {
     await openApp('/organize');
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
     server.offline = true;
-    fireEvent.click(button('Email me a link')!);
+    fireEvent.click(button('Email me a code')!);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
-    expect(button('Email me a link')).toBeEnabled();
+    expect(button('Email me a code')).toBeEnabled();
   });
 
   it('shows who is signed in, and signs out', async () => {
@@ -318,60 +307,96 @@ describe('the organizers’ page', () => {
   });
 });
 
-describe('the page a sign-in link opens', () => {
-  const QUERY = 'token=abc&callbackURL=%2Forganize%2Ft1&errorCallbackURL=%2Forganize%2Ffailed';
-  /** Where the page is replaced with, which jsdom cannot go to. */
-  const replace = vi.fn();
+describe('signing in with a code', () => {
+  const SEND = '/api/auth/email-otp/send-verification-otp';
+  const ENTER = '/api/auth/sign-in/email-otp';
+  const sentTo = (path: string) => server.requests.filter((request) => request.path === path);
 
-  const openLink = async (hash = `#${QUERY}`) => {
-    await openApp(`/sign-in${hash}`);
-    const { pathname, origin } = location;
-    vi.stubGlobal('location', { pathname, origin, hash, replace });
-    return screen.findByRole('button', { name: 'Sign in' });
+  /** Asks for a code, and gives the field for it. */
+  const askForCode = async (path = '/organize') => {
+    await openApp(path);
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
+    fireEvent.click(button('Email me a code')!);
+    return screen.findByLabelText('Code');
+  };
+  const enter = (field: HTMLElement, code: string) => {
+    fireEvent.change(field, { target: { value: code } });
+    fireEvent.click(button('Sign in')!);
   };
 
-  beforeEach(() => replace.mockClear());
+  it('sends one in the language of the app, and enters with it', async () => {
+    const field = await askForCode();
+    expect(screen.getByText(new RegExp(`code sent to ${EMAIL}`))).toBeVisible();
+    expect(sentTo(SEND)).toMatchObject([{ body: { email: EMAIL, type: 'sign-in' } }]);
+    const [, init] = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith(SEND))!;
+    expect(new Headers(init?.headers).get('Accept-Language')).toBe('en');
 
-  it('uses the link only when the button is pressed', async () => {
-    const signIn = await openLink();
-    expect(window.location.hash).toBe(`#${QUERY}`);
-    expect(server.requests).toEqual([]);
-
-    fireEvent.click(signIn);
-    await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith(`/api/auth/magic-link/verify?${QUERY}`),
-    );
-    // A second press would find the link used.
-    expect(signIn).toBeDisabled();
-    expect(replace).toHaveBeenCalledTimes(1);
+    enter(field, ' 012 345 ');
+    expect(await screen.findByText(`Signed in as ${EMAIL}`)).toBeInTheDocument();
+    expect(sentTo(ENTER)).toMatchObject([{ body: { email: EMAIL, otp: '012345' } }]);
   });
 
-  it('works where tournament mode is hidden', async () => {
-    vi.stubEnv('VITE_TOURNAMENTS', '');
-    fireEvent.click(await openLink());
-    await waitFor(() => expect(replace).toHaveBeenCalled());
+  it('stays on the page that asked to sign in', async () => {
+    server.tournaments = [
+      {
+        id: 't1',
+        slug: 'cup',
+        name: 'Cup',
+        startsOn: '2027-04-10',
+        endsOn: '2027-04-11',
+        venue: null,
+      },
+    ];
+    enter(await askForCode('/organize/t1'), '012345');
+    expect(await screen.findByRole('heading', { name: 'Cup' })).toBeInTheDocument();
+    expect(location.pathname).toBe('/organize/t1');
   });
 
-  it('keeps the link without a connection, to try again', async () => {
-    const signIn = await openLink();
-    server.offline = true;
-    fireEvent.click(signIn);
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server");
-    expect(replace).not.toHaveBeenCalled();
+  it('says what is wrong with a code, and sends another', async () => {
+    const field = await askForCode();
+    server.enterStatus = 400;
+    enter(field, '000000');
+    expect(await screen.findByRole('alert')).toHaveTextContent('not right or has expired');
 
-    server.offline = false;
-    fireEvent.click(signIn);
-    await waitFor(() => expect(replace).toHaveBeenCalled());
+    server.enterStatus = 403;
+    enter(field, '000000');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Too many mistakes'));
+
+    fireEvent.click(button('Send another')!);
+    expect(await screen.findByRole('status')).toHaveTextContent('Another code is on its way');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(field).toHaveValue('');
+    expect(sentTo(SEND)).toHaveLength(2);
   });
 
-  it('offers another link when this one came without its code', async () => {
-    await openApp('/sign-in');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+  it('keeps the code without a connection, to try again', async () => {
+    const field = await askForCode();
+    server.offline = true;
+    enter(field, '012345');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection');
+    expect(field).toHaveValue('012345');
+  });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('ask for a new one');
+  it('waits for the code after coming back to the tab, or loading it again', async () => {
+    const field = await askForCode();
+    fireEvent.change(field, { target: { value: '012' } });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    const asked = sentTo('/api/auth/get-session').length;
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(sentTo('/api/auth/get-session').length).toBeGreaterThan(asked));
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveValue('012');
+
+    cleanup();
+    await openApp('/organize');
+    expect(await screen.findByLabelText('Code')).toBeInTheDocument();
+
+    fireEvent.click(button('Use another email')!);
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
-    expect(location.pathname).toBe('/organize/failed');
+    cleanup();
+    await openApp('/organize');
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    vi.mocked(Date.now).mockRestore();
   });
 });
 
@@ -642,9 +667,11 @@ describe('an organizer’s tournaments', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired');
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMAIL } });
-    await press('Email me a link');
-    await screen.findByText(/Open the link sent to/);
-    expect(lastRequest()).toMatchObject({ body: { callbackURL: '/organize/t1' } });
+    await press('Email me a code');
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '012345' } });
+    await press('Sign in');
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(location.pathname).toBe('/organize/t1');
   });
 
   it('are not asked for until signing in', async () => {

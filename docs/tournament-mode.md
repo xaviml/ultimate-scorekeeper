@@ -13,12 +13,12 @@ An organizer prepares the tournament, scorekeepers join with a link, and anyone 
 
 ## Roles
 
-| Role        | How they get in                                                     | What they can do                                                                                                                                                                           |
-| ----------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Organizer   | Login with Google or an email link; screens designed for a computer | Create the tournament, its divisions, teams and rosters; invite other organizers; create preconfigured games; generate and revoke links; follow games live; edit and delete finished games |
-| Scorekeeper | Link to their division or to one game, no login                     | Enter their name, choose the two teams and keep score; continue a game already started, using its link                                                                                     |
-| Public      | Permanent public tournament link, no login                          | See live scores, results and reports. Nothing is editable                                                                                                                                  |
-| Local use   | Open the app, as today                                              | Everything the app does today, with no tournament and no account                                                                                                                           |
+| Role        | How they get in                                                       | What they can do                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Organizer   | Login with Google or a code by email; screens designed for a computer | Create the tournament, its divisions, teams and rosters; invite other organizers; create preconfigured games; generate and revoke links; follow games live; edit and delete finished games |
+| Scorekeeper | Link to their division or to one game, no login                       | Enter their name, choose the two teams and keep score; continue a game already started, using its link                                                                                     |
+| Public      | Permanent public tournament link, no login                            | See live scores, results and reports. Nothing is editable                                                                                                                                  |
+| Local use   | Open the app, as today                                                | Everything the app does today, with no tournament and no account                                                                                                                           |
 
 ## Main flow
 
@@ -150,7 +150,7 @@ Each phase is made of small pull requests that leave the app working. Phase 2 is
 | 0. Prepare              | These two documents, the AGPL-3.0-or-later license, the move to pnpm                                                                                                                                 |
 | 1. Monorepo             | Move the app to `apps/web`; extract `packages/core`; games as a list of events; VS Code setup                                                                                                        |
 | 2. End-to-end skeleton  | `apps/server` with Hono and `/health`; Postgres and Drizzle with migrations; Dockerfile and `docker compose`; Hetzner, domain and Cloudflare; CI/CD and previews; the web app served from the server |
-| 3. Organizer            | Login (Google and email link), tournaments, divisions, teams and rosters, co-organizers                                                                                                              |
+| 3. Organizer            | Login (Google and code by email), tournaments, divisions, teams and rosters, co-organizers                                                                                                           |
 | 4. Scorekeeper and live | Division links, entry and short setup, events sent to the server, SSE, public page, live panel                                                                                                       |
 | 5. Remaining features   | Taking control, offline queue, preconfigured games, game type and streaming, organizer corrections, tournament games in match history                                                                |
 | 6. Real-world trial     | Load test (k6: dozens of scorekeepers and about a thousand viewers for an hour) and a pilot at a small tournament                                                                                    |

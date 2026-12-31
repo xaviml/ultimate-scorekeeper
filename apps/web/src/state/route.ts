@@ -20,8 +20,6 @@ export type Route =
   | { name: 'teams' }
   | { name: 'guide' }
   | { name: 'statsGuide' }
-  /** What the link of a sign-in email opens. What it carries is in the hash: see SignInLinkScreen. */
-  | { name: 'signInLink' }
   /** Where an organizer signs in, and then finds their tournaments. `failed` is where a link or a visit to Google that did not work leads. */
   | { name: 'organize'; failed: boolean }
   /** One of the organizer's tournaments. */
@@ -77,8 +75,6 @@ export function parseRoute(pathname: string): Route {
   if (path === 'teams') return { name: 'teams' };
   if (path === 'guide') return { name: 'guide' };
   if (path === 'guide/advanced') return { name: 'statsGuide' };
-  // Even where tournament mode is hidden: the server sends these links all the same.
-  if (path === 'sign-in') return { name: 'signInLink' };
   if (tournamentsEnabled()) {
     if (path.startsWith('t/')) {
       const [slug, part, gameId, ...rest] = path.split('/').slice(1).map(safeDecode);
@@ -135,8 +131,6 @@ function relativePath(route: Route): string {
       return 'guide';
     case 'statsGuide':
       return 'guide/advanced';
-    case 'signInLink':
-      return 'sign-in';
     case 'organize':
       return route.failed ? 'organize/failed' : 'organize';
     case 'tournament':
