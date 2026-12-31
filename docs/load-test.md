@@ -60,13 +60,13 @@ curl -X POST "$SITE/api/auth/sign-out" -H "Cookie: $COOKIE" \
   -H 'Content-Type: application/json' -H "Origin: $SITE" -d '{}'
 ```
 
-| Setting        | Default | What it is                                                |
-| -------------- | ------- | --------------------------------------------------------- |
-| `SITE`         |         | The address of the server to test                         |
-| `COOKIE`       |         | The organizer's session                                   |
-| `MINUTES`      | 60      | How long. Under five, few viewers get to open a game      |
-| `SCOREKEEPERS` | 40      | Games at the same time, up to 80                          |
-| `VIEWERS`      | 1000    | Viewers at the same time. Each takes about 1 MB of memory |
+| Setting        | Default | What it is                                                  |
+| -------------- | ------- | ----------------------------------------------------------- |
+| `SITE`         |         | The address of the server to test                           |
+| `COOKIE`       |         | The organizer's session                                     |
+| `MINUTES`      | 60      | How long. Under five, few viewers get to open a game        |
+| `SCOREKEEPERS` | 40      | Games at the same time, up to 80                            |
+| `VIEWERS`      | 1000    | Viewers at the same time. Each takes up to 1.6 MB of memory |
 
 To keep what it prints, add `2>&1 | tee -i load-test.txt` at the end. The `-i` matters: without it, Ctrl+C stops `tee` too, before the cleaning up is written.
 
@@ -124,9 +124,25 @@ Then the server's own figures decide. The server is one Node process, so **it ca
 
 ## Results
 
-### Production, one hour
+### Production, one hour (31 December 2026)
 
-**Pending.** This is the run that decides, on the CX23 with Caddy, Cloudflare and the managed database in between. Write here the date, the figures of the table above, and the highest processor and memory use of the server's container and of the machine.
+Against the CX23 with Caddy, Cloudflare and the managed database in between, and with the previews open. 40 scorekeepers and 1,000 viewers, all from one address, from 12:04 to 13:05 UTC:
+
+| Figure                                             | Result                       |
+| -------------------------------------------------- | ---------------------------- |
+| `event_delivery`                                   | 95% in 271 ms, 99% in 366 ms |
+| `list_opening`                                     | 95% in 159 ms                |
+| `http_req_duration{name:events}`                   | 95% in 193 ms, 99% in 244 ms |
+| Events stored                                      | 14,121                       |
+| Taps failed, events refused, requests over a limit | 0                            |
+| Streams refused                                    | 0                            |
+| Streams cut                                        | **1** of 8,661               |
+| Messages received by the viewers                   | 1,381,912 (732 MB)           |
+| k6's memory                                        | 1.6 GB                       |
+| The server's processor                             | **Pending**                  |
+| The server's memory                                | Not measured                 |
+
+It ended with an error for the stream that was cut, the only limit not met. What cut it is not known. It was not a restart of the server, which would have cut them all, and the app opens a stream again two seconds after it is cut.
 
 ### Production, five minutes (31 December 2026)
 
@@ -166,4 +182,4 @@ In another run the server was killed halfway and started again. The test failed,
 
 ### Decision
 
-**Stay on CX23**, provisionally: until the hour in production confirms it, this rests on five minutes there and on the use expected. At first that is 10 to 20 people at once, and the server met every limit with fifty times as many. The hour in production has to be done before the first large tournament, and [Read the results](#read-the-results) says what would change the decision.
+**Stay on CX23.** At first 10 to 20 people are expected at once. With fifty times as many, for an hour, it answered as fast as in the five minutes and lost no tap. The server's processor is still to be read: close to 100% would not change this for now, but it would say that there is little room above a thousand viewers, and [Read the results](#read-the-results) what to do then.
