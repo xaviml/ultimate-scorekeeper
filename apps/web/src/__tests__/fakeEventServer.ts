@@ -12,6 +12,8 @@ export class FakeEventServer {
   removed = false;
   /** Orders of an event the server cannot read. */
   unreadable: number | null = null;
+  /** With more than these a request is too large, and answered 413. */
+  maxEvents = Infinity;
   /** What happens to every request until it is changed. */
   trouble: Trouble | null = null;
   /** The orders of each request, as first–last. */
@@ -30,6 +32,7 @@ export class FakeEventServer {
       await new Promise((resolve) => setTimeout(resolve, 100));
       if (trouble === 'down') throw new TypeError('Failed to fetch');
       if (typeof trouble === 'number') return { ok: false, status: trouble };
+      if (sent.length > this.maxEvents) return { ok: false, status: 413 };
       const data = this.append(sent);
       if (trouble === 'answerLost') throw new TypeError('Failed to fetch');
       return { ok: true, data };

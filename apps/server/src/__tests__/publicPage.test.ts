@@ -15,6 +15,7 @@ import * as schema from '../db/schema';
 import { announce, appendEvents, type GameRef } from '../gameEvents';
 import { createLiveEvents, type LiveEvents } from '../liveEvents';
 import { recordGame } from './recordedGame';
+import { SECURITY_HEADERS } from './securityHeaders';
 
 const client = new PGlite();
 const db = drizzle(client, { schema });
@@ -281,7 +282,10 @@ describe('a game’s events', () => {
     const { events } = recordGame(gameId);
     for (const last of [events.length, events.length - 1]) {
       const response = await get(`/spring-cup/games/${gameId}/events/${last}`);
-      expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(Object.fromEntries(response.headers)).toMatchObject({
+        'cache-control': 'public, max-age=3600',
+        ...SECURITY_HEADERS,
+      });
       const text = await response.text();
       expect(text).not.toMatch(PRIVATE);
       expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(events.slice(0, last))));

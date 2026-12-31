@@ -8,6 +8,7 @@ import type { SendInvitation } from './invitationEmail';
 import { invitationRoutes } from './organizers';
 import type { LiveEvents } from './liveEvents';
 import { publicRoutes } from './publicPage';
+import { limitedBody, securityHeaders } from './protection';
 import { publicLinkRoutes } from './scorekeeperLinks';
 import type { SignIn } from './signIn';
 import { tournamentRoutes } from './tournaments';
@@ -25,6 +26,10 @@ export function createApp(
   linkSecret: string,
 ) {
   const app = new Hono();
+
+  // Before any route, so that they apply to all of them, and to the app's own files.
+  app.use(securityHeaders);
+  app.use('/api/*', limitedBody);
 
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
