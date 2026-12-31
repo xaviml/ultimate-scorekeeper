@@ -139,10 +139,12 @@ Against the CX23 with Caddy, Cloudflare and the managed database in between, and
 | Streams cut                                        | **1** of 8,661               |
 | Messages received by the viewers                   | 1,381,912 (732 MB)           |
 | k6's memory                                        | 1.6 GB                       |
-| The server's processor                             | **Pending**                  |
-| The server's memory                                | Not measured                 |
+| The machine's two processors                       | 32% on average, 49% at most  |
+| The machine's memory                               | Not measured                 |
 
 It ended with an error for the stream that was cut, the only limit not met. What cut it is not known. It was not a restart of the server, which would have cut them all, and the app opens a stream again two seconds after it is cut.
+
+The processor is Hetzner's own figure, a reading about every 30 seconds, and it counts everything on the machine: the server, Caddy, the previews and the system. In the 45 minutes before the test it was 17% on average, so the load added about 15 points, a third of one processor. How much of that was the server's process was not measured apart. Even in the highest reading, everything together used what one processor gives.
 
 ### Production, five minutes (31 December 2026)
 
@@ -182,4 +184,4 @@ In another run the server was killed halfway and started again. The test failed,
 
 ### Decision
 
-**Stay on CX23.** At first 10 to 20 people are expected at once. With fifty times as many, for an hour, it answered as fast as in the five minutes and lost no tap. The server's processor is still to be read: close to 100% would not change this for now, but it would say that there is little room above a thousand viewers, and [Read the results](#read-the-results) what to do then.
+**Stay on CX23.** At first 10 to 20 people are expected at once. With fifty times as many, for an hour, it answered as fast as in the five minutes and lost no tap. The machine kept half of its processor free even at the highest reading. Before a tournament with several thousand viewers, repeat the test with that many and measure the server's process apart, since it cannot use more than one processor: [Read the results](#read-the-results) says what to do then.
