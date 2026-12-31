@@ -17,7 +17,12 @@ function mountWith(state: GameState) {
   );
 }
 
-beforeEach(() => sessionStorage.clear());
+// The header shows the time of day, which for a minute is the same text as the clock a
+// test looks for. So here it is always three in the afternoon.
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2024-06-01T15:00:00') });
+});
 afterEach(() => vi.useRealTimers());
 
 describe('the secondary clock while a call, stoppage or SOTG stoppage is open', () => {
