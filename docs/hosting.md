@@ -140,6 +140,8 @@ Merge to `main`. [The workflow](../.github/workflows/deploy.yml) then:
 3. Applies the pending migrations to the database.
 4. Runs `deploy/deploy.sh`, which downloads the image on the server and restarts the app. It is down for a few seconds.
 
+Steps 2 to 4 try again a few times by themselves, because the network can fail and all of them can be repeated: a warning on the run says when that happened. An error that is not the network's fails every time, and its message is in the log.
+
 If a step fails, the ones after it do not run, and until the restart the previous version keeps running. The migrations are applied while that version is still in use, so they must not break it: remove a column in a later merge than the code that used it.
 
 To deploy `main` without a merge, open the workflow under Actions, choose **Run workflow** and leave the branch on `main`. On any other branch it only runs the checks.

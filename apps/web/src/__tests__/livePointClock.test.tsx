@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { GameProvider } from '../state/GameContext';
 import { createInitialState } from '@scorekeeper/core';
@@ -43,7 +43,13 @@ const toggle = () => screen.queryByRole('button', { name: /Switch between the po
 /** The clock box itself — the team name it carries is also 52 px tall on the score panel behind it. */
 const clockBox = () => document.querySelector('[data-live-clock]') as HTMLElement;
 
-beforeEach(() => sessionStorage.clear());
+// The header shows the time of day, which for a minute is the same text as the clock a
+// test looks for. So here it is always three in the afternoon.
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2024-06-01T15:00:00') });
+});
+afterEach(() => vi.useRealTimers());
 
 describe('the secondary clock while the disc is live', () => {
   it('counts the point itself when the game records no turnovers, and offers no toggle', () => {

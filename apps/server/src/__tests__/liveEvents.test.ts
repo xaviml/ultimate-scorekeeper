@@ -17,6 +17,7 @@ import * as schema from '../db/schema';
 import { announce, appendEvents, type GameRef } from '../gameEvents';
 import { createLiveEvents, type LiveEvents, type OpenListener } from '../liveEvents';
 import { recordGame } from './recordedGame';
+import { waitFor } from './waitFor';
 
 const client = new PGlite();
 const db = drizzle(client, { schema });
@@ -299,11 +300,11 @@ describe('following a game', () => {
     expect(at.connections.opened).toBe(0);
     const one = await watch(at);
     const two = await watch(at);
-    await vi.waitFor(() => expect(at.connections.open).toBe(1));
+    await waitFor(() => expect(at.connections.open).toBe(1));
     await one.leave();
     expect(at.connections.open).toBe(1);
     await two.leave();
-    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+    await waitFor(() => expect(at.connections.open).toBe(0));
 
     await append(0, 2);
     const later = await watch(at);
@@ -318,7 +319,7 @@ describe('following a game', () => {
     at.live.close();
     await viewer.untilEnd();
     await (await watch(at)).untilEnd();
-    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+    await waitFor(() => expect(at.connections.open).toBe(0));
   });
 });
 
@@ -445,7 +446,7 @@ describe('a game that is deleted', () => {
       await viewer.untilEnd();
       expect(viewer.text().endsWith(`event: gone\ndata: ${game.gameId}\n\n`)).toBe(true);
     }
-    await vi.waitFor(() => expect(at.connections.open + other.connections.open).toBe(0));
+    await waitFor(() => expect(at.connections.open + other.connections.open).toBe(0));
   });
 
   it('is said too when nothing had happened in it, and it goes with its division', async () => {
@@ -612,7 +613,7 @@ describe('a tournament that is deleted', () => {
       const again = await at.app.request(each, { headers: { 'X-Test-Organizer': ADA } });
       expect(again.status).toBe(404);
     }
-    await vi.waitFor(() => expect(at.connections.open).toBe(0));
+    await waitFor(() => expect(at.connections.open).toBe(0));
   });
 });
 
@@ -640,7 +641,7 @@ describe('losing the listener', () => {
     // As through a pooler, or a connection that died in silence.
     at.connections.state.deaf = true;
     const viewer = await watch(at);
-    await vi.waitFor(() => expect(at.connections.opened).toBeGreaterThan(1));
+    await waitFor(() => expect(at.connections.opened).toBeGreaterThan(1));
     await append(0, 3);
     // Not even then does a viewer miss anything: each new connection reads again.
     expect(await viewer.until(3)).toEqual(orders(1, 3));

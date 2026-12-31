@@ -18,6 +18,7 @@ import { appendEvents } from '../gameEvents';
 import { gameList } from '../gameList';
 import type { LiveEvents } from '../liveEvents';
 import { recordGame } from './recordedGame';
+import { waitFor } from './waitFor';
 
 const client = new PGlite();
 const db = drizzle(client, { schema });
@@ -294,7 +295,7 @@ describe('a game’s streaming link', () => {
       body: JSON.stringify({ streamUrl }),
     });
     expect(response.status).toBe(204);
-    await vi.waitFor(() => expect(heard).toEqual([`${adas}/${id}`]));
+    await waitFor(() => expect(heard).toEqual([`${adas}/${id}`]));
     await stop();
     expect(await link()).toBe(streamUrl);
 
