@@ -24,8 +24,8 @@ import { MAX_SCOREKEEPERS, playedGame, RULES, schedule, STATS, team, type LoadGa
  * The load test of tournament mode, for k6: scorekeepers with a division's link and
  * viewers of the public page, at the same time. docs/load-test.md says how to run it.
  *
- * It does what the app does and through the same addresses. It signs in as an organizer
- * to make a tournament of its own, and deletes it when it ends.
+ * It does what the app does and through the same addresses. With an organizer's session it
+ * makes a tournament of its own, and deletes it when it ends.
  */
 
 const setting = (name: string, normal: number) => Number(__ENV[name] || normal);
@@ -148,22 +148,6 @@ function needed<T>(response: RefinedResponse<'text'>, what: string): T {
   return (response.body ? response.json() : null) as T;
 }
 
-/** Signs in with the code of the email, at the address to test. */
-function signIn() {
-  const { SITE, EMAIL, CODE } = __ENV;
-  if (!SITE || !EMAIL || !CODE)
-    throw new Error('SITE, EMAIL or CODE is missing: see docs/load-test.md.');
-  const base = SITE.replace(/\/+$/, '');
-  const body = JSON.stringify({ email: EMAIL, otp: CODE });
-  const headers = { 'Content-Type': 'application/json', Origin: base };
-  const tags = { name: 'sign-in' };
-  needed(http.post(`${base}/api/auth/sign-in/email-otp`, body, { headers, tags }), 'sign in');
-  const cookie = Object.entries(http.cookieJar().cookiesForURL(`${base}/`))
-    .map(([name, [value]]) => `${name}=${value}`)
-    .join('; ');
-  return { base, cookie };
-}
-
 function register(data: Data, game: number, atMs: number) {
   const { scorekeeper, events } = games[game]!;
   const response = send('PUT', linkGame(data, game), 'register', {
@@ -187,7 +171,9 @@ function sendEvents(data: Data, game: number, events: GameEvent[]) {
 }
 
 export function setup(): Data {
-  const { base, cookie } = signIn();
+  const { SITE, COOKIE: cookie } = __ENV;
+  if (!SITE || !cookie) throw new Error('SITE or COOKIE is missing: see docs/load-test.md.');
+  const base = SITE.replace(/\/+$/, '');
   const day = new Date().toISOString().slice(0, 10);
   const api = `${base}/api/tournaments`;
   const post = <T>(path: string, body: unknown) =>
@@ -399,8 +385,4 @@ export function teardown({ base, cookie, tournament }: Data) {
   if (http.del(api, null, params).status === 204)
     console.log(`Deleted the tournament and its ${stored.length} games.`);
   else console.error(`Could not delete the tournament ${tournament.id}.`);
-  http.post(`${base}/api/auth/sign-out`, '{}', {
-    headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: base },
-    tags: { name: 'teardown' },
-  });
 }
