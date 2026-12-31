@@ -128,6 +128,22 @@ Then the server's own figures decide. The server is one Node process, so **it ca
 
 **Pending.** This is the run that decides, on the CX23 with Caddy, Cloudflare and the managed database in between. Write here the date, the figures of the table above, and the highest processor and memory use of the server's container and of the machine.
 
+### Production, five minutes (31 December 2026)
+
+The rehearsal for the hour, against the CX23 with Caddy, Cloudflare and the managed database in between, and with the previews open. 40 scorekeepers and 1,000 viewers, with everyone connected for the last four minutes, all from one address:
+
+| Figure                                             | Result                       |
+| -------------------------------------------------- | ---------------------------- |
+| `event_delivery`                                   | 95% in 292 ms, 99% in 359 ms |
+| `list_opening`                                     | 95% in 155 ms                |
+| `http_req_duration{name:events}`                   | 95% in 218 ms, 99% in 291 ms |
+| Taps failed, events refused, requests over a limit | 0                            |
+| Streams refused or cut                             | 0                            |
+| Messages received by the viewers                   | 129,601 (96 MB)              |
+| k6's memory                                        | 1.2 GB                       |
+
+So Cloudflare lets the thousand connections through. The server's processor and memory were not measured.
+
 ### A developer's machine, five minutes (30 December 2026)
 
 This checks the test, **not the size of the server**. The server ran without Caddy or Cloudflare on two processors of a desktop AMD Ryzen 7 7800X3D, far faster than a CX23's, with Postgres and k6 on the same machine and so no network.
@@ -150,4 +166,4 @@ In another run the server was killed halfway and started again. The test failed,
 
 ### Decision
 
-**Stay on CX23**, provisionally: until the hour in production confirms it, this rests on the use expected and not on a measurement of that server. At first that is 10 to 20 people at once, and the run above, with fifty times as many, shows nothing in the server that grows out of hand. The hour in production has to be done before the first large tournament, and [Read the results](#read-the-results) says what would change the decision.
+**Stay on CX23**, provisionally: until the hour in production confirms it, this rests on five minutes there and on the use expected. At first that is 10 to 20 people at once, and the server met every limit with fifty times as many. The hour in production has to be done before the first large tournament, and [Read the results](#read-the-results) says what would change the decision.
