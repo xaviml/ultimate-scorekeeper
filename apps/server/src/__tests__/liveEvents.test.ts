@@ -17,6 +17,7 @@ import * as schema from '../db/schema';
 import { announce, appendEvents, type GameRef } from '../gameEvents';
 import { createLiveEvents, type LiveEvents, type OpenListener } from '../liveEvents';
 import { recordGame } from './recordedGame';
+import { SECURITY_HEADERS } from './securityHeaders';
 import { waitFor } from './waitFor';
 
 const client = new PGlite();
@@ -228,6 +229,7 @@ describe('who may follow a game', () => {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
       'x-accel-buffering': 'no',
+      ...SECURITY_HEADERS,
     });
     await response.body!.cancel();
   });

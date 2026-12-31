@@ -23,6 +23,11 @@ flowchart LR
 
 Because the server keeps no data, it can be replaced or multiplied at any time. If a machine dies, we create another and deploy the same image.
 
+**Every request and every answer goes through two things first** ([`protection.ts`](../apps/server/src/protection.ts)), whatever its route:
+
+- **No request to the API can have a body of more than 1 MB**, or it is answered 413, so that a few huge ones cannot fill the server's memory. The app's largest are far below: a full batch of events takes about 30 KB, and the longest roster the contracts allow, 650 KB. A batch that is refused is sent again in smaller ones (see [the outbox](#sending-them-from-the-phone)).
+- **Security headers on everything, the app's files included.** No other site can put the app in a frame (`Content-Security-Policy: frame-ancestors 'none'`, and `X-Frame-Options` for old browsers), where it could trick an organizer into pressing a button. `Referrer-Policy: same-origin` tells other sites nothing of the address someone comes from, since a scorekeeper link's has its token in it. `X-Content-Type-Options: nosniff` keeps browsers from guessing a file's type. The server sends them, not Caddy, so that self-hosted copies have them too. HSTS is left out, as it is for whoever owns the domain to decide, and so is a policy for scripts.
+
 **Local use does not depend on any of this.** A standalone game still needs no account, no server and no connection.
 
 ## Decisions
