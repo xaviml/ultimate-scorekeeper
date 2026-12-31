@@ -1366,6 +1366,17 @@ export const es: typeof en = {
   organizeSignedIn: 'Sesión iniciada como {email}',
   organizeSignOut: 'Cerrar sesión',
   organizeExpired: 'Tu sesión ha caducado. Vuelve a iniciarla.',
+  accountDelete: 'Eliminar mi cuenta',
+  accountDeleteTitle: '¿Eliminar tu cuenta?',
+  accountDeleteGoes:
+    'Se eliminará {email} del servidor, con tu nombre, tus datos de Google si lo usaste, tus sesiones en todos los dispositivos y las invitaciones que no hayas aceptado. No se puede deshacer.',
+  accountDeleteStays:
+    'Los torneos que organizas con otras personas siguen sin ti. Los partidos locales, los equipos guardados y los enlaces de anotador se quedan como están.',
+  accountDeleteButton: 'Eliminar cuenta',
+  accountBlockedTitle: 'Todavía no se puede eliminar',
+  accountBlocked:
+    'Nadie más organiza los torneos de abajo. En cada uno, invita a otra persona y espera a que acepte, o elimina el torneo. Después podrás eliminar tu cuenta.',
+  accountDeleted: 'Tu cuenta se ha eliminado.',
   tournamentsTitle: 'Mis torneos',
   tournamentsNew: 'Nuevo',
   tournamentNewTitle: 'Nuevo torneo',

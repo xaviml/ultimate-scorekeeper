@@ -1366,6 +1366,17 @@ export const ca: typeof en = {
   organizeSignedIn: 'Sessió iniciada com a {email}',
   organizeSignOut: 'Tancar la sessió',
   organizeExpired: 'La teva sessió ha caducat. Torna a iniciar-la.',
+  accountDelete: 'Eliminar el meu compte',
+  accountDeleteTitle: 'Eliminar el teu compte?',
+  accountDeleteGoes:
+    "S'eliminarà {email} del servidor, amb el teu nom, les teves dades de Google si el vas fer servir, les teves sessions a tots els dispositius i les invitacions que no hagis acceptat. No es pot desfer.",
+  accountDeleteStays:
+    "Els tornejos que organitzes amb altres persones continuen sense tu. Els partits locals, els equips desats i els enllaços d'anotador es queden com estan.",
+  accountDeleteButton: 'Eliminar compte',
+  accountBlockedTitle: 'Encara no es pot eliminar',
+  accountBlocked:
+    'Ningú més organitza els tornejos de sota. En cadascun, convida una altra persona i espera que accepti, o elimina el torneig. Després podràs eliminar el teu compte.',
+  accountDeleted: "El teu compte s'ha eliminat.",
   tournamentsTitle: 'Els meus tornejos',
   tournamentsNew: 'Nou',
   tournamentNewTitle: 'Nou torneig',

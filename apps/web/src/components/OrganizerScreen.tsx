@@ -4,6 +4,7 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { useT } from '../i18n/useT';
 import { authClient, fetchSignInMethods, statusOf } from '../state/authClient';
 import { routePath, type OrganizerRoute, type Route } from '../state/route';
+import { DeleteAccount } from './DeleteAccount';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
 import { TournamentGames } from './TournamentGames';
@@ -48,8 +49,8 @@ export default function OrganizerScreen({
   const session = authClient.useSession();
   /** Undefined while asking, null when the server does not answer. */
   const [methods, setMethods] = useState<SignInMethods | null>();
-  /** Signed out by the server rather than by the organizer. */
-  const [expired, setExpired] = useState(false);
+  /** Why there is no session any more, unless the organizer signed out. */
+  const [ended, setEnded] = useState<'expired' | 'removed' | null>(null);
   usePreservedScroll(openId !== null);
 
   const load = useCallback(() => {
@@ -61,9 +62,13 @@ export default function OrganizerScreen({
   // Asked again, the session is no longer there, and the way to sign in takes the page.
   const { refetch } = session;
   const onExpired = useCallback(() => {
-    setExpired(true);
+    setEnded('expired');
     void refetch();
   }, [refetch]);
+  const onRemoved = () => {
+    setEnded('removed');
+    void refetch();
+  };
 
   if (methods && session.data) {
     const { id, email } = session.data.user;
@@ -94,7 +99,8 @@ export default function OrganizerScreen({
             <div className={pageColumns}>
               <TournamentList active={openId === null} onExpired={onExpired} />
               <SectionCard className={sideColumn}>
-                <SignedIn email={email} onSignOut={() => setExpired(false)} />
+                <SignedIn email={email} onSignOut={() => setEnded(null)} />
+                <DeleteAccount email={email} onRemoved={onRemoved} onExpired={onExpired} />
               </SectionCard>
             </div>
           </div>
@@ -121,7 +127,8 @@ export default function OrganizerScreen({
       <SignInForm
         methods={methods}
         returnTo={route.name === 'organize' ? { name: 'organize', failed: false } : route}
-        problem={failed ? t('organizeFailed') : expired ? t('organizeExpired') : ''}
+        problem={failed ? t('organizeFailed') : ended === 'expired' ? t('organizeExpired') : ''}
+        notice={ended === 'removed' ? t('accountDeleted') : ''}
       />
     );
   };
@@ -158,12 +165,15 @@ function SignInForm({
   methods,
   returnTo,
   problem,
+  notice,
 }: {
   methods: SignInMethods;
   /** The page that asked to sign in, which signing in leads back to. */
   returnTo: Route;
   /** Why the organizer is here again, if they were signed in or trying to. */
   problem: string;
+  /** What has just happened, when it is no problem. */
+  notice: string;
 }) {
   const { t, lang } = useT();
   const [email, setEmail] = useState('');
@@ -207,6 +217,11 @@ function SignInForm({
 
   return (
     <>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
       <p className={bodyText}>{t('organizeIntro')}</p>
       {methods.google && (
         <button

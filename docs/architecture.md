@@ -299,6 +299,12 @@ An organizer can create a game before it is played (`POST /api/tournaments/:tour
 
 One server hosts many tournaments at once, so every table with tournament data carries `tournamentId`, and queries and permissions filter by it. The server checks both the session and that the organizer belongs to the tournament in one place (`apps/server/src/access.ts`), and a tournament of someone else answers like one that does not exist.
 
+**Deleting an account** (`DELETE /api/account`, [`account.ts`](../apps/server/src/account.ts)) is one transaction, and only ever about whoever is signed in. Better Auth's own deletion is not used: it checks before its transaction starts, and it asks for a session opened that same day.
+
+- **It never leaves a tournament without organizers.** If there is one that nobody else organizes, nothing is deleted and the answer names them all.
+- **It takes turns through locks, always in this order:** the account, then its tournaments by id. The account's lock holds back whatever would give it another tournament (creating one, accepting an invitation), and accepting takes it before the invitation too. The tournaments' is the one removing an organizer takes, so two organizers who leave at once cannot both go. Whoever was creating a tournament with a deleted account gets a 401.
+- **What has the address and not the account goes too:** the invitations to it, and the links to sign in that nobody opened, which would create the account again. The count of invitations it has sent is left to expire: its key is an id that no longer belongs to anyone.
+
 The slug is made from the name when the tournament is created, and renaming it does not change it: the public link is permanent. A tournament's status (in preparation, in progress, finished) is not stored: it follows from its dates.
 
 ### Games without a tournament
