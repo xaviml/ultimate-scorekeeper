@@ -1,3 +1,4 @@
+export * from './account';
 export * from './division';
 export * from './divisionStatsConfig';
 export * from './gameControl';
