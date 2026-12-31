@@ -51,6 +51,7 @@ export function TeamNameCombobox({
   const shown = teamNameCase(typed) === value ? typed : value;
   const [pendingDelete, setPendingDelete] = useState<SavedTeam | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -72,8 +73,20 @@ export function TeamNameCombobox({
 
   return (
     <>
-      <div className="relative" ref={containerRef}>
+      <div
+        className="relative"
+        ref={containerRef}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !showPanel) return;
+          // Taken here, so a dialog around the box stays open.
+          e.preventDefault();
+          // Focusing the box opens its list, so it is closed afterwards.
+          inputRef.current?.focus();
+          setOpen(false);
+        }}
+      >
         <input
+          ref={inputRef}
           aria-label={label}
           className={`${inputClassName} uppercase ${value ? 'pr-9' : ''}`}
           value={shown}
@@ -85,7 +98,6 @@ export function TeamNameCombobox({
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
         />
         {value && (
           <button

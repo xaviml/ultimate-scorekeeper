@@ -32,6 +32,7 @@ const server = createApp(
   {
     methods: { google: false, email: true },
     handler: () => new Response(null, { status: 404 }),
+    codeOf: async () => null,
     organizerOf: async (request) => {
       const id = request.headers.get('X-Test-Organizer');
       return id ? { id } : null;
@@ -94,7 +95,7 @@ beforeEach(async () => {
   inbox.length = 0;
   smtpDown = false;
   await db.delete(schema.tournaments);
-  await db.delete(schema.rateLimits);
+  await db.delete(schema.requestCounts);
   const created = await ask(ADA, 'POST', '/tournaments', SPRING);
   id = ((await created.json()) as { id: string }).id;
 });
@@ -164,7 +165,7 @@ describe('inviting', () => {
     expect(inbox).toHaveLength(INVITATIONS_PER_HOUR);
     expect(await received(BOB)).toEqual([]);
 
-    await db.update(schema.rateLimits).set({ lastRequest: Date.now() - 3_600_000 });
+    await db.update(schema.requestCounts).set({ expiresAt: new Date() });
     expect((await invite(ADA, 'bob@example.com')).status).toBe(200);
   });
 });

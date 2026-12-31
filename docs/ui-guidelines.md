@@ -69,7 +69,11 @@ The rules this app's screens are built to. Read this before adding a page, a dia
   - a heading with an accent glyph and an uppercase tracked title (`specTitle`);
   - an optional small control in the heading's right corner, such as "Save template", "Logs" or open/fold all.
 - **Inside a dialog, don't nest cards.** Dialogs are already a panel. Split sections with a hairline (`border-t border-line`) and use the same glyph and title heading (`Section`'s `flat`).
-- **A long form in a dialog** pins its Cancel and Save to the dialog's foot, and a click outside doesn't close it (`Modal`'s `keepOnBackdrop`).
+- **A long form in a dialog** pins its Cancel and Save to the dialog's foot, and neither a click outside nor Escape closes it (`Modal`'s `keepOnBackdrop`).
+- **Every dialog is a `Modal`, with a `title`**: it is the name a screen reader says. `Modal` does the keyboard (`useDialogKeyboard`):
+  - Escape closes the innermost dialog, except a long draft (`keepOnBackdrop`). Something inside that closes on Escape itself, like an open list, calls `preventDefault` so that the dialog stays.
+  - Tab stays inside, and closing gives the focus back to what opened it.
+  - The panel takes the focus, not a field, which would bring up a phone's keyboard. Use `autoFocus` only where typing is what the dialog is for.
 - **A page's main action sits in a sticky bottom bar** when the page is long: the setup Start bar, and the report's Share and Copy text. Use the same style everywhere: `bg-pitch/95`, a top hairline, backdrop blur and safe-area padding.
 - **Destructive or rarely used actions** stay in the page flow (for example "New game" at the foot of the report), not in the sticky bar.
 
@@ -131,7 +135,7 @@ Every page is made for both, with one DOM tree in the order a phone shows it:
 
 ### Destructive actions
 
-- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template, an archived game, a tournament or one of its games, and leave a game in progress.
+- **A step that throws something away for good asks first, and its confirm button is `dangerButton`**: outlined and lettered in `danger`, beside a secondary Cancel. Today: remove a player, delete a team, a template, an archived game, a tournament or one of its games, or the organizer's account, and leave a game in progress.
 - **Reversible is not destructive.** "End game" pauses (it can be resumed) and pausing stops a clock; both keep the primary button.
 - **Never fill the danger button.** Filled, it reads as the obvious tap, which is the one thing it must not be.
 

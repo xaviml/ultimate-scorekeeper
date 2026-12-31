@@ -60,7 +60,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       # Pages answers with 404.html any path that is not a file, such as /history.
@@ -71,7 +71,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: deploy/pages
+      # Tried twice: the network can fail, and the same page can be published again.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
   image:
@@ -83,11 +88,18 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - run: docker build --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
-      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - name: Build the image
+        run: |
+          source deploy/lib.sh
+          retry docker build --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
+      - name: Push the image
+        run: |
+          source deploy/lib.sh
+          login() { docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"; }
+          retry login
+          retry docker push --all-tags "$IMAGE"
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: docker push --all-tags "$IMAGE"
 
   # docs/hosting.md lists the environment's secrets.
   production:
@@ -98,20 +110,28 @@ jobs:
       url: https://ulti-scorekeeper.app
     steps:
       - uses: actions/checkout@v7
-      # From the image, so the migrations are the ones of the code that follows.
+      # From the image, so the migrations are the ones of the code that follows. They can
+      # be started again: Drizzle applies all the pending ones in a single transaction.
       - name: Migrate the database
         run: |
-          # These logs are public, and a connection error names the host.
+          source deploy/lib.sh
+          # These logs are public, and a connection error names the host or its IP
+          # address. The mask is for the rest of the job, so for every attempt.
           host=${DATABASE_URL#*@}
           echo "::add-mask::${host%%[:/?]*}"
-          docker run --rm --env DATABASE_URL "$IMAGE:$GITHUB_SHA" node server/dist/db/migrate.js
+          migrate() {
+            docker run --rm --env DATABASE_URL "$IMAGE:$GITHUB_SHA" node server/dist/db/migrate.js 2>&1 |
+              sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-fA-F]{0,4}:){3,7}[0-9a-fA-F]{0,4}/***/g'
+          }
+          retry migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy to the server
         run: |
           (umask 077 && echo "$SSH_PRIVATE_KEY" >"$SSH_KEY")
           echo "$SSH_KNOWN_HOSTS" >"$SSH_KEY.known_hosts"
-          deploy/deploy.sh "$GITHUB_SHA"
+          source deploy/lib.sh
+          retry deploy/deploy.sh "$GITHUB_SHA"
         env:
           SERVER_IP: ${{ secrets.SERVER_IP }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}

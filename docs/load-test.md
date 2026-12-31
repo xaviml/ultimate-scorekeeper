@@ -2,11 +2,11 @@
 
 What tournament mode holds: scorekeepers sending their games and viewers following them live, at the same time. It decides the size of the server ([hosting.md](hosting.md)) with figures. By default it is an hour with 40 scorekeepers and 1,000 viewers.
 
-It is a [k6](https://grafana.com/docs/k6/latest/) script, [`apps/server/src/loadTest`](../apps/server/src/loadTest), run by hand. It only uses the addresses the app uses, so it needs nothing from the server but an organizer's sign-in link.
+It is a [k6](https://grafana.com/docs/k6/latest/) script, [`apps/server/src/loadTest`](../apps/server/src/loadTest), run by hand. It only uses the addresses the app uses, so it needs nothing from the server but an organizer's sign-in code.
 
 ## What it does
 
-1. **Prepares.** It signs in with the link, creates a tournament called "Load test" with its divisions, teams and scorekeeper links, and stores 12 games already over.
+1. **Prepares.** It signs in with the code, creates a tournament called "Load test" with its divisions, teams and scorekeeper links, and stores 12 games already over.
 2. **Scorekeepers.** Each opens a division's link, registers a game and sends each tap in a request of its own when it happens, about seven a minute with goals, turnovers and passes. Every 10 seconds the phone says it is there, and it keeps open the stream that tells of a change of control. The first games all start within two minutes, as a round does. When one ends, the next starts five minutes later.
 3. **Viewers.** They arrive over the first five minutes. Each follows the list of games for up to 10 minutes, and then opens a game: three out of four times one being played, whose stream it follows for 1 to 15 minutes, and otherwise one that is over, which it reads whole. Then it starts again.
 4. **Cleans up.** It deletes the games and the tournament, and signs out.
@@ -26,25 +26,28 @@ pnpm install
 pnpm --filter server load-test:build
 ```
 
-Ask for a sign-in link, as the app does. `SITE` is the server's `PUBLIC_URL`:
+Ask for a sign-in code, as the app does. `SITE` is the server to test, as in its `PUBLIC_URL`:
 
 ```bash
 SITE=http://localhost:3000
-curl -X POST "$SITE/api/auth/sign-in/magic-link" \
+EMAIL=you@example.com
+curl -X POST "$SITE/api/auth/email-otp/send-verification-otp" \
   -H 'Content-Type: application/json' -H "Origin: $SITE" \
-  -d '{"email":"you@example.com","callbackURL":"/"}'
+  -d "{\"email\":\"$EMAIL\",\"type\":\"sign-in\"}"
 ```
 
-Copy the link from the email **without opening it**: it works once, for 15 minutes. The server tested is the one it leads to.
+The email's button opens a page with the code, which works once, for 15 minutes.
 
 ```bash
-k6 run -e SIGN_IN_LINK='<link>' -e MINUTES=5 -e SCOREKEEPERS=10 -e VIEWERS=100 \
-  apps/server/dist/load-test.js
+k6 run -e SITE="$SITE" -e EMAIL="$EMAIL" -e CODE=123456 \
+  -e MINUTES=5 -e SCOREKEEPERS=10 -e VIEWERS=100 apps/server/dist/load-test.js
 ```
 
 | Setting        | Default | What it is                                                |
 | -------------- | ------- | --------------------------------------------------------- |
-| `SIGN_IN_LINK` |         | Whole, as it came in the email                            |
+| `SITE`         |         | The address of the server to test                         |
+| `EMAIL`        |         | The organizer's, where the code was sent                  |
+| `CODE`         |         | The six digits                                            |
 | `MINUTES`      | 60      | How long. Under five, few viewers get to open a game      |
 | `SCOREKEEPERS` | 40      | Games at the same time, up to 80                          |
 | `VIEWERS`      | 1000    | Viewers at the same time. Each takes about 1 MB of memory |
@@ -69,7 +72,7 @@ It loads the real server and writes in the real database, so do it when nobody i
    ```
 
 5. Start with `MINUTES=5`. It says whether Cloudflare lets a thousand connections from one address through: if it does not, `streams_refused` and `streams_cut` go up, and what is being measured is Cloudflare, not the server.
-6. Run the whole hour, with a new sign-in link and no other setting.
+6. Run the whole hour, with a new sign-in code and the other settings left out.
 7. Check that it ends with "Deleted the tournament". If it could not, or k6 was killed and cleaned nothing, delete it in the database, and its games and events go with it:
 
    ```sql

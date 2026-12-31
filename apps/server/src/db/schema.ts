@@ -219,13 +219,25 @@ export const verifications = pgTable(
   (table) => [index('verifications_identifier_idx').on(table.identifier)],
 );
 
-/** How often something has been asked lately: signing in, invitations, scorekeeper links. */
+/** Better Auth's own counts, for signing in. It deletes any row here it takes for an old one. */
 export const rateLimits = pgTable('rate_limits', {
   id: uuid('id').primaryKey().defaultRandom(),
   key: text('key').notNull().unique(),
   count: integer('count').notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
+
+/** Our counts of what is limited: invitations and scorekeeper links (`rateLimit.ts`). */
+export const requestCounts = pgTable(
+  'request_counts',
+  {
+    key: text('key').primaryKey(),
+    count: integer('count').notNull(),
+    /** When the window being counted ends, and with it the count. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('request_counts_expires_at_idx').on(table.expiresAt)],
+);
 
 /**
  * Who has been invited to organize a tournament and not accepted yet. An invitation is

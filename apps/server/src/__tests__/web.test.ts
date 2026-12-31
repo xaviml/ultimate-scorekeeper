@@ -1,13 +1,28 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../app';
+import type { Database } from '../db/connect';
+import type { LiveEvents } from '../liveEvents';
 import { web } from '../web';
+import { SECURITY_HEADERS } from './securityHeaders';
 
 describe('the app', () => {
   const root = mkdtempSync(join(tmpdir(), 'web-'));
-  const server = new Hono();
+  // As index.ts puts them together. Nothing here reads the database.
+  const server = createApp(
+    {} as Database,
+    {
+      methods: { google: false, email: false },
+      handler: () => new Response(null, { status: 404 }),
+      codeOf: async () => null,
+      organizerOf: async () => null,
+    },
+    async () => false,
+    {} as LiveEvents,
+    'a secret for tests',
+  );
 
   beforeAll(() => {
     mkdirSync(join(root, 'assets'));
@@ -57,4 +72,13 @@ describe('the app', () => {
     expect((await server.request('/assets/old.js')).status).toBe(404);
     expect((await server.request('/guide/old.png')).status).toBe(404);
   });
+
+  it.each(['/', '/join/a-token', '/sw.js', '/assets/index-abc123.js', '/assets/old.js'])(
+    'cannot be framed by another site, nor tell it its address (%s)',
+    async (path) => {
+      const { headers } = await server.request(path);
+
+      expect(Object.fromEntries(headers)).toMatchObject(SECURITY_HEADERS);
+    },
+  );
 });

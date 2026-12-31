@@ -27,6 +27,7 @@ const serverWith = (secret: string) =>
     {
       methods: { google: false, email: true },
       handler: () => new Response(null, { status: 404 }),
+      codeOf: async () => null,
       organizerOf: async (request) => {
         const id = request.headers.get('X-Test-Organizer');
         return id ? { id } : null;
@@ -98,7 +99,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(schema.tournaments);
-  await db.delete(schema.rateLimits);
+  await db.delete(schema.requestCounts);
   cup = await addTournament(ADA, 'spring-cup');
   mixed = await addDivision(cup, 'Mixed');
   open = await addDivision(cup, 'Open');

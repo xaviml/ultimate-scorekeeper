@@ -25,7 +25,7 @@ import { MAX_SCOREKEEPERS, playedGame, RULES, schedule, STATS, team, type LoadGa
  * viewers of the public page, at the same time. docs/load-test.md says how to run it.
  *
  * It does what the app does and through the same addresses. It signs in as an organizer
- * to make a tournament of its own, and deletes its games and divisions when it ends.
+ * to make a tournament of its own, and deletes it when it ends.
  */
 
 const setting = (name: string, normal: number) => Number(__ENV[name] || normal);
@@ -148,16 +148,19 @@ function needed<T>(response: RefinedResponse<'text'>, what: string): T {
   return (response.body ? response.json() : null) as T;
 }
 
-/** Signs in with the link of the email. The address it leads to is the one to test. */
+/** Signs in with the code of the email, at the address to test. */
 function signIn() {
-  const link = __ENV.SIGN_IN_LINK;
-  const base = link?.match(/^https?:\/\/[^/]+/)?.[0];
-  if (!link || !base) throw new Error('SIGN_IN_LINK is missing: see docs/load-test.md.');
-  http.get(link, { redirects: 0, tags: { name: 'sign-in' } });
+  const { SITE, EMAIL, CODE } = __ENV;
+  if (!SITE || !EMAIL || !CODE)
+    throw new Error('SITE, EMAIL or CODE is missing: see docs/load-test.md.');
+  const base = SITE.replace(/\/+$/, '');
+  const body = JSON.stringify({ email: EMAIL, otp: CODE });
+  const headers = { 'Content-Type': 'application/json', Origin: base };
+  const tags = { name: 'sign-in' };
+  needed(http.post(`${base}/api/auth/sign-in/email-otp`, body, { headers, tags }), 'sign in');
   const cookie = Object.entries(http.cookieJar().cookiesForURL(`${base}/`))
     .map(([name, [value]]) => `${name}=${value}`)
     .join('; ');
-  if (!cookie.includes('session_token')) throw new Error('The sign-in link no longer works.');
   return { base, cookie };
 }
 

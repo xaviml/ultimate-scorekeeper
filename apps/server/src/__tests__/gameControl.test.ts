@@ -34,6 +34,7 @@ const server = createApp(
   {
     methods: { google: false, email: true },
     handler: () => new Response(null, { status: 404 }),
+    codeOf: async () => null,
     organizerOf: async () => ({ id: ADA }),
   },
   async () => false,
@@ -145,7 +146,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(schema.tournaments);
-  await db.delete(schema.rateLimits);
+  await db.delete(schema.requestCounts);
   const [tournament] = await db
     .insert(schema.tournaments)
     .values({ slug: 'cup', name: 'Cup', startsOn: '2027-04-10', endsOn: '2027-04-11' })

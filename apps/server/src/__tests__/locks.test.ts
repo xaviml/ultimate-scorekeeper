@@ -8,6 +8,7 @@ import * as schema from '../db/schema';
 import { appendEvents, readEvents, type GameRef } from '../gameEvents';
 import { takeControl, type LinkScope } from '../linkGames';
 import { createLiveEvents, type LiveEvents } from '../liveEvents';
+import { withinLimit } from '../rateLimit';
 import { newLinkSecrets } from '../scorekeeperLinks';
 import { openTestDatabase, TEST_DATABASE_URL } from './realPostgres';
 import { recordGame } from './recordedGame';
@@ -44,16 +45,13 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
       {
         methods: { google: false, email: true },
         handler: () => new Response(null, { status: 404 }),
+        codeOf: async () => null,
         organizerOf: async (request) => ({ id: request.headers.get('X-Test-Organizer') ?? ADA }),
       },
       async () => false,
       live,
       SECRET,
     );
-    await db.insert(schema.users).values([
-      { id: ADA, name: 'Ada', email: 'ada@example.com' },
-      { id: BOB, name: 'Bob', email: 'bob@example.com' },
-    ]);
   }, 30_000);
 
   afterAll(async () => {
@@ -63,7 +61,12 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
 
   beforeEach(async () => {
     await db.delete(schema.tournaments);
-    await db.delete(schema.rateLimits);
+    await db.delete(schema.requestCounts);
+    await db.delete(schema.users);
+    await db.insert(schema.users).values([
+      { id: ADA, name: 'Ada', email: 'ada@example.com', emailVerified: true },
+      { id: BOB, name: 'Bob', email: 'bob@example.com', emailVerified: true },
+    ]);
     const [tournament] = await db
       .insert(schema.tournaments)
       .values({ name: 'Cup', slug: 'cup', startsOn: '2027-04-10', endsOn: '2027-04-11' })
@@ -379,6 +382,144 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
       ),
     ).toEqual([200, 404]);
     expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: ADA }]);
+  });
+
+  describe('deleting an account', () => {
+    const organizers = schema.tournamentOrganizers;
+    const theOrganizers = sql`select 1 from ${organizers} for update`;
+    const theAccount = (id: string) =>
+      sql`select 1 from ${schema.users} where ${schema.users.id} = ${id} for update`;
+
+    const removeAccount = async (who: string) =>
+      (await request('DELETE', '/account', undefined, who)).json();
+    const create = async (who: string) => {
+      const details = { name: 'New', startsOn: '2027-04-10', endsOn: '2027-04-11', venue: null };
+      return (await request('POST', '/tournaments', details, who)).status;
+    };
+    const REMOVED = { ok: true };
+    const onlyOrganizerOf = (name: string) => ({ ok: false, tournaments: [{ name }] });
+
+    it('is refused to the second of two organizers who do it at once', async () => {
+      await db.insert(organizers).values({ tournamentId: cup, userId: BOB });
+
+      // Their own rows, so that both would get as far as deleting them.
+      expect(
+        await race(
+          theOrganizers,
+          () => removeAccount(ADA),
+          () => removeAccount(BOB),
+        ),
+      ).toMatchObject([REMOVED, onlyOrganizerOf('Cup')]);
+      expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: BOB }]);
+    });
+
+    it('is refused to whoever was removing the other organizer', async () => {
+      await db.insert(organizers).values({ tournamentId: cup, userId: BOB });
+
+      expect(
+        await race(
+          theOrganizers,
+          () => manage('DELETE', `/organizers/${BOB}`, undefined, ADA),
+          () => removeAccount(ADA),
+        ),
+      ).toMatchObject([200, onlyOrganizerOf('Cup')]);
+      expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: ADA }]);
+    });
+
+    it('locks its tournaments in the order of their ids', async () => {
+      const LOW = '00000000-0000-4000-8000-000000000001';
+      const HIGH = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+      const days = { startsOn: '2027-04-10', endsOn: '2027-04-11' };
+      // Stored the other way round, which is how they are found without asking for an order.
+      for (const id of [HIGH, LOW]) {
+        await db.insert(schema.tournaments).values({ id, name: id, slug: id, ...days });
+        await db
+          .insert(organizers)
+          .values([ADA, BOB].map((userId) => ({ tournamentId: id, userId })));
+      }
+      const lock = (id: string) =>
+        sql`select 1 from ${schema.tournaments} where ${schema.tournaments.id} = ${id} for update`;
+
+      // While it waits for the last one, somebody else has to wait for the first.
+      const [removed] = await race(
+        lock(HIGH),
+        () => removeAccount(BOB),
+        () => db.execute(lock(LOW)),
+      );
+      expect(removed).toEqual(REMOVED);
+    });
+
+    it('is refused when, just before, they create a tournament', async () => {
+      expect(
+        await race(
+          theAccount(BOB),
+          () => create(BOB),
+          () => removeAccount(BOB),
+        ),
+      ).toMatchObject([201, onlyOrganizerOf('New')]);
+    });
+
+    it('answers 401 to whoever creates a tournament while it goes', async () => {
+      expect(
+        await race(
+          theAccount(BOB),
+          () => removeAccount(BOB),
+          () => create(BOB),
+        ),
+      ).toEqual([REMOVED, 401]);
+      expect(await db.select().from(schema.tournaments)).toMatchObject([{ id: cup }]);
+    });
+
+    describe('with an invitation being accepted', () => {
+      let accept: () => Promise<number>;
+
+      beforeEach(async () => {
+        const [invitation] = await db
+          .insert(schema.tournamentInvitations)
+          .values({ tournamentId: cup, email: 'bob@example.com' })
+          .returning();
+        accept = async () =>
+          (await request('POST', `/invitations/${invitation!.id}/accept`, undefined, BOB)).status;
+      });
+
+      it('takes the invitation, if it goes first', async () => {
+        expect(await race(theAccount(BOB), () => removeAccount(BOB), accept)).toEqual([
+          REMOVED,
+          404,
+        ]);
+        expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: ADA }]);
+      });
+
+      it('leaves the tournament they have just joined, if it goes last', async () => {
+        expect(await race(theAccount(BOB), accept, () => removeAccount(BOB))).toEqual([
+          200,
+          REMOVED,
+        ]);
+        expect(await db.select().from(organizers)).toEqual([{ tournamentId: cup, userId: ADA }]);
+      });
+    });
+  });
+
+  it('counting a request does not wait for an ended count that another one holds', async () => {
+    const counts = schema.requestCounts;
+    const stored = async () => (await db.select().from(counts)).map(({ key }) => key).sort();
+    await db.insert(counts).values({ key: 'ended', count: 1, expiresAt: new Date(0) });
+
+    let counting: Promise<boolean> | undefined;
+    let fits: boolean | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        await tx.select().from(counts).for('update');
+        counting = withinLimit(db, 'first', 1, 3_600_000).then((answer) => (fits = answer));
+        await expect.poll(() => fits).toBe(true);
+      });
+    } finally {
+      await counting;
+    }
+    expect(await stored()).toEqual(['ended', 'first']);
+
+    await withinLimit(db, 'second', 1, 3_600_000);
+    expect(await stored()).toEqual(['first', 'second']);
   });
 
   it('whoever follows a game is told of each event through LISTEN', async () => {

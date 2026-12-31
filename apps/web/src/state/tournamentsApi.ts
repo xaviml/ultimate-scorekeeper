@@ -1,5 +1,6 @@
 import type { GameEvent } from '@scorekeeper/core';
 import type {
+  AccountRemoval,
   DivisionDetails,
   DivisionLink,
   EventBatchAnswer,
@@ -45,6 +46,10 @@ const send = <T>(method: string, path: string, body: object) =>
     body: JSON.stringify(body),
   });
 
+/** An answer that does not say `ok` is not our server's, such as a venue wifi's. */
+const verdict = <T extends { ok: boolean }>(answer: Answer<T>): Answer<T> =>
+  answer.ok && typeof answer.data?.ok !== 'boolean' ? { ok: false, status: 0 } : answer;
+
 const pathOf = (id: string) => `/${encodeURIComponent(id)}`;
 const tournamentPath = (id: string) => `/tournaments${pathOf(id)}`;
 
@@ -74,6 +79,10 @@ export const removeOrganizer = (id: string, userId: string) =>
 export const fetchInvitations = () => ask<ReceivedInvitation[]>('/invitations');
 export const acceptInvitation = (invitationId: string) =>
   ask<Tournament>(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' });
+
+/** Deletes the account of whoever is signed in, or says which tournaments need them. */
+export const removeAccount = async () =>
+  verdict(await ask<AccountRemoval>('/account', { method: 'DELETE' }));
 
 const gamesOf = (tournamentId: string) => `${tournamentPath(tournamentId)}/games`;
 const gamePath = (tournamentId: string, id: string) => gamesOf(tournamentId) + pathOf(id);
@@ -168,10 +177,6 @@ export const fetchScorekeeperEntry = (token: string) =>
  */
 const linkGamePath = (token: string, gameId: string) =>
   `/public/links${pathOf(token)}/games${pathOf(gameId)}`;
-
-/** An answer that does not say `ok` is not our server's, such as a venue wifi's. */
-const verdict = <T extends { ok: boolean }>(answer: Answer<T>): Answer<T> =>
-  answer.ok && typeof answer.data?.ok !== 'boolean' ? { ok: false, status: 0 } : answer;
 
 export const registerGame = async (token: string, gameId: string, game: GameRegistration) =>
   verdict(await send<GameRegistrationAnswer>('PUT', linkGamePath(token, gameId), game));

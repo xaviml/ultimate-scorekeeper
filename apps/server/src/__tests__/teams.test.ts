@@ -25,6 +25,7 @@ const server = createApp(
   {
     methods: { google: false, email: true },
     handler: () => new Response(null, { status: 404 }),
+    codeOf: async () => null,
     organizerOf: async (request) => {
       const id = request.headers.get('X-Test-Organizer');
       return id ? { id, email: `${id}@example.org` } : null;
@@ -202,7 +203,8 @@ describe('an organizer', () => {
   });
 
   it('takes a roster as long and texts as wide as a game can hold', async () => {
-    const long = 'x'.repeat(200);
+    // Three bytes each, for the limit of a request's body (protection.ts).
+    const long = '漢'.repeat(200);
     const team = await add(ADA, adas, {
       name: long,
       color: 'x'.repeat(64),

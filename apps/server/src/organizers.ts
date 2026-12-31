@@ -159,6 +159,9 @@ export function invitationRoutes(db: Database, signIn: SignIn) {
     const userId = c.var.organizer.id;
     const accepted = UUID.test(id)
       ? await db.transaction(async (tx) => {
+          // Before the invitation's row, as deleting the account does: the other way round
+          // each could end up waiting for the other.
+          await tx.select().from(users).where(eq(users.id, userId)).for('key share');
           const [invitation] = await tx
             .select({ tournamentId: tournamentInvitations.tournamentId })
             .from(tournamentInvitations)

@@ -44,8 +44,8 @@ When someone shares a report as a link, the app stores that game on a share serv
 Optional: only [tournament mode](tournament-mode.md) needs them. Scoring games never needs an account. In `.env`:
 
 1. Set `PUBLIC_URL` to the address people open, and `AUTH_SECRET` to a long random text (`openssl rand -base64 32`). Changing the secret later signs everyone out. Scorekeeper links already shared go on working, but can no longer be shown to organizers: to share one again they have to replace it, which switches the old one off. A phone that was scoring with the old one keeps what it records, and sends it once the new link is opened on it.
-2. Fill in the `SMTP_*` settings with those of any email provider, to send the sign-in links and the invitations to other organizers. So that they do not end up in spam, the provider will ask you to add SPF and DKIM records to your domain; add a DMARC one too. [hosting.md](hosting.md#email) has an example.
-3. Optionally, for signing in with Google, create an OAuth client of type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients), with `<PUBLIC_URL>/api/auth/callback/google` as its authorized redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them, only the email link is offered.
+2. Fill in the `SMTP_*` settings with those of any email provider, to send the sign-in codes and the invitations to other organizers. So that they do not end up in spam, the provider will ask you to add SPF and DKIM records to your domain; add a DMARC one too. [hosting.md](hosting.md#email) has an example.
+3. Optionally, for signing in with Google, create an OAuth client of type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients), with `<PUBLIC_URL>/api/auth/callback/google` as its authorized redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them, only the code by email is offered.
 4. Set `VITE_TOURNAMENTS=true` to show "Organize a tournament" in the app's menu, and run `docker compose up -d --build`. Tournament mode is still being tried out: without this setting the app hides all of it, scorekeeper links and public pages included.
 
 `docker compose logs server` says which ways to sign in are on. If the reverse proxy is not the Caddy above, it has to replace the `X-Forwarded-For` header with the visitor's address: attempts to sign in, and requests made with scorekeeper links, are limited by address.
@@ -54,7 +54,7 @@ Optional: only [tournament mode](tournament-mode.md) needs them. Scoring games n
 
 Local games never reach your database, and shared reports go to the [share server](#shared-reports). Tournament mode does store personal data there, and so in the backups:
 
-- Organizers' names and email addresses, and the addresses invited to organize that have not accepted yet.
+- Organizers' names and email addresses, and the addresses invited to organize that have not accepted yet. Organizers can delete their own account from the app; the backups made before still have it.
 - Team rosters: players' names, numbers and gender.
 - The names scorekeepers enter, which only organizers see.
 - The events of tournament games. They carry the players' names when the division records who scored or who turned the disc over, and the public page shows them. Changing a roster does not take a name out of games already started; deleting the game does.

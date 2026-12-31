@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { useDialogKeyboard } from '../hooks/useDialogKeyboard';
 import { CrossIcon } from './icons';
 import { useT } from '../i18n/useT';
 import { sectionTitle } from './ui';
@@ -18,6 +19,7 @@ export function Modal({
   keepOnBackdrop = false,
   children,
 }: {
+  /** Also the name a screen reader gives the dialog, so every dialog needs one. */
   title?: string;
   onClose: () => void;
   size?: keyof typeof WIDTHS;
@@ -25,7 +27,7 @@ export function Modal({
   showClose?: boolean;
   /** Control rendered in the header, to the left of the ✕. */
   headerAction?: ReactNode;
-  /** For a long draft, which a stray click outside must not throw away. */
+  /** For a long draft, which neither a stray click outside nor Escape may throw away. */
   keepOnBackdrop?: boolean;
   children: ReactNode;
 }) {
@@ -39,6 +41,12 @@ export function Modal({
   // Presses that start inside the panel also land here (the event bubbles) and set
   // this false, which is what makes a drag ending outside the panel safe too.
   const pressedBackdrop = useRef(false);
+
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { focusEdge } = useDialogKeyboard(panelRef, () => {
+    if (!keepOnBackdrop) onClose();
+  });
 
   // `!m-0`: a dialog is rendered where it is opened, so inside a screen laid out with
   // `space-y-*` it picks up that screen's top margin — and a fixed backdrop with a
@@ -54,12 +62,20 @@ export function Modal({
         if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
       }}
     >
+      <div tabIndex={0} aria-hidden="true" onFocus={() => focusEdge('last')} />
       <div
-        className={`bg-panel border border-line rounded-t-xl sm:rounded-lg w-full ${WIDTHS[size]} max-h-[85dvh] overflow-y-auto p-5 space-y-4`}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
+        className={`outline-none bg-panel border border-line rounded-t-xl sm:rounded-lg w-full ${WIDTHS[size]} max-h-[85dvh] overflow-y-auto p-5 space-y-4`}
       >
         {(title || showClose || headerAction) && (
           <div className="flex justify-between items-center gap-2">
-            <h2 className={sectionTitle}>{title}</h2>
+            <h2 id={titleId} className={sectionTitle}>
+              {title}
+            </h2>
             <div className="flex items-center gap-1 shrink-0">
               {headerAction}
               {showClose && (
@@ -76,6 +92,7 @@ export function Modal({
         )}
         {children}
       </div>
+      <div tabIndex={0} aria-hidden="true" onFocus={() => focusEdge('first')} />
     </div>
   );
 }

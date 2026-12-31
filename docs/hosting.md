@@ -127,9 +127,9 @@ Any provider with SMTP works, with no change to the code. Register the subdomain
 | DMARC  | `_dmarc.mail`                                                  | TXT, `v=DMARC1; p=none; rua=mailto:<address that receives the reports>` |
 | Others | Whatever else it asks for, such as an MX or a verification TXT | The provider's                                                          |
 
-Send a link to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
+Send a sign-in code to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
 
-If the provider can track clicks, turn that off: it replaces the sign-in link with one of its own.
+If the provider can track clicks or openings, turn that off: it replaces the sign-in link with one of its own, which it can read, and adds an image to the emails.
 
 ## Deploy a new version
 
@@ -139,6 +139,8 @@ Merge to `main`. [The workflow](../.github/workflows/deploy.yml) then:
 2. Builds the image and pushes it to GitHub Container Registry, tagged with the commit.
 3. Applies the pending migrations to the database.
 4. Runs `deploy/deploy.sh`, which downloads the image on the server and restarts the app. It is down for a few seconds.
+
+Steps 2 to 4 try again a few times by themselves, because the network can fail and all of them can be repeated: a warning on the run says when that happened. An error that is not the network's fails every time, and its message is in the log.
 
 If a step fails, the ones after it do not run, and until the restart the previous version keeps running. The migrations are applied while that version is still in use, so they must not break it: remove a column in a later merge than the code that used it.
 
