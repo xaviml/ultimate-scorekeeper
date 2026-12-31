@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { appVersion } from './scripts/version.mjs';
@@ -20,6 +20,6 @@ export default defineConfig({
     // `asyncUtilTimeout` in setupTests.ts too.
     testTimeout: 30_000,
     // Node has a localStorage of its own, which would hide the one from jsdom.
-    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
+    execArgv: ['--no-experimental-webstorage'],
   },
 });

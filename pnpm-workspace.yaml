@@ -6,3 +6,8 @@ packages:
 # Dependencies may not run install scripts unless listed here.
 allowBuilds:
   esbuild: true
+
+overrides:
+  # drizzle-kit still depends on this abandoned loader, whose esbuild is an old one with
+  # a known vulnerability. Remove it once drizzle-kit no longer brings @esbuild-kit in.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
