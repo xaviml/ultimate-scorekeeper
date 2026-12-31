@@ -399,7 +399,7 @@ describe('report screen — clipboard text', () => {
     expect(text).toContain('Player stats');
     expect(text).toContain('TEAM A — Alex: Assists 0, Goals 1, Total 1');
     expect(text).toContain('This game was tracked with:');
-    expect(text.trim().endsWith('https://xaviml.github.io/ultimate-scorekeeper/')).toBe(true);
+    expect(text.trim().endsWith('https://ulti-scorekeeper.app/')).toBe(true);
   });
 });
 
