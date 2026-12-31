@@ -4,6 +4,7 @@ import { usePreservedScroll } from '../hooks/usePreservedScroll';
 import { useT } from '../i18n/useT';
 import { authClient, fetchSignInMethods, statusOf } from '../state/authClient';
 import type { OrganizerRoute } from '../state/route';
+import { forgetCodeSent } from '../state/signInCode';
 import { DeleteAccount } from './DeleteAccount';
 import { PageHeader } from './PageHeader';
 import { SectionCard } from './SectionCard';
@@ -103,7 +104,14 @@ export default function OrganizerScreen({
             <div className={pageColumns}>
               <TournamentList active={openId === null} onExpired={onExpired} />
               <SectionCard className={sideColumn}>
-                <SignedIn email={email} onSignOut={() => setEnded(null)} />
+                <SignedIn
+                  email={email}
+                  onSignOut={() => {
+                    setEnded(null);
+                    // Signed in from the email's page, the form never got to forget it.
+                    forgetCodeSent();
+                  }}
+                />
                 <DeleteAccount email={email} onRemoved={onRemoved} onExpired={onExpired} />
               </SectionCard>
             </div>

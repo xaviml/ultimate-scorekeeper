@@ -6,39 +6,39 @@ export const CODE_MINUTES = 15;
 
 const TEXTS = {
   en: {
-    subject: '{code} is your code to sign in to Ultimate Scorekeeper',
-    title: 'Your sign-in code',
-    intro: 'Type it in the app to organize your tournaments:',
-    expiry: `It works once, for ${CODE_MINUTES} minutes.`,
-    note: 'Do not give it to anyone. If you did not ask for it, ignore this email.',
+    title: 'Sign in to Ultimate Scorekeeper',
+    intro: `Press the button to see your sign-in code. It works once, for ${CODE_MINUTES} minutes.`,
+    button: 'See the code',
+    note: 'If you did not ask for this email, ignore it. Do not give the code to anyone.',
   },
   es: {
-    subject: '{code} es tu código para entrar en Ultimate Scorekeeper',
-    title: 'Tu código para iniciar sesión',
-    intro: 'Escríbelo en la app para organizar tus torneos:',
-    expiry: `Funciona una sola vez, durante ${CODE_MINUTES} minutos.`,
-    note: 'No se lo des a nadie. Si no lo has pedido, ignora este correo.',
+    title: 'Inicia sesión en Ultimate Scorekeeper',
+    intro: `Pulsa el botón para ver tu código. Funciona una sola vez, durante ${CODE_MINUTES} minutos.`,
+    button: 'Ver el código',
+    note: 'Si no has pedido este correo, ignóralo. No le des el código a nadie.',
   },
   ca: {
-    subject: '{code} és el teu codi per entrar a Ultimate Scorekeeper',
-    title: 'El teu codi per iniciar la sessió',
-    intro: "Escriu-lo a l'app per organitzar els teus tornejos:",
-    expiry: `Funciona un sol cop, durant ${CODE_MINUTES} minuts.`,
-    note: "No el donis a ningú. Si no l'has demanat, ignora aquest correu.",
+    title: 'Inicia la sessió a Ultimate Scorekeeper',
+    intro: `Prem el botó per veure el teu codi. Funciona un sol cop, durant ${CODE_MINUTES} minuts.`,
+    button: 'Veure el codi',
+    note: "Si no has demanat aquest correu, ignora'l. No donis el codi a ningú.",
   },
 } satisfies Record<EmailLanguage, Record<string, string>>;
 
-/** `appUrl` is where the app is, for its logo. */
+/**
+ * `url` is the page that shows the code: the email has a button and not the code itself, so
+ * nobody reads it in a notification. `appUrl` is where the app is, for its logo.
+ */
 export function signInEmail(
-  code: string,
+  url: string,
   language: EmailLanguage,
   appUrl: string,
 ): Omit<Email, 'to'> {
-  const { subject, title, intro, expiry, note } = TEXTS[language];
+  const { title, intro, button, note } = TEXTS[language];
   return {
-    subject: subject.replace('{code}', code),
-    text: `${title}\n\n${intro}\n\n${code}\n\n${expiry} ${note}\n`,
-    html: html({ language, title, intro, code, expiry, note, logo: `${appUrl}/icon-192.png` }),
+    subject: title,
+    text: `${title}\n\n${intro}\n\n${url}\n\n${note}\n`,
+    html: html({ language, title, intro, button, note, url, logo: `${appUrl}/icon-192.png` }),
   };
 }
 
@@ -57,7 +57,8 @@ const html = (email: Record<string, string>) => `<!doctype html>
 @media (prefers-color-scheme: dark) {
   .ground { background: #0a101c !important; }
   .card { background: #141d2e !important; border-color: #2b374f !important; }
-  .code { background: #0a101c !important; border-color: #e6a840 !important; color: #e4e9f2 !important; }
+  .button { background: #8face0 !important; }
+  .label { color: #141d2e !important; }
   .ink { color: #e4e9f2 !important; }
   .quiet { color: #a3adbf !important; }
 }
@@ -67,16 +68,14 @@ const html = (email: Record<string, string>) => `<!doctype html>
 <table role="presentation" class="ground" width="100%" cellpadding="0" cellspacing="0" style="background:#eceff4;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <tr><td align="center" style="padding:32px 16px">
 <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border:1px solid #d3d9e3;border-radius:12px">
-<tr><td align="center" style="padding:32px 24px">
-<img src="${email.logo}" width="56" height="56" alt="" style="display:block;border-radius:12px">
-<p class="quiet" style="margin:12px 0 0;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#5b6678">Ultimate Scorekeeper</p>
-<h1 class="ink" style="margin:24px 0 8px;font-size:22px;line-height:28px;color:#101c30">${email.title}</h1>
-<p class="quiet" style="margin:0 0 24px;font-size:15px;line-height:22px;color:#5b6678">${email.intro}</p>
+<tr><td align="center" style="padding:40px 24px">
+<img src="${email.logo}" width="96" height="96" alt="" style="display:block;border-radius:20px">
+<h1 class="ink" style="margin:28px 0 12px;font-size:24px;line-height:30px;color:#101c30">${email.title}</h1>
+<p class="ink" style="margin:0 0 28px;font-size:16px;line-height:24px;color:#101c30">${email.intro}</p>
 <table role="presentation" cellpadding="0" cellspacing="0">
-<tr><td class="code" align="center" style="padding:16px 14px 16px 24px;background:#eceff4;border-bottom:4px solid #a15c07;border-radius:8px;font-family:Consolas,Menlo,'Courier New',monospace;font-size:38px;line-height:44px;font-weight:700;letter-spacing:10px;color:#1f3a6b">${email.code}</td></tr>
+<tr><td class="button" align="center" style="background:#1f3a6b;border-radius:10px"><a class="label" href="${email.url}" style="display:block;padding:14px 32px;font-size:17px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none">${email.button}</a></td></tr>
 </table>
-<p class="ink" style="margin:24px 0 0;font-size:15px;line-height:22px;color:#101c30">${email.expiry}</p>
-<p class="quiet" style="margin:8px 0 0;font-size:13px;line-height:19px;color:#5b6678">${email.note}</p>
+<p class="quiet" style="margin:32px 0 0;font-size:13px;line-height:20px;color:#5b6678">${email.note}</p>
 </td></tr>
 </table>
 </td></tr>

@@ -45,6 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('on a real Postgres', () => {
       {
         methods: { google: false, email: true },
         handler: () => new Response(null, { status: 404 }),
+        codeOf: async () => null,
         organizerOf: async (request) => ({ id: request.headers.get('X-Test-Organizer') ?? ADA }),
       },
       async () => false,

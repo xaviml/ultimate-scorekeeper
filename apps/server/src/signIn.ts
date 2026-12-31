@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
-import { emailLanguageSchema, type SignInMethods } from '@scorekeeper/contracts';
+import {
+  emailLanguageSchema,
+  signInCodeSchema,
+  type SignInCode,
+  type SignInMethods,
+} from '@scorekeeper/contracts';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import type { Database } from './db/connect';
 import * as schema from './db/schema';
@@ -33,6 +39,8 @@ export interface SignIn {
   methods: SignInMethods;
   /** Answers everything under `/api/auth`. */
   handler: (request: Request) => Response | Promise<Response>;
+  /** The code that the link of a sign-in email shows, or null if it no longer works. It is not used up. */
+  codeOf: (token: string) => Promise<SignInCode | null>;
   /** The organizer whose session a request carries, or null without a valid one. */
   organizerOf: (request: Request) => Promise<Organizer | null>;
 }
@@ -53,9 +61,11 @@ export function createSignIn(
     return {
       methods: { google: false, email: false },
       handler: () => new Response(null, { status: 404 }),
+      codeOf: async () => null,
       organizerOf: async () => null,
     };
   }
+  const appUrl = PUBLIC_URL.replace(/\/*$/, '');
 
   const google =
     GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
@@ -94,10 +104,17 @@ export function createSignIn(
             rateLimit: { window: 60, max: 5 },
             // Not hashed: with a million codes, a hash is undone by trying them all.
             storeOTP: 'encrypted',
-            sendVerificationOTP: ({ email, otp }, ctx) => {
+            sendVerificationOTP: async ({ email, otp }, ctx) => {
               const language = ctx?.request?.headers.get('Accept-Language')?.slice(0, 2);
               const { data = 'en' } = emailLanguageSchema.safeParse(language);
-              return sendEmail({ to: email, ...signInEmail(otp, data, PUBLIC_URL) });
+              const code: SignInCode = { email, code: otp };
+              const token = await symmetricEncrypt({
+                key: AUTH_SECRET,
+                data: JSON.stringify(code),
+              });
+              // After the #, which browsers do not send, so it is in no server's log.
+              const url = `${appUrl}/sign-in#${token}`;
+              await sendEmail({ to: email, ...signInEmail(url, data, appUrl) });
             },
           }),
         ]
@@ -107,6 +124,16 @@ export function createSignIn(
   return {
     methods: { google: google !== undefined, email: sendEmail !== null },
     handler: auth.handler,
+    codeOf: async (token) => {
+      const sent = await symmetricDecrypt({ key: AUTH_SECRET, data: token })
+        .then((data) => signInCodeSchema.parse(JSON.parse(data)))
+        .catch(() => null);
+      if (!sent) return null;
+      // Another one may have replaced it, and it may have been used or be too old.
+      const query = { email: sent.email, type: 'sign-in' as const };
+      const { otp } = await auth.api.getVerificationOTP({ query });
+      return otp === sent.code ? sent : null;
+    },
     organizerOf: async ({ headers }) => {
       // Extending the session is left to the app's own requests for it: here the new
       // cookie would not reach the browser.

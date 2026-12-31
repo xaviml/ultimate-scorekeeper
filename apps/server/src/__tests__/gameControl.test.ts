@@ -34,6 +34,7 @@ const server = createApp(
   {
     methods: { google: false, email: true },
     handler: () => new Response(null, { status: 404 }),
+    codeOf: async () => null,
     organizerOf: async () => ({ id: ADA }),
   },
   async () => false,

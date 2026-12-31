@@ -31,6 +31,7 @@ const server = createApp(
   {
     methods: { google: false, email: true },
     handler: () => new Response(null, { status: 404 }),
+    codeOf: async () => null,
     organizerOf: async (request) => {
       const id = request.headers.get('X-Test-Organizer');
       return id ? { id } : null;
@@ -277,6 +278,7 @@ describe('a game’s streaming link', () => {
     {
       methods: { google: false, email: true },
       handler: () => new Response(null, { status: 404 }),
+      codeOf: async () => null,
       organizerOf: async () => ({ id: ADA }),
     },
     async () => false,

@@ -48,7 +48,7 @@ const askForCode = async (email: string) => {
 /** Signs in on one more device, and gives its cookie. */
 const signIn = async (email: string) => {
   await askForCode(email);
-  const otp = codeIn(inbox.at(-1)!);
+  const otp = await codeIn(server, inbox.at(-1)!);
   const opened = await ask('', 'POST', '/auth/sign-in/email-otp', { email, otp });
   return opened.headers.get('Set-Cookie')!.split(';')[0]!;
 };

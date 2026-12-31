@@ -123,6 +123,7 @@ beforeEach(async () => {
     {
       methods: { google: false, email: false },
       handler: askedWho,
+      codeOf: async () => null,
       organizerOf: askedWho,
     },
     async () => false,

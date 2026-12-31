@@ -261,7 +261,11 @@ The server delivers the app at the same address as the API: its files, and `inde
 
 ## Sign-in codes
 
-Organizers without Google type a six-digit code from an email. It was a link, but a link that works once is used by whatever opens it first: a mail scanner, the preview of a chat app or a browser loading pages ahead. A code does nothing until somebody types it, and it can be read on the phone and typed on the computer. Better Auth makes and checks them ([`signIn.ts`](../apps/server/src/signIn.ts)). It works once, for 15 minutes and only for the address it was sent to, and asking for another replaces it.
+Organizers without Google type a six-digit code. The email has a button, which opens a page of the app with the code (`/sign-in#<token>`), to copy and enter where they asked to sign in, or to sign in right there. So the code can be read on the phone and typed on the computer, or in the installed app, which on an iPhone does not share its session with the browser that opens links.
+
+**Opening the link uses nothing up**, however many times it is done. A link that signs in by being opened is spent by whatever opens it first: a mail scanner, the preview of a chat app or a browser loading pages ahead.
+
+Better Auth makes and checks the codes ([`signIn.ts`](../apps/server/src/signIn.ts)). One works once, for 15 minutes and only for the address it was sent to, and asking for another replaces it. The link's token is the address and the code, encrypted with `AUTH_SECRET`, and it goes after the `#`, which browsers do not send. The page sends it to `POST /api/sign-in-code`, which answers with the code only while it works. The email never says the code itself, which would show in a phone's notifications. Whoever has the link has the code all the same.
 
 There are only a million codes, so guessing is what has to be prevented:
 

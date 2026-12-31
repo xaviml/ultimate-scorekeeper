@@ -17,6 +17,8 @@ const server = {
   offline: false,
   signedIn: false,
   codeStatus: 200,
+  /** The code the email's link shows, which no longer works once it is null. */
+  linkCode: '012345' as string | null,
   /** What entering the code answers. */
   enterStatus: 200,
   tournaments: [] as Tournament[],
@@ -49,6 +51,10 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
       return json(
         server.signedIn ? { session: { id: 's' }, user: { id: 'u', email: EMAIL } } : null,
       );
+    case '/api/sign-in-code':
+      return server.linkCode
+        ? json({ email: EMAIL, code: server.linkCode })
+        : new Response(null, { status: 404 });
     case '/api/auth/email-otp/send-verification-otp':
       return json({ success: true }, server.codeStatus);
     case '/api/auth/sign-in/email-otp':
@@ -183,6 +189,7 @@ beforeEach(() => {
     offline: false,
     signedIn: false,
     codeStatus: 200,
+    linkCode: '012345',
     enterStatus: 200,
     tournaments: [],
     deleteStatus: 204,
@@ -326,7 +333,7 @@ describe('signing in with a code', () => {
 
   it('sends one in the language of the app, and enters with it', async () => {
     const field = await askForCode();
-    expect(screen.getByText(new RegExp(`code sent to ${EMAIL}`))).toBeVisible();
+    expect(screen.getByText(new RegExp(`email sent to ${EMAIL}`))).toBeVisible();
     expect(sentTo(SEND)).toMatchObject([{ body: { email: EMAIL, type: 'sign-in' } }]);
     const [, init] = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith(SEND))!;
     expect(new Headers(init?.headers).get('Accept-Language')).toBe('en');
@@ -397,6 +404,62 @@ describe('signing in with a code', () => {
     await openApp('/organize');
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     vi.mocked(Date.now).mockRestore();
+  });
+});
+
+describe('the page a sign-in email opens', () => {
+  const LINK = '/sign-in#abc123';
+  const requestsTo = (path: string) => server.requests.filter((request) => request.path === path);
+
+  it('shows the code to copy, and uses nothing up', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('navigator', Object.assign(navigator, { clipboard: { writeText } }));
+    await openApp(LINK);
+
+    expect(await screen.findByText('012345')).toBeVisible();
+    expect(screen.getByText(new RegExp(EMAIL))).toBeVisible();
+    expect(requestsTo('/api/sign-in-code')).toMatchObject([{ body: { token: 'abc123' } }]);
+    expect(requestsTo('/api/auth/sign-in/email-otp')).toEqual([]);
+
+    fireEvent.click(button('Copy code')!);
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith('012345');
+  });
+
+  it('signs in there when asked to, or says why not', async () => {
+    await openApp(LINK);
+    server.enterStatus = 400;
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in here instead' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer works');
+    expect(requestsTo('/api/auth/sign-in/email-otp')).toMatchObject([
+      { body: { email: EMAIL, otp: '012345' } },
+    ]);
+  });
+
+  it('says when the code no longer works', async () => {
+    server.linkCode = null;
+    await openApp(LINK);
+    expect(await screen.findByText(/This code no longer works/)).toBeVisible();
+    expect(button('Ask for another code')).toBeVisible();
+  });
+
+  it('is not taken for one that no longer works without a connection', async () => {
+    server.offline = true;
+    await openApp(LINK);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    server.offline = false;
+    fireEvent.click(retry);
+    expect(await screen.findByText('012345')).toBeVisible();
+  });
+
+  it('shows the code of another link opened over it', async () => {
+    await openApp(LINK);
+    await screen.findByText('012345');
+    server.linkCode = '678901';
+    location.hash = 'def456';
+    expect(await screen.findByText('678901')).toBeVisible();
+    expect(lastRequest()).toMatchObject({ body: { token: 'def456' } });
   });
 });
 

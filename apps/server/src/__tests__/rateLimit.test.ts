@@ -64,7 +64,8 @@ describe('the limit of invitations, with the real sign-in', () => {
   it('lasts the hour, whatever sign-in clears away meanwhile', async () => {
     const email = 'ada@example.com';
     await post('/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
-    const opened = await post('/auth/sign-in/email-otp', { email, otp: codeIn(inbox[0]!) });
+    const otp = await codeIn(server, inbox[0]!);
+    const opened = await post('/auth/sign-in/email-otp', { email, otp });
     const cookie = opened.headers.get('Set-Cookie')!.split(';')[0]!;
     const created = await post(
       '/tournaments',

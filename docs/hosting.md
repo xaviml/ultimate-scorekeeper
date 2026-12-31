@@ -129,7 +129,7 @@ Any provider with SMTP works, with no change to the code. Register the subdomain
 
 Send a sign-in code to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
 
-If the provider can track clicks or openings, turn that off: the emails need neither, and it adds its own links and images to them.
+If the provider can track clicks or openings, turn that off: it replaces the sign-in link with one of its own, which it can read, and adds an image to the emails.
 
 ## Deploy a new version
 
