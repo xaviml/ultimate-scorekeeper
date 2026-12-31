@@ -124,6 +124,8 @@ export const es: typeof en = {
   confirmDeleteGameWaiting: 'Lo que está pendiente de enviar se conserva para enviarlo.',
   confirmDeleteGameNotSent: 'Parte nunca se envió: cópiala antes si la organización la necesita.',
   btnDeleteGame: 'Eliminar partido',
+  keptGameContinue: 'Continuar',
+  keptGameDelete: 'Eliminar',
   btnBack: 'Volver',
   aboutBtn: 'Acerca de la app',
   aboutTitle: 'Acerca de',

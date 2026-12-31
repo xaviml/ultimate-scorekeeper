@@ -125,6 +125,8 @@ export const ca: typeof en = {
   confirmDeleteGameNotSent:
     'Una part no s’ha enviat mai: copia-la abans si l’organització la necessita.',
   btnDeleteGame: 'Eliminar partit',
+  keptGameContinue: 'Continuar',
+  keptGameDelete: 'Eliminar',
   btnBack: 'Tornar',
   aboutBtn: "Sobre l'app",
   aboutTitle: "Sobre l'app",

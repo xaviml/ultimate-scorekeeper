@@ -24,9 +24,11 @@ export const AssistCtx = createContext<Occurrence | null>(null);
 export const CurrentGameCtx = createContext<{
   state: GameState;
   dispatch: Dispatch<Action>;
+  /** Takes in hand a local game that was being played when the app was closed. */
+  goOn: (game: GameReplay) => void;
 } | null>(null);
 
-export function useCurrentGame(): { state: GameState; dispatch: Dispatch<Action> } {
+export function useCurrentGame() {
   const c = useContext(CurrentGameCtx);
   if (!c) throw new Error('useCurrentGame outside GameProvider');
   return c;

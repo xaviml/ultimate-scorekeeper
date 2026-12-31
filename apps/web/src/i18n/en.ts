@@ -127,6 +127,8 @@ export const en = {
   confirmDeleteGameWaiting: 'What is waiting to be sent is kept until it is.',
   confirmDeleteGameNotSent: 'Some of it was never sent: copy it first if the organizers need it.',
   btnDeleteGame: 'Delete game',
+  keptGameContinue: 'Continue',
+  keptGameDelete: 'Delete',
   btnBack: 'Back',
   aboutBtn: 'About the app',
   aboutTitle: 'About',

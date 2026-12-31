@@ -33,6 +33,7 @@ import { useAssistQueue } from '../hooks/useAssistQueue';
 import { useHeartbeat } from '../hooks/useHeartbeat';
 import { whistle } from '../audio/whistle';
 import { loadSoundEnabled } from './uiPreferences';
+import { forgetKeptGame, isBeingPlayed, keptGameKey } from './keptGames';
 import { loadPersistedGame, persistGame } from './persistence';
 import { saveGameToHistory, shouldArchiveGame } from './gameHistory';
 import { saveTeam } from './rosterStorage';
@@ -93,10 +94,12 @@ function tapReducer(game: GameReplay, tap: Tap | { load: GameReplay }): GameRepl
 
 export function GameProvider({ children }: { children: ReactNode }) {
   // The events are persisted to sessionStorage (per-tab, cleared when the tab closes)
-  // so a reload mid-game (or on the end-of-game report) always resumes exactly where
+  // so that a reload mid-game (or on the end-of-game report) always resumes exactly where
   // the volunteer left off: the game is rebuilt from them, and the heartbeat's first
   // tick counts the time since. BACK_TO_CONFIG leaves an empty list, so reloading the
-  // setup screen starts from the defaults, which undoes a setup mistake.
+  // setup screen starts from the defaults, which undoes a setup mistake. A local game
+  // being played is also kept in localStorage, for setup to offer once the tab is closed
+  // (keptGames.ts).
   const [game, tap] = useReducer(
     tapReducer,
     undefined,
@@ -109,6 +112,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const inTournament = entry !== undefined;
   const entryRef = useRef(entry);
   entryRef.current = entry;
+  const gameIdRef = useRef(state.id);
+  gameIdRef.current = state.id;
   const keepEntry = useCallback((next: TournamentEntry) => {
     saveEntry(next);
     setEntries((all) => withEntry(all, next));
@@ -117,6 +122,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const dispatch = useCallback(
     (action: Action) => {
       const own = entryRef.current;
+      if (action.type === 'BACK_TO_CONFIG') forgetKeptGame(gameIdRef.current);
       if (action.type === 'BACK_TO_CONFIG' && own) {
         keepEntry({ ...own, left: true });
         // A clean setup, not one filled in with the tournament's rules and teams.
@@ -126,12 +132,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [keepEntry],
   );
 
+  // A game older than events has no start to be rebuilt from, so it is not kept.
+  const kept = !inTournament && events[0]?.action.type === 'START_GAME' && isBeingPlayed(state);
+  // Before the archive's effect below: a game that ends leaves its room to its record.
   useEffect(() => {
-    persistGame(state.id, events);
-  }, [state.id, events]);
+    persistGame(state.id, events, kept);
+  }, [state.id, events, kept]);
 
-  // The archive of past games (localStorage, so it survives the app closing —
-  // unlike the sessionStorage game above). A game is filed the moment it ends —
+  // The archive of past games (localStorage). A game is filed the moment it ends —
   // the scoreline finishing it, or the volunteer leaving it from the header menu
   // (END_GAME) — and re-filed on every later change while it still qualifies, so
   // a correction made from the dashboard (an undone mis-tap, an attribution fixed
@@ -187,10 +195,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     inTournament,
   ]);
 
-  // Warn before closing/refreshing while configuring or mid-game — sessionStorage
-  // means a closed tab can't be recovered, so this is the only guard against
-  // losing setup or an in-progress game. The report screen is exempt — leaving
-  // there is fine, and the finished game is still restorable by reloading.
+  // Warn before closing/refreshing while configuring or mid-game. What is typed on
+  // setup, or a game that has not kicked off, is lost with the tab. One being played is
+  // offered again on setup, but closing it is still most likely a slip. Phones rarely
+  // ask at all. The report screen is exempt — leaving there is fine, and the finished
+  // game is in match history.
   useEffect(() => {
     if (state.phase !== 'config' && state.phase !== 'game') return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -263,7 +272,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // turn rather than overwriting each other. See useAssistQueue.
   const assist = useAssistQueue(state);
 
-  const current = useMemo(() => ({ state, dispatch }), [state, dispatch]);
+  const goOn = useCallback((closed: GameReplay) => {
+    // Up to now first, so that no whistle that fell due while it was closed is blown.
+    const next = advanceClock(closed, Date.now());
+    lastWhistleKey.current = currentWhistle(next.state)?.key ?? null;
+    tap({ load: next });
+  }, []);
+  const current = useMemo(() => ({ state, dispatch, goOn }), [state, dispatch, goOn]);
 
   /** The game being opened on purpose here, which takes it from any other tab. */
   const claim = useRef<string | null>(null);
@@ -277,6 +292,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (next: GameReplay, own: TournamentEntry) => {
       const { id } = next.state;
+      // The screens ask before leaving a game being played for this one.
+      forgetKeptGame(gameIdRef.current);
       // A game just registered has its first event on the server already.
       if (!loadTournamentGame(id))
         saveTournamentGame(id, { events: next.events, confirmed: 1, stop: null });
@@ -352,7 +369,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     release(entry.gameId);
   }, [entry, state.phase, events, sending, handedTo, keepEntry, release]);
 
-  useOneTab(scoring?.gameId ?? null, claim, release);
+  useOneTab(scoring?.gameId ?? (kept ? state.id : null), claim, release);
+  // Without Web Locks, a local game open in two tabs stays with the one that is used.
+  useEffect(() => {
+    if (!kept || navigator.locks) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === keptGameKey(state.id) && e.newValue !== null) release(state.id);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [kept, state.id, release]);
 
   // What another tab does with the games, as taking one over, holds here too.
   useEffect(() => {

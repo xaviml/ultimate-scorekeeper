@@ -20,8 +20,8 @@ export const HISTORY_LIMIT = 50;
  * pure read of one: everything it draws — the stat tables, the possession ledger,
  * the full log, the shareable image — comes out of `GameState` and nothing else, so
  * storing the state is what makes a game from last month open exactly as it did on
- * the day. It is `localStorage`, unlike the game in progress (`persistence.ts`,
- * sessionStorage, per-tab): the whole point is that it survives the app closing.
+ * the day. It is `localStorage`, to survive the app closing. A game still being played
+ * is not here but in `keptGames.ts`, as events.
  *
  * Nothing here throws. Storage is unavailable in private mode and on a full quota,
  * and an archive that fails to save must never take the game down with it.
@@ -72,10 +72,11 @@ function write(games: GameState[]): void {
  * phase 'report' through END_GAME — OPEN_REPORT needs 'finished', and the live report
  * is a layer over phase 'game' — so the phase is the whole test for having left.
  *
- * What stays out is a game that started and was simply never ended: closed mid-point,
- * or resumed from the report and abandoned there. A game left and then resumed keeps
- * the record it was filed with when it was left, exactly as a finished game whose
- * final goal is undone does, and is overwritten when it ends again.
+ * What stays out is a game that started and was simply never ended: closed mid-point, or
+ * resumed from the report and abandoned there (setup offers to go on with those, see
+ * keptGames.ts). A game left and then resumed keeps the record it was filed with when it
+ * was left, exactly as a finished game whose final goal is undone does, and is overwritten
+ * when it ends again.
  *
  * The 'gameStart' entry is what "started" means, so a game that never got past its
  * pull can't be filed by any path.

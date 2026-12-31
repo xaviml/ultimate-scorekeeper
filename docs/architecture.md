@@ -187,7 +187,7 @@ data: {"v":1,"id":"…","order":1,…}
 
 ### In the app today
 
-The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
+The game in progress is stored on the phone as its events only, and a reload rebuilds it from them. Those of a local game stay on the phone when the app is closed, and for a day the setup screen offers to go on with it. The control number is always 1, since nothing else can score a local game yet. A game that was under way when the app was updated has a state and no events, so its list starts from that state.
 
 Match history and `/s/<id>` links keep the full state of a game instead, because they are only read, never played. Games saved before events existed open with the same report: `gamesBeforeEvents.test.tsx` opens seven of them from both places and compares each report with the one the older version showed.
 
