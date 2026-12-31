@@ -127,9 +127,9 @@ Any provider with SMTP works, with no change to the code. Register the subdomain
 | DMARC  | `_dmarc.mail`                                                  | TXT, `v=DMARC1; p=none; rua=mailto:<address that receives the reports>` |
 | Others | Whatever else it asks for, such as an MX or a verification TXT | The provider's                                                          |
 
-Send a link to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
+Send a sign-in code to a Gmail address and look at "Show original": SPF, DKIM and DMARC have to say PASS. After a few weeks without failures in the reports, change `p=none` to `p=quarantine`.
 
-If the provider can track clicks, turn that off: it replaces the sign-in link with one of its own.
+If the provider can track clicks or openings, turn that off: it replaces the sign-in link with one of its own, which it can read, and adds an image to the emails.
 
 ## Deploy a new version
 

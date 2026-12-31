@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { signInEmailMetadataSchema } from './signIn';
+import { emailLanguageSchema } from './signIn';
 import { EMAIL_MAX } from './tournamentLimits';
 import { tournamentSchema } from './tournament';
 
@@ -7,7 +7,7 @@ import { tournamentSchema } from './tournament';
 export const invitationRequestSchema = z.object({
   email: z.string().trim().toLowerCase().max(EMAIL_MAX).pipe(z.email()),
   /** The app's, to write the email in. */
-  language: signInEmailMetadataSchema.shape.language,
+  language: emailLanguageSchema,
 });
 
 export type InvitationRequest = z.infer<typeof invitationRequestSchema>;

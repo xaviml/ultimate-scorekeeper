@@ -10,6 +10,7 @@ import type { LiveEvents } from '../liveEvents';
 import { INVITATIONS_PER_HOUR } from '../organizers';
 import { withinLimit } from '../rateLimit';
 import { createSignIn } from '../signIn';
+import { codeIn } from './signInCode';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const MINUTE = 60_000;
@@ -61,8 +62,10 @@ describe('the limit of invitations, with the real sign-in', () => {
   const askForSession = () => server.request(`${PUBLIC_URL}/api/auth/get-session`);
 
   it('lasts the hour, whatever sign-in clears away meanwhile', async () => {
-    await post('/auth/sign-in/magic-link', { email: 'ada@example.com', callbackURL: '/organize' });
-    const opened = await server.request(/https:\S+/.exec(inbox[0]!.text)![0]);
+    const email = 'ada@example.com';
+    await post('/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const otp = await codeIn(server, inbox[0]!);
+    const opened = await post('/auth/sign-in/email-otp', { email, otp });
     const cookie = opened.headers.get('Set-Cookie')!.split(';')[0]!;
     const created = await post(
       '/tournaments',
