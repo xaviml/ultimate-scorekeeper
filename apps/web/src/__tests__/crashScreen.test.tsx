@@ -177,13 +177,33 @@ describe('opening the app without the game', () => {
     await press('Open without this game');
     await press('Leave');
     expect(reload).toHaveBeenCalledOnce();
+    // All but the game itself, which setup would offer again.
+    const kept = Object.keys(before).filter((key) => key.includes(':local-game:'));
+    expect(kept).toHaveLength(1);
+    delete before[kept[0]];
     expect({ ...localStorage }).toEqual(before);
 
     // The game screen is still broken: nothing may lead back to it.
     openApp();
     expect(await screen.findByLabelText('Team 1')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(location.pathname).toBe('/');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is not needed when the game breaks on going on with it from setup', async () => {
+    await playAPoint();
+    sessionStorage.clear();
+    openApp();
+    broken.game = true;
+    await press('Continue');
+    await crash();
+    await press('Reload');
+    openApp();
+    expect(await screen.findByLabelText('Team 1')).toBeVisible();
+    await press('Delete');
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Delete game'));
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
   it('keeps a tournament game and what it has to send', async () => {

@@ -6,24 +6,26 @@ import {
   withTeamNameCase,
 } from '@scorekeeper/core';
 import type { GameConfig, GameEvent, GameReplay, GameState } from '@scorekeeper/core';
+import { forgetKeptGame, keepGame, keptSince, type StoredGame } from './keptGames';
 
 const STORAGE_KEY = 'ultimate-scorekeeper:game-events';
 /** Where older builds kept the game, as state. Read, never written. */
 const LEGACY_KEY = 'ultimate-scorekeeper:game-state';
 
-/** The game in progress as it is stored: what happened, and nothing worked out from it. */
-interface StoredGame {
-  id: string;
-  events: readonly GameEvent[];
-}
-
 /** Whether the last game that had to be stored was. If not, what is stored is an older one. */
 let persisted = true;
 
-export function persistGame(id: string, events: readonly GameEvent[]): void {
+/**
+ * Stores the game in hand: what happened, and nothing worked out from it. In the tab, for a
+ * reload, and with `keep` where closing the app does not remove it either (keptGames.ts).
+ */
+export function persistGame(id: string, events: readonly GameEvent[], keep: boolean): void {
+  const game: StoredGame = { id, events };
+  const text = JSON.stringify(game);
+  if (keep) keepGame(id, text);
+  else forgetKeptGame(id);
   try {
-    const game: StoredGame = { id, events };
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(game));
+    sessionStorage.setItem(STORAGE_KEY, text);
     persisted = true;
   } catch {
     /* storage unavailable (private mode, quota, ...) — game still works in-memory */
@@ -33,13 +35,15 @@ export function persistGame(id: string, events: readonly GameEvent[]): void {
 
 export const lastPersistWorked = () => persisted;
 
-/** Takes the game off this tab, so that the app opens on setup. */
+/** Forgets the game in hand, so that the app opens on setup and does not offer it there. */
 export function forgetPersistedGame(): void {
   try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
     sessionStorage.removeItem(STORAGE_KEY);
     sessionStorage.removeItem(LEGACY_KEY);
+    if (raw) forgetKeptGame((JSON.parse(raw) as StoredGame).id);
   } catch {
-    /* storage unavailable: there is nothing to forget */
+    /* storage unavailable, or no game in it: there is nothing to forget */
   }
 }
 
@@ -163,6 +167,8 @@ export function loadPersistedGame(): GameReplay | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     const stored = raw ? (JSON.parse(raw) as StoredGame) : null;
+    const goneOn = stored && keptSince(stored);
+    if (goneOn) return goneOn;
     const legacy = loadLegacyGame();
     // The older game stays stored under the ones played since, which have other ids.
     const start = stored && stored.id !== legacy?.state.id ? emptyReplay(stored.id) : legacy;

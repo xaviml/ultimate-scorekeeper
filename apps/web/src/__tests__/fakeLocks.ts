@@ -30,6 +30,10 @@ export class FakeLocks {
     });
   }
 
+  async query() {
+    return { held: [...this.held.keys()].map((name) => ({ name })) };
+  }
+
   async otherTabTakes(gameId: string) {
     const name = `ultimate-scorekeeper:game:${gameId}`;
     void this.request(name, { steal: true }, () => new Promise(() => {}), true).catch(() => {});

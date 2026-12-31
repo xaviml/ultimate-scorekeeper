@@ -53,6 +53,7 @@ import {
   StatsIcon,
 } from './icons';
 import { GameRulesForm, type OpenRuleSections } from './GameRulesForm';
+import { KeptGames } from './KeptGames';
 import { NumberField } from './NumberField';
 import { SavedLinesEditor } from './SavedLinesEditor';
 import { RosterImportDialog } from './RosterImportDialog';
@@ -456,6 +457,8 @@ export default function ConfigScreen() {
           right; on a phone, one after the other. */}
         <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
           <div className="space-y-4">
+            <KeptGames />
+
             {/* First, because what follows depends on it: the coin toss asks the ratio
           only for mixed with ABBA, and the template sets the rules below. */}
             <Section
