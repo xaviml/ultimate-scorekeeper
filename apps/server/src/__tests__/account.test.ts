@@ -10,6 +10,7 @@ import * as schema from '../db/schema';
 import type { Email } from '../email';
 import type { LiveEvents } from '../liveEvents';
 import { createSignIn } from '../signIn';
+import { linkIn, pressed } from './signInLink';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const ADA = 'ada@example.com';
@@ -46,7 +47,7 @@ const askForLink = async (email: string) => {
 /** Signs in on one more device, and gives its cookie. */
 const signIn = async (email: string) => {
   await askForLink(email);
-  const opened = await server.request(/https:\S+/.exec(inbox.at(-1)!.text)![0]);
+  const opened = await server.request(pressed(linkIn(inbox.at(-1)!)));
   return opened.headers.get('Set-Cookie')!.split(';')[0]!;
 };
 

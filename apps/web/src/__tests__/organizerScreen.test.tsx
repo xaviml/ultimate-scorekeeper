@@ -318,6 +318,63 @@ describe('the organizers’ page', () => {
   });
 });
 
+describe('the page a sign-in link opens', () => {
+  const QUERY = 'token=abc&callbackURL=%2Forganize%2Ft1&errorCallbackURL=%2Forganize%2Ffailed';
+  /** Where the page is replaced with, which jsdom cannot go to. */
+  const replace = vi.fn();
+
+  const openLink = async (hash = `#${QUERY}`) => {
+    await openApp(`/sign-in${hash}`);
+    const { pathname, origin } = location;
+    vi.stubGlobal('location', { pathname, origin, hash, replace });
+    return screen.findByRole('button', { name: 'Sign in' });
+  };
+
+  beforeEach(() => replace.mockClear());
+
+  it('uses the link only when the button is pressed', async () => {
+    const signIn = await openLink();
+    expect(window.location.hash).toBe(`#${QUERY}`);
+    expect(server.requests).toEqual([]);
+
+    fireEvent.click(signIn);
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/api/auth/magic-link/verify?${QUERY}`),
+    );
+    // A second press would find the link used.
+    expect(signIn).toBeDisabled();
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('works where tournament mode is hidden', async () => {
+    vi.stubEnv('VITE_TOURNAMENTS', '');
+    fireEvent.click(await openLink());
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+  });
+
+  it('keeps the link without a connection, to try again', async () => {
+    const signIn = await openLink();
+    server.offline = true;
+    fireEvent.click(signIn);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server");
+    expect(replace).not.toHaveBeenCalled();
+
+    server.offline = false;
+    fireEvent.click(signIn);
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('offers another link when this one came without its code', async () => {
+    await openApp('/sign-in');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ask for a new one');
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(location.pathname).toBe('/organize/failed');
+  });
+});
+
 describe('deleting the account', () => {
   const askToDelete = async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }));

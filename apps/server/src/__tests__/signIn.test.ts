@@ -8,6 +8,7 @@ import * as schema from '../db/schema';
 import { smtpSender, type Email } from '../email';
 import { createSignIn } from '../signIn';
 import type { LiveEvents } from '../liveEvents';
+import { linkIn, pressed } from './signInLink';
 
 const PUBLIC_URL = 'https://scorekeeper.example.com';
 const SETTINGS = { PUBLIC_URL, AUTH_SECRET: 'a secret only for the tests, long enough' };
@@ -42,7 +43,7 @@ const askForLink = (body: object = {}) =>
     ...body,
   });
 
-const linkIn = (email: Email) => /https:\S+/.exec(email.text)![0];
+const press = (link: string) => server.request(pressed(link));
 
 const cookieOf = (response: Response) => response.headers.get('Set-Cookie')!.split(';')[0]!;
 
@@ -97,7 +98,7 @@ describe('signing in with a link sent by email', () => {
     expect((await askForLink()).status).toBe(200);
     expect(inbox).toMatchObject([{ to: 'ada@example.com' }]);
 
-    const opened = await server.request(linkIn(inbox[0]!));
+    const opened = await press(linkIn(inbox[0]!));
     expect(opened.headers.get('Location')).toBe(`${PUBLIC_URL}/organize`);
     expect(opened.headers.get('Set-Cookie')).toMatch(/HttpOnly/i);
     expect(opened.headers.get('Set-Cookie')).toMatch(/Secure/i);
@@ -109,18 +110,45 @@ describe('signing in with a link sent by email', () => {
     expect(await sessionOf(cookie)).toBeNull();
   });
 
+  it('is not used by whatever only opens it', async () => {
+    await askForLink();
+    const link = linkIn(inbox[0]!);
+    // All that is sent of it: a browser, a scanner or a preview keeps the rest to itself.
+    const { origin, pathname, search } = new URL(link);
+    expect(origin + pathname + search).toBe(`${PUBLIC_URL}/sign-in`);
+    for (const method of ['GET', 'HEAD', 'GET', 'HEAD']) await server.request(link, { method });
+
+    expect((await press(link)).headers.get('Set-Cookie')).toContain('session_token');
+  });
+
+  it('leads back to the page that asked for it', async () => {
+    await askForLink({ callbackURL: '/organize/t1/games' });
+
+    const opened = await press(linkIn(inbox[0]!));
+    expect(opened.headers.get('Location')).toBe(`${PUBLIC_URL}/organize/t1/games`);
+  });
+
+  it('fails once it has expired', async () => {
+    await askForLink();
+    await db.update(schema.verifications).set({ expiresAt: new Date(Date.now() - 1000) });
+
+    const late = await press(linkIn(inbox[0]!));
+    expect(late.headers.get('Location')).toContain(`${PUBLIC_URL}/organize/failed`);
+    expect(late.headers.get('Set-Cookie')).toBeNull();
+  });
+
   it('works only once', async () => {
     await askForLink();
-    await server.request(linkIn(inbox[0]!));
+    await press(linkIn(inbox[0]!));
 
-    const again = await server.request(linkIn(inbox[0]!));
+    const again = await press(linkIn(inbox[0]!));
     expect(again.headers.get('Location')).toContain(`${PUBLIC_URL}/organize/failed`);
     expect(again.headers.get('Set-Cookie')).toBeNull();
   });
 
   it('is not kept in the database as it was sent', async () => {
     await askForLink();
-    const token = new URL(linkIn(inbox[0]!)).searchParams.get('token')!;
+    const token = /token=(\w+)/.exec(linkIn(inbox[0]!))![1]!;
 
     const stored = JSON.stringify(await db.select().from(schema.verifications));
     expect(stored).not.toContain(token);
@@ -139,6 +167,14 @@ describe('signing in with a link sent by email', () => {
   it('never leads to another site', async () => {
     expect((await askForLink({ callbackURL: 'https://evil.example' })).status).toBe(403);
     expect(inbox).toEqual([]);
+
+    // Nor when the link itself is changed, which uses nothing.
+    await askForLink();
+    const link = linkIn(inbox[0]!);
+    const changed = link.replace(/callbackURL=[^&]*/, 'callbackURL=https%3A%2F%2Fevil.example');
+    expect(changed).not.toBe(link);
+    expect((await press(changed)).status).toBe(403);
+    expect((await press(link)).headers.get('Location')).toBe(`${PUBLIC_URL}/organize`);
   });
 
   it('cannot be asked for without end', async () => {
@@ -157,7 +193,7 @@ describe('the session', () => {
 
   it('opens the rest of the API, until signing out', async () => {
     await askForLink();
-    const cookie = cookieOf(await server.request(linkIn(inbox[0]!)));
+    const cookie = cookieOf(await press(linkIn(inbox[0]!)));
     expect(await tournaments(server, cookie)).toBe(200);
 
     await post('/sign-out', {}, { Cookie: cookie });
@@ -166,7 +202,7 @@ describe('the session', () => {
 
   it('opens nothing once it has expired', async () => {
     await askForLink();
-    const cookie = cookieOf(await server.request(linkIn(inbox[0]!)));
+    const cookie = cookieOf(await press(linkIn(inbox[0]!)));
     await db.update(schema.sessions).set({ expiresAt: new Date(Date.now() - 1000) });
 
     expect(await tournaments(server, cookie)).toBe(401);

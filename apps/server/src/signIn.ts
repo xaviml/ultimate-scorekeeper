@@ -21,6 +21,17 @@ export interface SignIn {
 }
 
 /**
+ * The app's page that uses a link once its button is pressed. Better Auth's own address uses
+ * it as soon as anything fetches it, and mail scanners and link previews do. What that
+ * address needs goes after the `#`, which a browser never sends: not even the page's
+ * request has the token.
+ */
+function signInPage(verifyUrl: string): string {
+  const { origin, search } = new URL(verifyUrl);
+  return `${origin}/sign-in#${search.slice(1)}`;
+}
+
+/**
  * How organizers sign in: with Google or with a link sent by email, never with a
  * password. Each way is offered only if `env` has its settings, and neither is
  * without `PUBLIC_URL` and `AUTH_SECRET`: the server runs all the same, because
@@ -64,7 +75,10 @@ export function createSignIn(
             storeToken: 'hashed',
             sendMagicLink: ({ email, url, metadata }) => {
               const { data } = signInEmailMetadataSchema.safeParse(metadata);
-              return sendEmail({ to: email, ...signInEmail(url, data?.language ?? 'en') });
+              return sendEmail({
+                to: email,
+                ...signInEmail(signInPage(url), data?.language ?? 'en'),
+              });
             },
           }),
         ]

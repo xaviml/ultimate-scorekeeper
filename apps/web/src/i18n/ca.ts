@@ -1358,6 +1358,8 @@ export const ca: typeof en = {
   organizeSendLink: "Envia'm un enllaç",
   organizeLinkSent:
     "Obre l'enllaç enviat a {email} per iniciar la sessió. Funciona un sol cop, durant uns minuts. Si no arriba, mira a la carpeta de correu brossa.",
+  signInLinkText: 'Prem el botó per iniciar la sessió i organitzar els teus tornejos.',
+  signInLinkButton: 'Inicia la sessió',
   organizeOtherEmail: 'Fer servir un altre correu',
   organizeFailed:
     "No s'ha pogut iniciar la sessió. Cada enllaç funciona un sol cop i durant uns minuts: demana'n un de nou.",

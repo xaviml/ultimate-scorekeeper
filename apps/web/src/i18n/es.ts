@@ -1358,6 +1358,8 @@ export const es: typeof en = {
   organizeSendLink: 'Enviarme un enlace',
   organizeLinkSent:
     'Abre el enlace enviado a {email} para iniciar sesión. Funciona una sola vez, durante unos minutos. Si no llega, mira en la carpeta de spam.',
+  signInLinkText: 'Pulsa el botón para iniciar sesión y organizar tus torneos.',
+  signInLinkButton: 'Iniciar sesión',
   organizeOtherEmail: 'Usar otro correo',
   organizeFailed:
     'No se ha podido iniciar sesión. Cada enlace funciona una sola vez y durante unos minutos: pide uno nuevo.',

@@ -1415,6 +1415,8 @@ export const en = {
   organizeSendLink: 'Email me a link',
   organizeLinkSent:
     'Open the link sent to {email} to sign in. It works once, for a few minutes. If it does not arrive, look in the spam folder.',
+  signInLinkText: 'Press the button to sign in and organize your tournaments.',
+  signInLinkButton: 'Sign in',
   organizeOtherEmail: 'Use another email',
   organizeFailed:
     'You could not be signed in. A link works once, and only for a few minutes: ask for a new one.',

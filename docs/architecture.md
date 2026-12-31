@@ -254,6 +254,15 @@ The server delivers the app at the same address as the API: its files, and `inde
 - **Today's share server stays as it is.** Moving it into our server is a separate, later step.
 - **Match history and saved teams do not move to the new domain.** Browsers store them per address, and we accept losing them: there is no export tool.
 
+## Sign-in links
+
+The link of a sign-in email works once, for 15 minutes, and the database keeps only the token's hash. Better Auth's address for it (`/api/auth/magic-link/verify?token=…`) uses the token on the first GET, whoever makes it: a mail scanner, the preview of a chat app or a browser loading pages ahead would leave the organizer with a used link. So the email links to a page of the app instead, `/sign-in#token=…&callbackURL=…&errorCallbackURL=…`:
+
+- **Only pressing its button uses the link.** The page then goes to Better Auth's address with what is after the `#` as the query, and that address does the rest: it checks that the link leads to no other site, opens the session and leads to the page that asked to sign in, or to `/organize/failed`.
+- **The token is after the `#`**, which browsers do not send. Loading the page does not give it to the server, nor to the logs of whatever is in front of it.
+- **It is a page of the app even where tournament mode is hidden**, because the server sends the links there too.
+- **Better Auth's address goes on working by itself**, for links sent before and for scripts without a browser: replace `/sign-in#` with `/api/auth/magic-link/verify?`.
+
 ## Scorekeeper links
 
 Each division has at most one link that works, `/join/<token>`, and so does each game that has been given one (see [Taking control](#taking-control)). Its organizers make, replace and revoke them ([`scorekeeperLinks.ts`](../apps/server/src/scorekeeperLinks.ts)). The token is the HMAC of a random seed with the server's `AUTH_SECRET`; the database keeps the seed and the token's hash, never the token. So a copy of the database opens nothing, and an organizer can still copy a link again. After a change of secret the links already given out go on working, but cannot be shown again. A revoked link is kept, so that whoever opens it is told. Requests with a link are limited by address, counted in `request_counts`: reading it, starting a game and sending events each on a count of its own. An address is deleted from there once its count has ended, when the next one starts ([`rateLimit.ts`](../apps/server/src/rateLimit.ts)). Better Auth's counts for signing in are apart, in `rate_limits`, because it deletes whatever looks old to it there.
